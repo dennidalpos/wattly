@@ -1,7 +1,8 @@
 import { sqlite } from '../../db/connection.js';
 import type { TextCase } from '../../../../shared/src/text-case.js';
+import type { WaitingThresholds } from '../../../../shared/src/waiting-contracts.js';
 
-interface AppSettings {
+interface AppSettings extends WaitingThresholds {
   /** Vuoto finché non lo si scrive: al suo posto compare «Wattly» */
   orgName: string;
   orgSubtitle: string;
@@ -38,6 +39,9 @@ const DEFAULTS: AppSettings = {
   autoSyncHour: 6,
   // Le proposte di rinnovo arrivano almeno 3 mesi prima della scadenza: l'avviso viene prima
   expiryWarningDays: 120,
+  waitingDraftDays: 3,
+  waitingSignedDays: 2,
+  waitingProcessDays: 15,
   backupEnabled: true,
   backupHour: 13,
   backupDir: '',

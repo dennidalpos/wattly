@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, Camera, CircleUserRound, CircleX, ClipboardPlus, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, Camera, CircleUserRound, CircleX, ClipboardPlus, FileUp, Hourglass, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { koLink, useMenuCounts } from '../../context/MenuCounts';
 import { usePortal } from '../../context/PortalContext';
 import { AgentViewMenu } from '../../context/AgentViewContext';
@@ -31,7 +31,7 @@ function AlertsMenu() {
   const counts = useMenuCounts();
   const { portals } = usePortal();
   const failed = portals.filter((p) => p.account && ['error', 'partial'].includes(p.account.lastSyncStatus || ''));
-  const n = (counts?.expiring ? 1 : 0) + (counts?.ko ? 1 : 0) + failed.length;
+  const n = (counts?.expiring ? 1 : 0) + (counts?.ko ? 1 : 0) + (counts?.waiting ? 1 : 0) + failed.length;
   return (
     <Menu
       label={n ? tr('Avvisi: {{n}}', { n }) : tr('Avvisi')}
@@ -43,6 +43,7 @@ function AlertsMenu() {
       {n === 0 && <p className="px-3 py-2 text-xs text-muted">{tr('Nessun avviso.')}</p>}
       {!!counts?.expiring && <Item to="/pratiche/scadenze?filter=contact" icon={CalendarClock} tone="text-amber-700">{tr('Forniture da ricontattare')} <strong className="tabular-nums">{counts.expiring}</strong></Item>}
       {!!counts?.ko && <Item to={koLink(counts.koOnPortal)} icon={CircleX} tone="text-rose-700">{tr('Pratiche KO')} <strong className="tabular-nums">{counts.ko}</strong></Item>}
+      {!!counts?.waiting && <Item to="/" icon={Hourglass} tone="text-amber-700">{tr('Pratiche ferme')} <strong className="tabular-nums">{counts.waiting}</strong></Item>}
       {failed.map((p) => (
         <Item key={p.id} to="/portali/accessi" icon={AlertTriangle} tone="text-amber-700">
           <span className="min-w-0">

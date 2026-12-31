@@ -6,11 +6,15 @@ import { Button, Checkbox, Field, Input, LoadError, Select, PageSkeleton, useFor
 import { LogoSection } from './LogoSection';
 import { SourceLink } from '../../components/records/SourceLink';
 import { TEXT_CASES, type TextCase } from '../../../../shared/src/text-case';
+import type { WaitingThresholds } from '@shared/waiting-contracts';
 import { tr } from '../../i18n';
 
-interface OrgSettings { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number; mapsEnabled: boolean; textCase: TextCase }
-const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays, mapsEnabled: s.mapsEnabled, textCase: s.textCase });
+interface OrgSettings extends WaitingThresholds { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number; mapsEnabled: boolean; textCase: TextCase }
+const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays, waitingDraftDays: s.waitingDraftDays, waitingSignedDays: s.waitingSignedDays, waitingProcessDays: s.waitingProcessDays, mapsEnabled: s.mapsEnabled, textCase: s.textCase });
 const CASE_LABELS: Record<TextCase, string> = { MAIUSCOLO: tr('TUTTO MAIUSCOLO'), MINUSCOLO: tr('tutto minuscolo'), NATURALE: tr('Scrittura naturale') };
+const WAITING_LABELS: Array<[keyof WaitingThresholds, string]> = [
+  ['waitingDraftDays', tr('Bozza da firmare')], ['waitingSignedDays', tr('Firmata da caricare')], ['waitingProcessDays', tr('In lavorazione o in verifica')]
+];
 
 
 /** Dati e logo dell'organizzazione. I portali e il loro aggiornamento stanno in Moduli. */
@@ -66,6 +70,15 @@ export function OrgSettingsPage() {
               </Select>
             </Field>
           </div>
+          <fieldset>
+            <legend className="text-xs font-medium text-slate-900">{tr('Pratiche ferme: dopo quanti giorni avvisare')}</legend>
+            <p className="mb-2 text-xs text-muted">{tr('I giorni si contano dall\'ultimo cambio di stato. Le pratiche compaiono in Oggi e negli avvisi in alto.')}</p>
+            <div className="grid sm:grid-cols-3 gap-3">
+              {WAITING_LABELS.map(([k, label]) => (
+                <Field key={k} label={label} error={errOf(k)}><Input type="number" min={1} max={365} value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></Field>
+              ))}
+            </div>
+          </fieldset>
           <div>
             <Checkbox checked={s.mapsEnabled} onChange={(e) => setS({ ...s, mapsEnabled: e.target.checked })}>{tr('Mappa degli indirizzi con OpenStreetMap')}</Checkbox>
             <p className="mt-1 text-xs text-muted">{tr('A OpenStreetMap si invia solo l\'indirizzo, mai nomi o codici.')}</p>

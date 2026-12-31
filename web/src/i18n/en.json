@@ -3653,5 +3653,19 @@
   "Nessuna fornitura da ricontattare adesso.": "No supply to contact again now.",
   "1 fornitura rimandata a un richiamo: è in Scadenze.": "1 supply put off to a callback: it is in Expiries.",
   "{{n}} forniture rimandate a un richiamo: sono in Scadenze.": "{{n}} supplies put off to a callback: they are in Expiries.",
-  "arretrato dal {{date}}": "overdue since {{date}}"
+  "arretrato dal {{date}}": "overdue since {{date}}",
+  "Pratiche ferme": "Stuck contracts",
+  "Nessuna pratica ferma.": "No stuck contracts.",
+  "Bozza da firmare": "Draft to sign",
+  "Firmata da caricare": "Signed, to upload",
+  "In lavorazione, in attesa": "In progress, waiting",
+  "In verifica, in attesa": "Under verification, waiting",
+  "Qui le {{n}} ferme da più tempo. Le altre, per stato:": "Here are the {{n}} waiting longest. The others, by status:",
+  "Sul portale": "On the portal",
+  "Sul portale: {{state}}": "On the portal: {{state}}",
+  "1 giorno": "1 day",
+  "{{n}} giorni": "{{n}} days",
+  "In lavorazione o in verifica": "In progress or under verification",
+  "Pratiche ferme: dopo quanti giorni avvisare": "Stuck contracts: days before the notice",
+  "I giorni si contano dall'ultimo cambio di stato. Le pratiche compaiono in Oggi e negli avvisi in alto.": "Days are counted from the last status change. The contracts appear in Today and in the notices at the top."
 }

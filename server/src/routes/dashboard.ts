@@ -11,6 +11,7 @@ import { issueGroups } from '../services/clients/issues.js';
 import { affiliationFigures, heldRows, koToHandle } from '../services/contracts/commissions.js';
 import { dueCallbacks, PUT_OFF } from '../services/clients/callbacks.js';
 import { NOT_RENEWED, renewedIds } from '../services/contracts/renewals.js';
+import { waitingContracts } from '../services/contracts/waiting.js';
 import { localDay } from '../../../shared/src/local-day.js';
 import { portalGroup } from '../../../shared/src/portal-rows.js';
 
@@ -97,11 +98,11 @@ export function toHandle(user: AuthUser, scope: Scope) {
   return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, koReversals, expiringCount, contactCount: expiringCount - putOff, expiredCount, horizon, renewed };
 }
 
-/** Contatori del menu: gli stessi numeri di Oggi. */
+/** Contatori del menu e degli avvisi in alto: gli stessi numeri di Oggi. `waiting` è solo per gli avvisi: il menu non lo somma. */
 dashboardRouter.get('/counts', (req, res) => {
   const { ko, koOnPortal, koReversals, contactCount } = toHandle(viewerOf(req), scopeOf(req));
   const toFix = issueGroups(viewerOf(req), scopeOf(req)).filter((g) => g.level === 'correggere' && !g.accepted).length;
-  res.json({ expiring: contactCount, ko: ko.length, koOnPortal, koReversals, toFix });
+  res.json({ expiring: contactCount, ko: ko.length, koOnPortal, koReversals, toFix, waiting: waitingContracts(viewerOf(req), scopeOf(req)).length });
 });
 
 /**
@@ -159,6 +160,9 @@ dashboardRouter.get('/today', (req, res) => {
     )
     .get(...args) as { n: number };
 
+  // 6. Pratiche ferme prima dell'attivazione
+  const waiting = waitingContracts(user, scope);
+
   const cte = sqlite
     .prepare(
       `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND ${availableDocument()} AND expiry_date <> '' AND expiry_date <= ? AND ${visibleDocument()}${documentFilter(scope, user)}`
@@ -179,6 +183,8 @@ dashboardRouter.get('/today', (req, res) => {
     expiredCount,
     docs,
     openOnPortal: open.n,
+    waiting: waiting.slice(0, 30),
+    waitingCount: waiting.length,
     cteExpiring: cte.n,
     mandates: endingMandates(mandateOwner(req), horizon),
     recordFiles: endingRecordFiles(mandateOwner(req), horizon)

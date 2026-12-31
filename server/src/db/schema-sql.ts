@@ -257,7 +257,8 @@ CREATE TABLE IF NOT EXISTS contracts (
   contract_copy_date TEXT,
   cte_modulistica_id INTEGER REFERENCES modulistica_items(id) ON DELETE SET NULL,
   has_penalties INTEGER,
-  penalties_notes TEXT
+  penalties_notes TEXT,
+  status_changed_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS timeline_events (

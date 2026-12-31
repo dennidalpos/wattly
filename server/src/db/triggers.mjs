@@ -4,6 +4,14 @@
  * Una copia riceve, in ordine, quelle della sua versione e di quelle prima: chi ne cambia una la aggiunge in fondo, con il DROP di quella di prima.
  * JavaScript puro: ripristina_backup.ps1 le legge anche dai sorgenti non compilati.
  */
+
+/**
+ * Giorno (AAAA-MM-GG, ora del PC) da cui una pratica è nel suo stato quando nessuno l'ha scritto: la firma, se c'è e non è futura, altrimenti la
+ * creazione. Vale per una pratica nuova e per quelle già in archivio (aggiornamento 35).
+ */
+export const statusStart = (t) => `COALESCE(CASE WHEN date(${t}.sign_date) <= date('now', 'localtime') THEN date(${t}.sign_date) END,
+            CASE WHEN length(${t}.created_at) > 10 THEN date(${t}.created_at, 'localtime') ELSE date(${t}.created_at) END, date('now', 'localtime'))`;
+
 export const TRIGGERS = [
   {
     since: 19,
@@ -45,6 +53,24 @@ export const TRIGGERS = [
         BEGIN
           UPDATE portal_contracts SET paid_before_reversal = CASE WHEN portal_group(NEW.stato) IS NOT 'storno' THEN NULL
             WHEN portal_group(OLD.stato) = 'pagato' THEN OLD.provvigione ELSE paid_before_reversal END WHERE id = NEW.id;
+        END`
+  },
+  {
+    // Da quando la pratica è nel suo stato, chiunque la scriva: pagine, file importati, portale, moduli. Un profilo ripristinato porta la sua data
+    since: 35,
+    sql: `CREATE TRIGGER IF NOT EXISTS contracts_status_start AFTER INSERT ON contracts
+        WHEN NEW.status_changed_at IS NULL
+        BEGIN
+          UPDATE contracts SET status_changed_at = ${statusStart('NEW')} WHERE id = NEW.id;
+        END`
+  },
+  {
+    // Salvare una pratica riscrive anche lo stesso stato: la data si muove solo se cambia davvero
+    since: 35,
+    sql: `CREATE TRIGGER IF NOT EXISTS contracts_status_changed AFTER UPDATE OF status ON contracts
+        WHEN NEW.status IS NOT OLD.status AND NEW.status_changed_at IS OLD.status_changed_at
+        BEGIN
+          UPDATE contracts SET status_changed_at = date('now', 'localtime') WHERE id = NEW.id;
         END`
   }
 ];

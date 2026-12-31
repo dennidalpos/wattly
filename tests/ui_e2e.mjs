@@ -3450,7 +3450,7 @@ try {
           if (url !== '/impostazioni/moduli') words.push(...(await p.eval(PORTAL_WORDS)).map((x) => `${url}: ${x}`));
         }
         const standard = {
-          '/impostazioni/azienda': ['120', 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS', '1.0', 'Modulo universale di raccolta dati per le forniture di luce e gas.', '465'],
+          '/impostazioni/azienda': ['120', '3', '2', '15', 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS', '1.0', 'Modulo universale di raccolta dati per le forniture di luce e gas.', '465'],
           '/impostazioni/dati': ['14']
         };
         check(isDeepStrictEqual(values, standard), 'base vuota: nei campi solo i testi della scheda PDF e i numeri delle impostazioni', JSON.stringify(values));
@@ -4208,7 +4208,7 @@ try {
       await p.signIn(srv.base, 'portali', PASSWORD);
       check(await p.eval("!document.querySelector('.app-topbar').textContent.includes('Portale') && !!document.querySelector('.app-topbar [aria-keyshortcuts]') && !document.querySelector('.app-sidebar select')"), 'barra: ricerca al posto del portale, lingua fuori dal menu laterale');
       const today = (await own.call('GET', '/api/dashboard/today')).body;
-      const lines = (today.contactCount ? 1 : 0) + (today.koCount ? 1 : 0) + 1;
+      const lines = (today.contactCount ? 1 : 0) + (today.koCount ? 1 : 0) + (today.waitingCount ? 1 : 0) + 1;
       await p.click('button', `Avvisi: ${lines}`);
       await p.until("document.querySelector('.app-topbar [popover]:popover-open')?.textContent.includes('Portale Beta')", 'avvisi aperti');
       const alerts = await p.eval("document.querySelector('.app-topbar [popover]:popover-open').textContent");
@@ -4853,6 +4853,87 @@ try {
     check((await S.call('GET', `/api/clients/${caller.id}`)).body.callbacks.every((r) => r.doneAt), 'richiami: segnato come fatto');
     await A.call('PUT', '/api/settings', { expiryWarningDays: days });
     check(p.errors.length === 0, 'preavviso: nessun errore JavaScript', p.errors[0]);
+  });
+
+  // Dopo gli altri gruppi: le soglie valgono per tutti
+  await group('Pratiche ferme', async () => {
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'ferme', password: 'AgenteProva2027', fullName: 'AGENTE FERME' });
+    const S = session(srv.base, 'UiTest/1.0');
+    await S.login('ferme', 'AgenteProva2027', PASSWORD);
+    const make = async (cognome, status, days) => {
+      const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'PROVA' })).body.client;
+      return { client, contract: (await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status, signDate: localDay(-days) })).body.contract };
+    };
+    const draft = await make('BOZZAFERMA', 'BOZZA', 4);
+    await make('CARICAFERMA', 'FIRMATO', 9);
+    await make('LAVORAFERMA', 'IN_LAVORAZIONE', 10);
+    const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    db.exec('PRAGMA busy_timeout = 5000;');
+    db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, gestore, tipologia, stato, data_contratto, first_seen_at, last_seen_at)
+      VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'ferme'), 'ferma-1', 'RIGA FERMA', 'Mandante Uno', 'Residenziale', 'In lavorazione', ?, ?, ?)`).run(localDay(-20), new Date().toISOString(), new Date().toISOString());
+    db.close();
+    const section = "[...document.querySelectorAll('main section')].find((s) => s.querySelector('h2')?.textContent.trim().startsWith('Pratiche ferme'))";
+    const listed = (page) => page.eval(`[...${section}.querySelectorAll('a[href]')].map((a) => a.parentElement.innerText.replace(/\\s+/g, ' ').trim())`);
+    const bell = async (page) => {
+      await page.click('button', 'Avvisi');
+      await page.until("!!document.querySelector('.app-topbar [popover]:popover-open')", 'avvisi aperti');
+      const n = await page.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open a')].find((a) => a.textContent.includes('Pratiche ferme'))?.querySelector('strong')?.textContent ?? ''");
+      await page.press('Escape');
+      await page.until("!document.querySelector('.app-topbar [popover]:popover-open')", 'avvisi chiusi');
+      return n;
+    };
+    const p = await browser.newPage({ width: 1920, height: 1080 });
+    await p.signIn(srv.base, 'ferme', PASSWORD);
+    for (const [width, height] of [[390, 844], [1920, 1080]]) {
+      await p.size(width, height, 1, width === 390);
+      await p.goto(`${srv.base}/`);
+      await p.until(`${section}?.textContent.includes('BOZZAFERMA')`, 'pratiche ferme in Oggi');
+      const lines = await listed(p);
+      check(lines.length === 3 && /RIGA FERMA.*20 giorni/.test(lines[0]) && /CARICAFERMA.*9 giorni/.test(lines[1]) && /BOZZAFERMA.*4 giorni/.test(lines[2])
+        && lines[0].includes('Sul portale: In lavorazione') && lines[1].includes('Firmata da caricare') && lines[2].includes('Bozza da firmare') && lines[2].includes('ALFA ENERGIA'), `pratiche ferme a ${width} px: cliente, fornitore, stato e giorni, dalla più vecchia`, lines.join(' | '));
+      const cut = `[...${section}.querySelectorAll('a[href]')].some((a) => [...a.parentElement.querySelectorAll('*')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'))`;
+      check(await p.eval(`document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1 && !${cut}`), `pratiche ferme a ${width} px: nello schermo e senza testi tagliati`);
+      check(await bell(p) === '3', `pratiche ferme a ${width} px: gli avvisi dicono lo stesso numero di Oggi`);
+    }
+    // I contatori sono arrivati (lo dicono gli avvisi) e accanto a Pratiche non c'è nessun numero
+    const badges = await p.eval("[...document.querySelectorAll('.app-sidebar nav a[href^=\"/pratiche\"] [title]')].map((x) => x.title).join()");
+    check(badges === '', 'pratiche ferme: i contatori del menu non le sommano', badges);
+    await p.eval(`[...${section}.querySelectorAll('a[href]')].find((a) => a.textContent.includes('RIGA FERMA')).click()`);
+    await p.until("location.pathname + location.search === '/portali/pratiche?gruppo=lavorazione' && !!document.querySelector('main tbody')?.textContent.includes('RIGA FERMA')", 'riga del portale aperta in Pratiche dal portale');
+    await p.goto(`${srv.base}/`);
+    await p.until(`${section}?.textContent.includes('BOZZAFERMA')`, 'pratiche ferme in Oggi');
+    await p.eval(`[...${section}.querySelectorAll('a[href]')].find((a) => a.textContent.includes('BOZZAFERMA')).click()`);
+    await p.until(`location.pathname === '/clienti/${draft.client.id}/pratiche' && !!document.querySelector('dialog[open]')`, 'pratica aperta');
+    check(await p.eval("__t.field('Stato').value") === 'BOZZA', 'pratiche ferme: la riga apre la sua pratica');
+    // Firmata: esce dall'elenco, il conto riparte da oggi
+    await S.call('PUT', `/api/contracts/${draft.contract.id}`, { status: 'FIRMATO' });
+    await p.goto(`${srv.base}/`);
+    await p.until(`!!${section} && !${section}.textContent.includes('BOZZAFERMA')`, 'pratica firmata tolta da Oggi');
+    check(await bell(p) === '2', 'pratiche ferme: cambiato lo stato, la pratica non è più ferma');
+
+    // Soglie in Impostazioni → Azienda
+    const a = await browser.newPage({ width: 1920, height: 1080 });
+    await a.signIn(srv.base, 'admin', PASSWORD);
+    await a.goto(`${srv.base}/impostazioni/azienda`);
+    await a.until("__t.field('In lavorazione o in verifica')?.value === '15'", 'soglie di partenza');
+    check(await a.eval("[__t.field('Bozza da firmare').value, __t.field('Firmata da caricare').value].join()") === '3,2', 'impostazioni: soglie di partenza delle pratiche ferme');
+    const submit = () => a.eval("document.querySelector('#organizzazione form').requestSubmit()");
+    await a.fill('In lavorazione o in verifica', '0');
+    await a.eval("document.querySelector('#organizzazione form').noValidate = true");
+    await submit();
+    await a.see('Pratiche in lavorazione o in verifica: da 1 a 365 giorni');
+    await a.fill('In lavorazione o in verifica', '10');
+    await submit();
+    await a.see('Impostazioni salvate.');
+    await p.goto(`${srv.base}/`);
+    await p.until(`${section}?.textContent.includes('LAVORAFERMA')`, 'soglia nuova in Oggi');
+    check((await listed(p)).length === 3 && await bell(p) === '3', 'impostazioni: con la soglia a 10 giorni entra anche la pratica in lavorazione');
+    await a.size(390, 844, 1, true);
+    await a.goto(`${srv.base}/impostazioni/azienda`);
+    await a.until("!!__t.field('In lavorazione o in verifica')", 'soglie sul telefono');
+    check(await a.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1'), 'impostazioni a 390 px: le soglie stanno nello schermo');
+    await A.call('PUT', '/api/settings', { waitingDraftDays: 3, waitingSignedDays: 2, waitingProcessDays: 15 });
+    check(p.errors.length === 0 && a.errors.length === 0, 'pratiche ferme: nessun errore JavaScript', p.errors[0] ?? a.errors[0]);
   });
 } catch (e) {
   console.error(e);

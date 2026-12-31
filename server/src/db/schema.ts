@@ -328,6 +328,8 @@ export const contracts = sqliteTable('contracts', {
   cteModulisticaId: integer('cte_modulistica_id'), // → modulistica_items.id (riferimento origine)
   hasPenalties: integer('has_penalties', { mode: 'boolean' }), // NULL=da verificare, 0=no, 1=sì
   penaltiesNotes: text('penalties_notes'),
+  /** Giorno da cui la pratica è nel suo stato: lo scrive il database (triggers.mjs), non chi salva. */
+  statusChangedAt: text('status_changed_at'),
   prevHolderName: text('prev_holder_name'),
   prevHolderCfPiva: text('prev_holder_cf_piva'),
   sourceSection: text('source_section').default('MANUAL'),

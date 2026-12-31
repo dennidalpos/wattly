@@ -15,7 +15,7 @@ import { localDay } from '../../../shared/src/local-day.js';
 import { DB_PATH, sqlite } from './connection.js';
 import * as schema from './schema.js';
 // @ts-expect-error ESM mjs module
-import { TRIGGERS } from './triggers.mjs';
+import { statusStart, TRIGGERS } from './triggers.mjs';
 
 interface Migration { version: number; name: string; up: () => void }
 
@@ -559,10 +559,11 @@ const MIGRATIONS: Migration[] = [
   },
   {
     version: 35,
-    name: 'Contact outcomes and callbacks',
+    name: 'Contact outcomes, callbacks and date of the contract status',
     up: () => {
       const newCols: Array<[table: string, column: string, type: string]> = [
-        ['timeline_events', 'outcome', 'TEXT']
+        ['timeline_events', 'outcome', 'TEXT'],
+        ['contracts', 'status_changed_at', 'TEXT']
       ];
       for (const [table, column, type] of newCols) {
         const have = (sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === column);
@@ -582,6 +583,9 @@ const MIGRATIONS: Migration[] = [
       );
       CREATE UNIQUE INDEX IF NOT EXISTS idx_callbacks_open ON callbacks(client_id) WHERE done_at IS NULL;
       CREATE INDEX IF NOT EXISTS idx_callbacks_client ON callbacks(client_id)`);
+      // Da quando le pratiche già in archivio sono nel loro stato non è scritto da nessuna parte: si parte dalla firma
+      sqlite.exec(`UPDATE contracts SET status_changed_at = ${statusStart('contracts')} WHERE status_changed_at IS NULL`);
+      for (const t of TRIGGERS) if (t.since === 35) sqlite.exec(t.sql);
     }
   }
 ];

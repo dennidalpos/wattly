@@ -11,10 +11,11 @@ import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import { finishCallback, outcomeLabel } from '../components/records/ContactOutcome';
 import type { FirstStep } from '@shared/first-steps';
 import { portalGroup } from '@shared/portal-rows';
+import { WAITING_STATUSES, type WaitingStatus } from '@shared/waiting-contracts';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { AgentWarningsBanner } from '../components/records/AgentWarningsBanner';
-import { operationLabel } from '../components/records/StatusBadge';
+import { operationLabel, statusLabel } from '../components/records/StatusBadge';
 import { Notice, Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, cardClass, ScrollBox, useToast } from '../components/ui';
 import { HubHeader } from '../components/layout/TabHub';
 import { locale, tr } from '../i18n';
@@ -35,9 +36,18 @@ interface TodayData extends EndingRecordsData {
   docs: Array<{ clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number; scadenza: string }>;
   openOnPortal: number;
   cteExpiring: number;
+  /** Pratiche ferme prima dell'attivazione, dalla più vecchia: le prime 30, e quante sono in tutto. */
+  waiting: Array<{ id: number; source: 'gestionale' | 'portale'; clientId: number | null; cliente: string | null; fornitore: string | null; tipo: string | null; podPdr: string | null; stato: string; giorni: number; origin: string }>;
+  waitingCount: number;
 }
 
-function Section({ title, extra, count, empty, children, link }: { title: string; /** Sotto l'elenco, anche se è vuoto */ extra?: string | false; count: number; empty: string; children: React.ReactNode; link?: { to: string; label: string } }) {
+/** Stato di una pratica ferma, con che cosa manca. */
+const WAITING_FOR: Record<WaitingStatus, string> = {
+  BOZZA: tr('Bozza da firmare'), FIRMATO: tr('Firmata da caricare'), IN_LAVORAZIONE: tr('In lavorazione, in attesa'), QUALITY_CALL_OTP: tr('In verifica, in attesa')
+};
+const OPEN_ON_PORTAL = '/portali/pratiche?gruppo=lavorazione';
+
+function Section({ title, extra, count, empty, children, link }: { title: string; /** Sotto l'elenco, anche se è vuoto */ extra?: React.ReactNode; count: number; empty: string; children: React.ReactNode; link?: { to: string; label: string } }) {
   return (
     <section className={`${cardClass} overflow-hidden`}>
       <CardHeader title={title} count={count || undefined}
@@ -165,7 +175,7 @@ export function TodayPage() {
           <StatRow>
             <Stat to={koLink(data.koOnPortal)} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
             <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadenze entro {{horizonDays}} giorni', { horizonDays: data.horizonDays })} value={data.expiringCount} alert={data.expiringCount > 0 && 'amber'} />
-            {hasPortals && <Stat to="/portali/pratiche?gruppo=lavorazione" label={tr('In lavorazione sul portale')} value={data.openOnPortal} />}
+            {hasPortals && <Stat to={OPEN_ON_PORTAL} label={tr('In lavorazione sul portale')} value={data.openOnPortal} />}
             <Stat to="/offerte" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
           </StatRow>
 
@@ -197,6 +207,21 @@ export function TodayPage() {
                 {data.ko.map((k) => (
                   <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
                     meta={<>{portalGroup(k.stato) === 'storno' && <span className="font-semibold text-amber-800">{tr('Storno')} · </span>}{`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}${originName(k.origin) && ` · ${originName(k.origin)}`}`}</>} note={fmtDate(k.dataContratto)} />
+                ))}
+              </Section>
+
+              <Section title={tr('Pratiche ferme')} count={data.waitingCount} empty={tr('Nessuna pratica ferma.')}
+                extra={data.waitingCount > data.waiting.length && <>
+                  {tr('Qui le {{n}} ferme da più tempo. Le altre, per stato:', { n: data.waiting.length })}{' '}
+                  {[...WAITING_STATUSES.map((s) => [`/pratiche?status=${s}`, statusLabel(s)]), ...(hasPortals ? [[OPEN_ON_PORTAL, tr('Sul portale')]] : [])].map(([to, label], i) => (
+                    <React.Fragment key={to}>{i > 0 && ' · '}<Link to={to} className="font-medium text-brand tap-link hover:underline">{label}</Link></React.Fragment>
+                  ))}
+                </>}>
+                {data.waiting.map((w) => (
+                  // Sul telefono la riga va a capo: stato e fornitore si devono leggere
+                  <Row key={`${w.source}-${w.id}`} to={w.source === 'portale' ? OPEN_ON_PORTAL : `/clienti/${w.clientId}/pratiche?pratica=${w.id}`} title={w.cliente || '—'}
+                    meta={<span className="whitespace-normal">{[w.source === 'portale' ? tr('Sul portale: {{state}}', { state: w.stato }) : WAITING_FOR[w.stato as WaitingStatus], [w.tipo && tr(w.tipo), w.fornitore].filter(Boolean).join(' '), w.podPdr, originName(w.origin)].filter(Boolean).join(' · ')}</span>}
+                    note={w.giorni === 1 ? tr('1 giorno') : tr('{{n}} giorni', { n: w.giorni })} tone="text-slate-700" />
                 ))}
               </Section>
 

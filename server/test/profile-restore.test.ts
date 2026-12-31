@@ -303,6 +303,19 @@ test('file di profilo di una versione precedente: senza dbVersion/ref, con colon
 });
 
 /** I richiami di Rossi, con il contatto e la pratica a cui portano. */
+test('le pratiche tornano con il giorno in cui erano entrate nel loro stato; da un file di prima si riparte dalla firma o dalla creazione', async () => {
+  sqlite.exec("UPDATE contracts SET status_changed_at = '2026-02-03'; UPDATE contracts SET sign_date = '2025-12-01' WHERE supplier_name = 'DI ROSSI'");
+  const since = (id: number) => rows('SELECT supplier_name AS s, status_changed_at AS d FROM contracts WHERE assigned_agent_id = ? ORDER BY id', id).map((r) => r.d);
+  const file = await exported(anna);
+  assert.deepEqual(since((await restore(file, CREATE)).targetUserId), ['2026-02-03', '2026-02-03', '2026-02-03']);
+  const old = await forged(file, (p) => { for (const c of p.clients) for (const k of c.contracts) delete k.data.status_changed_at; });
+  assert.deepEqual(since((await restore(old, { ...CREATE, newUsername: 'vecchia' })).targetUserId), ['2025-12-01', '2026-01-10', '2026-01-10']);
+  // Unire a ciò che c'è non sposta la data
+  sqlite.prepare("UPDATE contracts SET status_changed_at = '2026-03-04' WHERE assigned_agent_id = ?").run(anna);
+  await restore(file);
+  assert.deepEqual(since(anna), ['2026-03-04', '2026-03-04', '2026-03-04']);
+});
+
 const callbacksOf = (id: number) => rows(`SELECT r.due_date AS due, r.done_at IS NULL AS open, k.supplier_name AS contract, e.outcome, e.event_type AS type FROM callbacks r JOIN clients c ON c.id = r.client_id
   LEFT JOIN contracts k ON k.id = r.contract_id LEFT JOIN timeline_events e ON e.id = r.event_id WHERE c.assigned_agent_id = ? ORDER BY r.due_date`, id).map((r) => Object.values(r));
 /** Un contatto con esito e un richiamo aperto per Rossi, più uno già fatto. */
