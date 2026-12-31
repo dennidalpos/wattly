@@ -211,7 +211,7 @@ export async function openBrowser() {
       },
       /** Pagina caricata (oltre la schermata di avvio), risposte arrivate, nessuna riga animata e contenuto fermo, anche se il server è lento. */
       async settled() {
-        await page.until("document.readyState === 'complete' && window.__t && document.querySelector('#root')?.children.length > 0 && !document.querySelector('.animate-pulse') && !/^(Avvio|Starting)…$/.test(document.querySelector('#root').innerText.trim())", 'pagina caricata');
+        await page.until("document.readyState === 'complete' && window.__t && document.querySelector('#root')?.children.length > 0 && !document.querySelector('.animate-pulse') && !/^(Avvio|Starting)…$/.test(document.querySelector('#root').innerText.trim())", 'pagina caricata', 30000);
         let before = '';
         for (const end = Date.now() + 15000; Date.now() < end;) {
           const now = await page.eval("location.href + document.body.innerHTML.length + !!document.querySelector('.animate-pulse')");

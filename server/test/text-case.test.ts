@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import { after, test } from 'node:test';
 
-process.env.APP_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_maiuscole_'));
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_maiuscole_'));
+process.env.APP_DATA_DIR = DATA;
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { changeTextCase, enforceTextCase, releaseTextCase, styled } = await import('../src/db/text-case.js');
 await initDatabase();
+after(() => { sqlite.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
 const now = '2026-12-31T10:00:00.000Z';
 const row = (sql: string, ...p: Array<string | number>) => ({ ...sqlite.prepare(sql).get(...p) }) as Record<string, unknown>;
 

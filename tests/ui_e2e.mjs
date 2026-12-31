@@ -1472,6 +1472,7 @@ try {
       await p.fill('Nome del fornitore', 'FORNITORE DI PROVA');
       await p.click('button', 'Salva fornitore');
       await p.see('Fornitore salvato.');
+      await p.until("!document.querySelector('dialog[open]') && location.search.includes('supplier=fornitore-di-prova')", 'scheda del fornitore creato aperta');
       await p.click('button', 'Modifica regole');
       await p.click('button', 'Annulla');
       await p.click('button', 'Modifica regole');

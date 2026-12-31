@@ -185,10 +185,15 @@ export function session(base, userAgent = 'E2E/1.0') {
     get cookie() { return cookie; },
     async call(method, url, body, headers = {}) {
       const isForm = body instanceof FormData;
-      const r = await fetch(base + url, {
+      const doFetch = () => fetch(base + url, {
         method,
         headers: { 'User-Agent': userAgent, ...headers, ...(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
         body: isForm ? body : body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+      });
+      // Una GET può incontrare un socket keep-alive chiuso dopo una pausa lunga (es. backup/hash su runner lento): un solo retry
+      const r = await doFetch().catch((e) => {
+        if (method === 'GET' && ['ECONNRESET', 'UND_ERR_SOCKET'].includes(e?.cause?.code)) return doFetch();
+        throw e;
       }).catch((e) => {
         // «fetch failed» da solo non dice quale chiamata, né se la connessione era ferma da troppo
         throw new Error(`${method} ${url}: ${e.cause?.code || e.message}, ${Date.now() - lastDone} ms dopo la risposta precedente`, { cause: e });
