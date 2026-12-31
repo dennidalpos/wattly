@@ -4,7 +4,7 @@ import { LanguageSelect } from '../../components/layout/LanguageSelect';
 import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
-import { IDLE_DIM_OPTIONS, PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
+import { IDLE_DIM_OPTIONS, LOOK_KEYS, PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
 import { useSiteMap } from '../../lib/site-map';
 import { tr } from '../../i18n';
 
@@ -22,6 +22,7 @@ export function PreferencesPage() {
   const { keys, removeWhere } = usePreferenceKeys();
   const filterCount = keys.filter((k) => k.startsWith('filter.')).length;
   const layoutCount = keys.filter((k) => k.startsWith('columns.') || k.startsWith('sort.')).length;
+  const isLook = (k: string) => LOOK_KEYS.includes(k);
 
   const resetFilters = async () => {
     if (!(await confirm({ title: tr('Togliere i filtri ricordati?'), message: tr('Gli elenchi si apriranno senza filtri.'), confirmLabel: tr('Togli i filtri') }))) return;
@@ -40,6 +41,9 @@ export function PreferencesPage() {
         <CardHeader level={3} title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
         <div className="p-4 space-y-4">
           <LookControls />
+          <Button onClick={() => removeWhere(isLook)} disabled={!keys.some(isLook)} icon={<RotateCcw className="w-3.5 h-3.5" />}>
+            {tr('Ripristina aspetto')}
+          </Button>
           <Field label={tr('Voci del menu laterale')} info={tr('Collassate: si vedono solo i titoli, e si apre la sezione in cui ti trovi. Espanse: tutte le voci sempre in vista.')} className="max-w-xs">
             <Select value={p.navExpanded ? 'espanse' : 'collassate'} onChange={(e) => p.setNavExpanded(e.target.value === 'espanse')}>
               <option value="collassate">{tr('Collassate')}</option>

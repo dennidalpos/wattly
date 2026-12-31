@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import { Mail, MessageCircle, Phone, Send } from 'lucide-react';
+import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { callNumber, isPhone, mailAddress, mobileNumber, needsConsentWarning, phoneNumbers, telHref, type Channel, type ConsentHolder } from '@shared/contact';
 import { useToast } from '../ui';
 import { tr } from '../../i18n';
@@ -52,20 +52,21 @@ export const channelMissing = (channel: Channel | 'call', { phone, landline, ema
 /** Apre la finestra comune (`ContactDialogProvider`): scrivere al cliente, o annotare la telefonata. */
 export const ContactContext = createContext<(target: ContactTarget, channel: Channel | 'call', pending?: PendingCall) => void>(() => undefined);
 
-const ICONS = { call: Phone, whatsapp: MessageCircle, telegram: Send, mail: Mail };
+const ICONS = { call: Phone, whatsapp: MessageCircle, mail: Mail };
 
-/** Chiama, WhatsApp, Telegram, Mail, a icone. Il tasto senza recapito resta spento e dice perché. */
+/** Chiama, WhatsApp, Mail, a icone; Telegram si sceglie nella finestra del messaggio. Il tasto senza recapito resta spento e dice perché. */
 export function ContactBar(target: ContactTarget) {
   const open = useContext(ContactContext);
   const toast = useToast();
   return (
     <span role="group" aria-label={tr('Contatta {{name}}', { name: target.name })} className="inline-flex min-w-14 max-xl:flex-wrap xl:shrink-0 items-center">
-      {(['call', 'whatsapp', 'telegram', 'mail'] as const).map((channel) => {
+      {(['call', 'whatsapp', 'mail'] as const).map((channel) => {
         const Icon = ICONS[channel];
         const missing = channelMissing(channel, target);
         const props = {
           'aria-label': `${CHANNEL_NAME[channel]}: ${target.name}`,
-          title: missing || CHANNEL_NAME[channel],
+          // Dall'icona di WhatsApp si arriva anche a Telegram, scegliendolo nella finestra: il suggerimento lo dice
+          title: missing || (channel === 'whatsapp' ? tr('WhatsApp o Telegram') : CHANNEL_NAME[channel]),
           className: `inline-flex items-center justify-center p-1.5 max-md:size-9 rounded-md focus-ring ${missing ? 'cursor-not-allowed text-muted opacity-50' : 'cursor-pointer text-brand hover:bg-sky-100'}`
         };
         const body = <Icon className="w-4 h-4" aria-hidden="true" />;

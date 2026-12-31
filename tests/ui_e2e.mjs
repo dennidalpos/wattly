@@ -2469,15 +2469,15 @@ try {
       check(made < 300, 'recapiti: pratica in scadenza di prova', String(made));
 
       const p = await controlledPage('fissi');
-      /** Nella riga (o scheda) del cliente: numero scritto, Chiama sul fisso, WhatsApp e Telegram spenti. */
+      /** Nella riga (o scheda) del cliente: numero scritto, Chiama sul fisso, WhatsApp spento e nessuna icona di Telegram. */
       const landline = async (where, name, tel, shown) => {
         const found = await p.until(`(() => {
           const call = document.querySelector('main a[aria-label="Chiama: ${name}"]');
           if (!call) return null;
           const bar = call.closest('[role=group]');
-          return [call.getAttribute('href'), ...['WhatsApp', 'Telegram'].map((c) => bar.querySelector('[aria-label^="' + c + '"]').getAttribute('aria-disabled'))].join();
+          return [call.getAttribute('href'), bar.querySelector('[aria-label^="WhatsApp"]').getAttribute('aria-disabled'), !!bar.querySelector('[aria-label^="Telegram"]')].join();
         })()`, `${where}: Chiama per ${name}`, 5000).catch((e) => e.message);
-        check(found === `${tel},true,true`, `${where}: senza cellulare Chiama usa il fisso, WhatsApp e Telegram spenti`, found);
+        check(found === `${tel},true,false`, `${where}: senza cellulare Chiama usa il fisso, WhatsApp spento, Telegram non tra le icone`, found);
         if (shown) check(await p.eval(`[...document.querySelectorAll('main a[href="${tel}"]')].some((a) => a.textContent === '${shown}')`), `${where}: il numero fisso è scritto`);
       };
       for (const [where, url, shown] of [['elenco clienti', '/clienti', true], ['scadenzario', '/pratiche/scadenze'], ['oggi', '/'], ['scheda cliente', `/clienti/${home.id}`, true]]) {
@@ -2545,6 +2545,16 @@ try {
         await p.click('button', 'Chiudi senza salvare');
         await p.until(closed, 'pannello chiuso');
       }
+
+      // Solo cellulare: Telegram non è più tra le icone, si sceglie nella finestra aperta da WhatsApp
+      await p.goto(`${srv.base}/clienti/${mobile.id}`);
+      check(await p.eval("document.querySelector('main [aria-label^=\"WhatsApp: \"]').title === 'WhatsApp o Telegram' && !document.querySelector('main [aria-label^=\"Telegram\"]')"), 'solo cellulare: l\'icona di WhatsApp dice che c\'è anche Telegram');
+      await p.click('button', 'WhatsApp: ');
+      await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto');
+      await p.click('button', 'Telegram');
+      check(await p.eval("__t.link('Apri Telegram')?.getAttribute('href').startsWith('https://t.me/+393337654321')"), 'solo cellulare: Telegram si sceglie nella finestra e si apre con il suo numero');
+      await p.press('Escape');
+      await p.until(closed, 'finestra chiusa');
 
       // Consumatore senza consenso marketing: avviso prima di chiamare o di proporre, poi tutto come prima
       const noConsent = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SENZA', nome: 'CONSENSO', cellulare: '333 2020201', email: 'senza@example.com' })).body.client;
@@ -4048,13 +4058,13 @@ try {
       const p = await browser.newPage({ width: 1920, height: 1080 });
       await p.signIn(srv.base, 'icone', PASSWORD);
       const root = 'document.documentElement.dataset';
-      const pick = (text) => p.eval(`[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => (b.getAttribute('aria-label') || b.textContent.trim()) === '${text}').click()`);
-      await p.click('button', 'Aspetto');
-      await p.until("!!document.querySelector('.app-topbar [popover]:popover-open fieldset')", 'menu Aspetto aperto');
-      check(await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => b.textContent.includes('Ripristina aspetto')).disabled"), 'aspetto: niente da ripristinare in partenza');
+      const pick = (text) => p.eval(`[...document.querySelectorAll('main section:first-of-type button')].find((b) => (b.getAttribute('aria-label') || b.textContent.trim()) === '${text}').click()`);
+      await p.goto(`${srv.base}/impostazioni/profilo#preferenze`);
+      await p.until("!!__t.button('Ripristina aspetto')", 'comandi di aspetto in Preferenze');
+      const reset = "[...document.querySelectorAll('main button')].find((b) => b.textContent.includes('Ripristina aspetto'))";
+      check(await p.eval(`${reset}.disabled`), 'aspetto: niente da ripristinare in partenza');
       await pick('Scuro'); await pick('Viola'); await pick('Grande'); await pick('Compatta');
       await p.until(`${root}.theme === 'dark' && ${root}.accent === 'violet' && ${root}.text === 'lg' && ${root}.density === 'compact'`, 'aspetto applicato subito');
-      check(await p.eval("!!document.querySelector('.app-topbar [popover]:popover-open')"), 'aspetto: il menu resta aperto mentre si prova');
       let saved = {};
       for (let i = 0; i < 20 && saved['ui.density'] !== 'compact'; i++) { await new Promise((ok) => setTimeout(ok, 200)); saved = (await own.call('GET', '/api/preferences')).body.preferences; }
       check(saved['ui.theme'] === 'dark' && saved['ui.accent'] === 'violet' && saved['ui.density'] === 'compact', 'aspetto: scelte salvate per l\'utente', JSON.stringify(saved));
@@ -4067,7 +4077,7 @@ try {
       await pick('Ripristina aspetto');
       await p.until(`${root}.variant === 'none' && ${root}.accent === 'sky' && ${root}.corners === 'normal' && ${root}.sidebar === 'neutral' && ${root}.font === 'system'`, 'nuove opzioni ripristinate');
       check(true, 'aspetto: temi, colori e opzioni in più si applicano e si ripristinano');
-      await p.press('Escape');
+      await p.goto(srv.base);
 
       const width = "document.querySelector('.app-sidebar').offsetWidth";
       const before = await p.eval(width);
@@ -4232,6 +4242,17 @@ try {
       await p.click('button', 'Aggiorna ora Portale Gamma');
       await p.until("document.querySelector('main input[autocomplete=\"off\"]:not([type=password])')?.value === ''", 'credenziali da scrivere');
       check(await p.eval('window.__syncs.join()') === String(beta), 'accessi: senza nome utente «Aggiorna ora» chiede le credenziali e non parte');
+      // Aspetto e Segnala problema non sono più nella barra, e la prima riga resta alta 3,5rem
+      for (const [w, h, phone] of [[1280, 800, false], [1920, 1080, false], [390, 780, true]]) {
+        await p.size(w, h, 1, phone);
+        const bar = await p.eval(`(() => {
+          const row = document.querySelector('.app-topbar > div:first-child');
+          const names = [...row.querySelectorAll('button')].filter((e) => e.checkVisibility() && !e.closest('[popover]')).map((e) => e.getAttribute('aria-label') || e.textContent.trim());
+          return { names, height: row.getBoundingClientRect().height, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+        })()`);
+        check(!bar.names.some((n) => /Aspetto|Segnala|Screenshot/.test(n)) && Math.abs(bar.height - 3.5 * bar.rem) < 0.5, `barra a ${w} px: senza Aspetto e Segnala problema, altezza invariata`, JSON.stringify(bar));
+      }
+      await p.size(1280, 900, 1, false);
       // Nuovo cliente dalla barra, anche stando già in Clienti
       await p.goto(`${srv.base}/clienti`);
       await p.click('button', 'Nuovo');

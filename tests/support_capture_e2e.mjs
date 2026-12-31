@@ -58,10 +58,36 @@ try {
     true;
   `);
 
-  // Apri la bozza di segnalazione dalla TopBar
-  await p.click('button', 'Segnala problema / Screenshot');
+  // La bozza si apre dal menu utente, anche su PC: nella barra il pulsante non c'è più
+  check(await p.eval("![...document.querySelectorAll('.app-topbar button')].some((b) => !b.closest('[popover]') && /Segnala|Aspetto/.test(b.getAttribute('aria-label') || ''))"), 'barra senza i pulsanti Segnala problema e Aspetto');
+  const fromUserMenu = async () => {
+    await p.click('button', 'Utente: ');
+    await p.until("!!document.querySelector('.app-topbar [popover]:popover-open')", 'menu utente aperto');
+    await p.click('button', 'Segnala problema / Screenshot');
+  };
+  await fromUserMenu();
   await p.until("!!document.querySelector('dialog[open] [data-email-preview]')", 'modale supporto aperto');
-  check(await p.eval("document.querySelector('dialog[open]').textContent.includes('Anteprima bozza email')"), 'modale bozza email aperto dalla TopBar');
+  check(await p.eval("document.querySelector('dialog[open]').textContent.includes('Anteprima bozza email')"), 'modale bozza email aperto dal menu utente');
+
+  // La cattura non deve riprendere il menu: lo schermo è finto e annota cosa c'è di aperto quando lo si chiede
+  await p.eval(`
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      window.__atCapture = document.querySelectorAll('[popover]:popover-open').length;
+      const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 360 });
+      const g = canvas.getContext('2d');
+      const stream = canvas.captureStream(30);
+      const draw = setInterval(() => g.fillRect(0, 0, 640, 360), 30);
+      setTimeout(() => clearInterval(draw), 3000);
+      return stream;
+    };
+    true;
+  `);
+  await p.click('button', 'Cattura schermo');
+  await p.until('window.__atCapture !== undefined', 'cattura richiesta');
+  check(await p.eval('window.__atCapture === 0'), 'cattura dal menu utente su PC: il menu è chiuso e non finisce nell\'immagine');
+  await p.until("!!document.querySelector('[data-support-overlay]') && !document.querySelector('dialog[open] [data-email-preview]')", 'ritaglio aperto');
+  await p.press('Escape');
+  await p.until("!!document.querySelector('dialog[open] [data-email-preview]')", 'ritorno alla bozza');
 
   // Aggiunge due immagini simulate tramite il campo file nascosto (simulando upload/cattura)
   const img1 = makeSamplePng(640, 360, '#1e3a8a', 'Screen 1');
@@ -153,10 +179,13 @@ try {
     `imgs=${imgMatches.length} html=${html.length} plain=${plain.length}`
   );
 
-  // Verifica anche il badge nella TopBar dopo aver chiuso la bozza
+  // La bozza resta dopo la chiusura, e il menu utente dice quanti screenshot ha
   await p.click('button', 'Chiudi');
   await p.until("!document.querySelector('dialog[open]')", 'modale chiuso');
   check(await p.eval("document.body.textContent.includes('Bozza (2)')"), 'pillola flottante e bozza persistono alla chiusura');
+  await p.click('button', 'Utente: ');
+  await p.until("!!document.querySelector('.app-topbar [popover]:popover-open')", 'menu utente aperto');
+  check(await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => b.textContent.includes('Segnala problema'))?.querySelector('strong')?.textContent === '2'"), 'menu utente: numero degli screenshot in bozza');
   check(p.errors.length === 0, 'nessun errore JavaScript nella pagina', p.errors.join(' | '));
 } catch (e) {
   check(false, 'prova interrotta', e.message);

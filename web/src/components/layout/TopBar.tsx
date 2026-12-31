@@ -1,18 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, Camera, CircleUserRound, CircleX, ClipboardPlus, FileUp, Hourglass, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, Camera, CircleUserRound, CircleX, ClipboardPlus, FileUp, Hourglass, ListChecks, LogOut, Menu as MenuIcon, Plus, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { koLink, useMenuCounts } from '../../context/MenuCounts';
 import { usePortal } from '../../context/PortalContext';
 import { AgentViewMenu } from '../../context/AgentViewContext';
 import { ScopeMenu } from '../../context/ScopeContext';
-import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
+import { saveLanguage } from '../../context/PreferencesContext';
 import { useSlotHasContent, useTopBar } from '../../context/TopBarContext';
 import { useSupportCapture } from '../support/SupportCaptureContext';
-import { LOOK_KEYS } from '../../lib/ui-prefs';
 import { tr } from '../../i18n';
 import { LanguageSelect } from './LanguageSelect';
 import { JobsMenu } from './JobsMenu';
-import { LookControls } from './LookControls';
 import { Menu, menuItemClass, useGuardedLink } from '../ui';
 
 /** Link di un menu: con modifiche non salvate chiede conferma, come il menu laterale. */
@@ -52,24 +50,6 @@ function AlertsMenu() {
           </span>
         </Item>
       ))}
-    </Menu>
-  );
-}
-
-/** Colori e disposizione da qualsiasi pagina: gli stessi comandi di Preferenze, si vedono e si salvano subito. */
-function LookMenu() {
-  const { keys, removeWhere } = usePreferenceKeys();
-  const isLook = (k: string) => LOOK_KEYS.includes(k);
-  const changed = keys.some(isLook);
-  return (
-    <Menu label={tr('Aspetto')} wide trigger={<Palette className="w-4 h-4" aria-hidden="true" />}>
-      <div className="px-2 pt-1.5 pb-2.5 space-y-2.5"><LookControls compact /></div>
-      <div className="border-t border-line pt-1">
-        <button type="button" onClick={() => removeWhere(isLook)} disabled={!changed} className={`${menuItemClass} disabled:cursor-not-allowed disabled:opacity-60`}>
-          <RotateCcw className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Ripristina aspetto')}
-        </button>
-        <Item to="/impostazioni/profilo#preferenze" icon={SlidersHorizontal}>{tr('Tutte le preferenze')}</Item>
-      </div>
     </Menu>
   );
 }
@@ -122,17 +102,6 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             <Item to="/pratiche?nuova=1" icon={ClipboardPlus}>{tr('Pratica')}</Item>
           </Menu>
           <JobsMenu />
-          <button
-            type="button"
-            onClick={support.openDraft}
-            title={tr('Segnala problema / Screenshot')}
-            aria-label={support.shotCount ? tr('Segnala problema ({{n}} screenshot in bozza)', { n: support.shotCount }) : tr('Segnala problema / Screenshot')}
-            className="max-md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-field bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer focus-ring"
-          >
-            <Camera className="w-4 h-4" aria-hidden="true" />
-            {support.shotCount > 0 && <span aria-hidden="true" className="rounded px-1 bg-sky-100 text-brand-strong tabular-nums font-semibold">{support.shotCount}</span>}
-          </button>
-          <LookMenu />
           <AlertsMenu />
           <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="max-2xl:hidden max-w-36 truncate">{user.name}</span></>}>
             <div className="px-3 py-2 mb-1 border-b border-line text-xs">
@@ -142,19 +111,18 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             <Item to="/primi-passi" icon={ListChecks}>{tr('Primi passi')}</Item>
             <Item to="/impostazioni/profilo#account" icon={UserRound}>{tr('Il mio account')}</Item>
             <Item to="/impostazioni/profilo#preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
-            <div className="md:hidden">
-              <button
-                type="button"
-                onClick={(e) => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); support.openDraft(); }}
-                className={menuItemClass}
-              >
-                <Camera className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1 flex items-center justify-between gap-2">
-                  {tr('Segnala problema / Screenshot')}
-                  {support.shotCount > 0 && <strong className="tabular-nums">{support.shotCount}</strong>}
-                </span>
-              </button>
-            </div>
+            {/* Il menu si chiude prima di aprire la bozza: da lì si cattura lo schermo, e il menu non deve finirci */}
+            <button
+              type="button"
+              onClick={(e) => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); support.openDraft(); }}
+              className={menuItemClass}
+            >
+              <Camera className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1 flex items-center justify-between gap-2">
+                {tr('Segnala problema / Screenshot')}
+                {support.shotCount > 0 && <strong className="tabular-nums">{support.shotCount}</strong>}
+              </span>
+            </button>
             <LanguageSelect onPick={saveLanguage} className="px-3 py-1.5 text-slate-700" />
             <button type="button" onClick={onLogout} className={`${menuItemClass} mt-1`}><LogOut className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Esci')}</button>
           </Menu>

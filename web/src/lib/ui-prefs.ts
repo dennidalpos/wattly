@@ -40,7 +40,7 @@ const UI_KEYS = {
   idleLock: 'ui.idleLock'
 } as const;
 
-/** Le scelte del menu Aspetto: «Ripristina aspetto» toglie queste. */
+/** Le scelte di aspetto: «Ripristina aspetto», in Preferenze, toglie queste. */
 export const LOOK_KEYS: readonly string[] = [
   UI_KEYS.theme, UI_KEYS.accent, UI_KEYS.density, UI_KEYS.text, UI_KEYS.width,
   UI_KEYS.corners, UI_KEYS.sidebar, UI_KEYS.font, UI_KEYS.zebra, UI_KEYS.rowNumbers, UI_KEYS.reduceMotion, UI_KEYS.loginScene
