@@ -164,3 +164,27 @@ test('indirizzi sulla mappa: si segnala solo ciò che è stato cercato e non tro
   put.run(45, 10, 'civico', 'manuale', NOW);
   assert.deepEqual(onMap(), []);
 });
+
+test('bolletta fornitura: conta anche la bolletta caricata sul cliente dello stesso tipo senza fornitura collegata', () => {
+  const cid = add('clients', { client_type: 'PRIVATE', display_name: 'DUAL BILL', assigned_agent_id: ids.anna, consenso_privacy: 0 });
+  const luceId = add('supply_points', { client_id: cid, commodity: 'LUCE', code: 'IT001E98765432', indirizzo_uguale_principale: 1 });
+  const gasId = add('supply_points', { client_id: cid, commodity: 'GAS', code: '12345678901234', indirizzo_uguale_principale: 1 });
+  const missingBills = () => issueGroups(user(ids.anna, true), null, cid).find((g) => g.code === 'bollettaFornitura')?.refs.slice().sort((a, b) => a - b) ?? [];
+  const attach = (category: string, supplyPointId: number | null) => add('media_files', {
+    client_id: cid, supply_point_id: supplyPointId, category, original_name: `${category}-${supplyPointId ?? 'c'}.pdf`, stored_path: `${category}-${supplyPointId ?? 'c'}.pdf`, mime_type: 'application/pdf'
+  });
+
+  assert.deepEqual(missingBills(), [luceId, gasId].sort((a, b) => a - b), 'senza bollette mancano entrambe');
+  const clientLuce = attach('BOLLETTA_LUCE', null);
+  assert.deepEqual(missingBills(), [gasId], 'bolletta luce del cliente copre solo luce');
+  const clientGas = attach('BOLLETTA_GAS', null);
+  assert.deepEqual(missingBills(), [], 'bollette luce e gas del cliente coprono entrambe');
+  sqlite.prepare('DELETE FROM media_files WHERE id IN (?, ?)').run(clientLuce, clientGas);
+  assert.deepEqual(missingBills(), [luceId, gasId].sort((a, b) => a - b));
+  attach('BOLLETTA_LUCE', luceId);
+  assert.deepEqual(missingBills(), [gasId], 'bolletta collegata alla fornitura luce copre solo luce');
+
+  sqlite.prepare('DELETE FROM media_files WHERE client_id = ?').run(cid);
+  sqlite.prepare('DELETE FROM supply_points WHERE client_id = ?').run(cid);
+  sqlite.prepare('DELETE FROM clients WHERE id = ?').run(cid);
+});

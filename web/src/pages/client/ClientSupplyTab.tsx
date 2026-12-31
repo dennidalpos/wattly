@@ -390,17 +390,25 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />
-            <AttachmentBox
-              clientId={clientId}
-              title={tr('Bollette')}
-              items={media.filter((m) => m.supplyPointId === sp.id)}
-              uploadCategory={sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE'}
-              supplyPointId={sp.id}
-              linkedTo={`${tr(sp.commodity === 'GAS' ? 'Gas' : 'Luce')} ${sp.code || tr('senza codice')}`}
-              required={Boolean(String(sp.code || '').trim())}
-              requiredReason={tr('Bolletta obbligatoria per la fornitura')}
-              onChanged={onChanged}
-            />
+            {(() => {
+              const expectedBill = sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE';
+              const spMedia = media.filter((m) => m.supplyPointId === sp.id);
+              const hasClientBill = media.some((m) => !m.supplyPointId && m.category === expectedBill);
+              return (
+                <AttachmentBox
+                  clientId={clientId}
+                  title={tr('Bollette')}
+                  items={spMedia}
+                  uploadCategory={expectedBill}
+                  supplyPointId={sp.id}
+                  linkedTo={`${tr(sp.commodity === 'GAS' ? 'Gas' : 'Luce')} ${sp.code || tr('senza codice')}`}
+                  required={Boolean(String(sp.code || '').trim())}
+                  requiredReason={tr('Bolletta obbligatoria per la fornitura')}
+                  satisfied={spMedia.length > 0 || hasClientBill}
+                  onChanged={onChanged}
+                />
+              );
+            })()}
           </div>
         ))}
       </div>

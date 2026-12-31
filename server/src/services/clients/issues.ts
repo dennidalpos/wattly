@@ -78,7 +78,14 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   const maps = getSettings().mapsEnabled;
   for (const [id, c] of clients) add(id, clientIssues(c, provincesOfComune, { today, belfioreLookup: findComuneByBelfiore }));
   for (const sp of rows(`SELECT sp.*,
-    EXISTS (SELECT 1 FROM media_files m WHERE m.supply_point_id = sp.id AND m.category IN ('BOLLETTA_LUCE', 'BOLLETTA_GAS')) AS has_bill,
+    EXISTS (
+      SELECT 1 FROM media_files m
+      WHERE m.client_id = sp.client_id
+        AND (
+          (m.supply_point_id = sp.id AND m.category IN ('BOLLETTA_LUCE', 'BOLLETTA_GAS'))
+          OR (m.supply_point_id IS NULL AND m.category = CASE WHEN sp.commodity = 'GAS' THEN 'BOLLETTA_GAS' ELSE 'BOLLETTA_LUCE' END)
+        )
+    ) AS has_bill,
     (EXISTS (SELECT 1 FROM contracts ct WHERE ct.supply_point_id = sp.id AND ct.operation_type = 'PRIMA_ATTIVAZIONE')
       AND NOT EXISTS (SELECT 1 FROM contracts ct WHERE ct.supply_point_id = sp.id AND ct.operation_type <> 'PRIMA_ATTIVAZIONE')) AS only_prima_attivazione
     FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine}`)) {
