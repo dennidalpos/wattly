@@ -1994,7 +1994,9 @@ try {
       const press = (name) => p.eval(`[...${bar}.querySelectorAll('button')].find((b) => b.textContent.trim() === '${name}').click()`);
       const confirm = async () => {
         await p.until("!!document.querySelector('dialog[open]')", 'conferma');
-        await p.click('button', await p.eval("[...document.querySelectorAll('dialog[open] button')].at(-1).textContent.trim()"));
+        const label = await p.eval("(() => { const d = document.querySelector('dialog[open]'); const b = d.querySelector('button[data-autofocus]') || [...d.querySelectorAll('button')].filter((x) => !x.closest('[aria-live]')).at(-1); return b?.textContent.trim() || ''; })()");
+        check(Boolean(label), 'conferma: pulsante trovato');
+        await p.click('button', label);
         await p.until("!document.querySelector('dialog[open]')", 'conferma chiusa');
       };
       const client = (await B.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'BLOCCO', nome: 'PROVA' })).body.client;
@@ -2019,6 +2021,19 @@ try {
       await p.until(`!${bar}`, 'collegamento concluso');
       const after = await linked();
       check(after.filter((m) => m === mandate.id).length === 2 + start.filter((m) => m === mandate.id).length, 'scadenze in blocco: collegate solo le due scelte', JSON.stringify([start, after]));
+      // Scollega subito dopo (con la notifica di successo ancora visibile dentro la pagina)
+      await chooseTwo();
+      await p.until(`${bar}?.innerText.includes('2 righe selezionate')`, 'scadenze: due pratiche riscelte');
+      await press('Scollega');
+      await confirm();
+      await p.until(`!${bar}`, 'scollegamento concluso');
+      const unlinked = await linked();
+      check(JSON.stringify(unlinked) === JSON.stringify(start), 'scadenze in blocco: scollegate solo le due scelte', JSON.stringify([start, unlinked]));
+      // La selezione si svuota quando il filtro nasconde le righe scelte
+      await chooseTwo();
+      await p.until(`${bar}?.innerText.includes('2 righe selezionate')`, 'scadenze: due scelte prima del filtro');
+      await p.fill('Cerca scadenze', 'NESSUNA-CORRISPONDENZA-ZZZ');
+      await p.until(`!${bar}`, 'selezione svuotata dal filtro');
       // Eliminazioni con un errore a metà: si toglie il resto e il messaggio dice quale file è rimasto
       const partial = async (label, names, failing, there) => {
         await p.eval(`window.__fail = new RegExp('DELETE .*/${failing}$'); true`);
@@ -2042,6 +2057,20 @@ try {
       await p.fill('Cerca nei documenti', 'blocco-');
       await partial('documenti in blocco', files, docs[0], async () => JSON.stringify((await B.call('GET', '/api/modulistica')).body));
       await B.call('DELETE', `/api/modulistica/${docs[0]}`);
+      // Allegati del cliente: eliminazione in blocco con un errore a metà (anche con la notifica precedente ancora aperta)
+      const mediaNames = ['allegato-uno.pdf', 'allegato-due.pdf'];
+      const mediaIds = [];
+      for (const name of mediaNames) {
+        const form = new FormData();
+        form.append('clientId', String(client.id));
+        form.append('category', 'ALTRO');
+        form.append('files', new Blob(['%PDF-1.4 inventato']), name);
+        const uploaded = (await B.call('POST', '/api/media/upload', form)).body;
+        mediaIds.push((uploaded.files ?? uploaded.media ?? [uploaded])[0].id);
+      }
+      await p.goto(`${srv.base}/clienti/${client.id}/allegati`);
+      await partial('allegati in blocco', mediaNames, mediaIds[0], async () => JSON.stringify((await B.call('GET', `/api/clients/${client.id}`)).body.media));
+      await B.call('DELETE', `/api/media/${mediaIds[0]}`);
       check(p.errors.length === 0, 'azioni in blocco: nessun errore JavaScript', p.errors[0]);
     }),
 
