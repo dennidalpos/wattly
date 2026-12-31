@@ -634,6 +634,22 @@ const MIGRATIONS: Migration[] = [
       );
       CREATE INDEX IF NOT EXISTS idx_supplier_catalog_acks_supplier ON supplier_catalog_acks(supplier_id)`);
     }
+  },
+  {
+    version: 37,
+    name: 'Sellers with active offers from the Portale Offerte open data',
+    up: () => {
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS supplier_offers (
+        vat_number TEXT PRIMARY KEY,
+        power_offers INTEGER NOT NULL DEFAULT 0,
+        gas_offers INTEGER NOT NULL DEFAULT 0,
+        dual_offers INTEGER NOT NULL DEFAULT 0,
+        site TEXT,
+        phone TEXT,
+        source_date TEXT,
+        loaded_at TEXT NOT NULL
+      )`);
+    }
   }
 ];
 

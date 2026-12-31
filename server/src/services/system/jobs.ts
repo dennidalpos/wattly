@@ -10,7 +10,7 @@ import { auditJob, describeError } from '../../middleware/security.js';
 
 export type JobKind =
   | 'map-update' | 'module-open' | 'module-import' | 'module-export' | 'module-remove' | 'profile-open' | 'profile-import' | 'profile-export'
-  | 'table-import' | 'status-import' | 'portal-file' | 'supplier-catalog' | 'document-read';
+  | 'table-import' | 'status-import' | 'portal-file' | 'supplier-catalog' | 'supplier-offers' | 'document-read';
 
 export interface JobFile { name: string; /** Sul disco: si toglie quando è stato scaricato */ path?: string; /** In memoria */ data?: Buffer; type?: string; remove?(): Promise<void> }
 

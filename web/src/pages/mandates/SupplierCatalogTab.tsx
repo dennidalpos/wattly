@@ -33,6 +33,7 @@ interface Seller {
   gas: boolean;
   isNew: boolean;
   supplier: { id: number; slug: string; name: string; isActive: boolean; sure: boolean } | null;
+  offers: { power: number; gas: number; dual: number; site: string | null; phone: string | null } | null;
 }
 interface CatalogResponse {
   files: Array<{ commodity: 'POWER' | 'GAS'; file: string; date: string | null; loadedAt: string; rows: number }>;
@@ -41,7 +42,8 @@ interface CatalogResponse {
   page: number;
   pageSize: 50 | 100 | 200;
   totalPages: number;
-  counts: { all: number; power: number; gas: number; dual: number; added: number; notAdded: number; newCount: number };
+  counts: { all: number; power: number; gas: number; dual: number; added: number; notAdded: number; newCount: number; withOffers: number };
+  offers: { date: string | null; loadedAt: string; sellers: number; unmatched: number } | null;
   autoUpdate: AutoUpdate;
   lastRun: CatalogRun | null;
 }
@@ -70,6 +72,7 @@ export function SupplierCatalogTab({
   const [q, setQ] = useState('');
   const [commodity, setCommodity] = useState<'ALL' | 'POWER' | 'GAS' | 'DUAL'>('ALL');
   const [status, setStatus] = useState<'ALL' | 'NOT_ADDED' | 'ADDED' | 'NEW'>('ALL');
+  const [withOffers, setWithOffers] = useState(false);
   const [pageSize, setPageSize] = useState<50 | 100 | 200>(50);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -84,7 +87,8 @@ export function SupplierCatalogTab({
         page: String(page),
         pageSize: String(pageSize),
         commodity,
-        status
+        status,
+        offers: withOffers ? '1' : ''
       });
       const found = await api<CatalogResponse>(`/api/supplier-catalog?${qs.toString()}`);
       if (alive()) {
@@ -95,7 +99,7 @@ export function SupplierCatalogTab({
     } catch (e) {
       if (alive()) setError((e as Error).message);
     }
-  }, [q, page, pageSize, commodity, status]);
+  }, [q, page, pageSize, commodity, status, withOffers]);
 
   useEffect(() => {
     let on = true;
@@ -121,6 +125,12 @@ export function SupplierCatalogTab({
     onChanged();
     await load();
     return tr('Elenco aggiornato.');
+  });
+
+  const downloadOffers = () => run('offers', async () => {
+    await jobs.run('/api/supplier-catalog/offers/download', { method: 'POST' });
+    await load();
+    return tr('Offerte attive aggiornate.');
   });
 
   const upload = (list: FileList | null) => {
@@ -244,12 +254,24 @@ export function SupplierCatalogTab({
                 })}
               </p>
             )}
+            {data?.offers && (
+              <p className="text-slate-700">
+                {tr('Offerte attive: {{n}} venditori al {{date}}', { n: data.counts.withOffers, date: fmtDate(data.offers.date ?? data.offers.loadedAt) })}
+                {data.offers.unmatched > 0 && <span className="text-muted"> {tr('({{n}} con offerte non sono nell\'elenco ARERA)', { n: data.offers.unmatched })}</span>}{' '}
+                <SourceLink entry="offerte-venditori" />
+              </p>
+            )}
           </div>
           {canManage && (
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant={data?.files.length === 0 ? 'primary' : 'secondary'} loading={busy === 'download'} disabled={busy !== ''} onClick={() => void download()}>
                 <Download className="w-3.5 h-3.5" /> {data?.files.length ? tr('Aggiorna da ARERA') : tr('Scarica da ARERA')}
               </Button>
+              {Boolean(data?.files.length) && (
+                <Button size="sm" loading={busy === 'offers'} disabled={busy !== ''} onClick={() => void downloadOffers()}>
+                  <Download className="w-3.5 h-3.5" /> {data?.offers ? tr('Aggiorna le offerte attive') : tr('Scarica le offerte attive')}
+                </Button>
+              )}
               <label className={`inline-flex items-center gap-1 px-2 py-1 font-semibold text-brand underline cursor-pointer tap-link focus-within:ring-2 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Carica i file a mano')}
                 <input type="file" multiple accept=".zip,.xlsx" className="sr-only" disabled={busy !== ''} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
@@ -268,7 +290,7 @@ export function SupplierCatalogTab({
             </div>
           )}
         </div>
-        {canManage && <p className="text-muted">{tr('Wattly si collega ad arera.it solo quando premi il pulsante o con l\'aggiornamento automatico attivo, e non invia nessun tuo dato.')}</p>}
+        {canManage && <p className="text-muted">{tr('Wattly si collega ad arera.it solo quando premi il pulsante o con l\'aggiornamento automatico attivo, e non invia nessun tuo dato.')}{Boolean(data?.files.length) && <> {tr('Le offerte attive arrivano da ilportaleofferte.it, solo quando premi il pulsante: circa 40 MB.')}</>}</p>}
         {openDivergences > 0 && (
           <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
@@ -326,6 +348,17 @@ export function SupplierCatalogTab({
                 <option value="ADDED">{tr('Già in elenco ({{n}})', { n: data.counts.added })}</option>
                 <option value="NEW">{tr('Nuovi ({{n}})', { n: data.counts.newCount })}</option>
               </Select>
+              {data.offers && (
+                <Select
+                  aria-label={tr('Offerte attive')}
+                  value={withOffers ? 'WITH' : 'ALL'}
+                  onChange={(e) => { setWithOffers(e.target.value === 'WITH'); setPage(1); }}
+                  className="w-auto"
+                >
+                  <option value="ALL">{tr('Con o senza offerte')}</option>
+                  <option value="WITH">{tr('Con offerte attive ({{n}})', { n: data.counts.withOffers })}</option>
+                </Select>
+              )}
               <Select
                 aria-label={tr('Risultati per pagina')}
                 value={String(pageSize)}
@@ -371,6 +404,7 @@ export function SupplierCatalogTab({
                     <th className="px-3 py-2 font-semibold">{tr('Ragione sociale')}</th>
                     <th className="px-3 py-2 font-semibold whitespace-nowrap">{tr('Partita IVA')}</th>
                     <th className="px-3 py-2 font-semibold whitespace-nowrap">{tr('Fornitura')}</th>
+                    {data.offers && <th className="px-3 py-2 font-semibold whitespace-nowrap">{tr('Offerte attive')}</th>}
                     <th className="px-3 py-2 font-semibold text-right">{tr('Stato / Azione')}</th>
                   </tr>
                 </thead>
@@ -417,6 +451,27 @@ export function SupplierCatalogTab({
                             {s.gas && <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-900">{tr('Gas')}</span>}
                           </div>
                         </td>
+                        {data.offers && (
+                          <td className="px-3 py-2.5 align-top">
+                            {s.offers ? (
+                              <>
+                                <div className="text-slate-900 whitespace-nowrap">
+                                  {[s.offers.power && tr('Luce {{n}}', { n: s.offers.power }), s.offers.gas && tr('Gas {{n}}', { n: s.offers.gas }), s.offers.dual && tr('Dual {{n}}', { n: s.offers.dual })].filter(Boolean).join(' · ')}
+                                </div>
+                                {(s.offers.site || s.offers.phone) && (
+                                  <div className="mt-0.5 text-muted break-words flex flex-wrap gap-x-3 gap-y-0.5">
+                                    {s.offers.site && (
+                                      <a href={s.offers.site} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline break-all">
+                                        {s.offers.site.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+                                      </a>
+                                    )}
+                                    {s.offers.phone && <span>{s.offers.phone}</span>}
+                                  </div>
+                                )}
+                              </>
+                            ) : <span className="text-muted">{tr('Nessuna')}</span>}
+                          </td>
+                        )}
                         <td className="px-3 py-2.5 align-top text-right whitespace-nowrap">
                           {s.supplier?.sure ? (
                             <div className="inline-flex items-center gap-2">

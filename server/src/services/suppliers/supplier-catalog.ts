@@ -14,6 +14,7 @@ import { validatePIVA } from '../../../../shared/src/validators.js';
 import { visibleSupplier } from '../modules/module-scope.js';
 import { getSettings, saveSettings, type CatalogAutoUpdate } from '../system/settings.js';
 import { defaultSupplierRules, uniqueSupplierSlug } from './mandates.js';
+import { offersByVat, type OffersInfo, type SellerOffers } from './portal-offers.js';
 
 export const CATALOG_PAGE = 'https://www.arera.it/area-operatori/ricerca-operatori';
 const HOST = 'https://www.arera.it';
@@ -304,6 +305,8 @@ export interface CatalogResult extends CatalogRow {
   firstSeenAt: string | null;
   /** Fornitore già in elenco; `sure` = stessa partita IVA, altrimenti solo il nome. */
   supplier: { id: number; slug: string; name: string; isActive: boolean; sure: boolean } | null;
+  /** Offerte attive sul Portale Offerte; null se non ne ha o se non si sono ancora scaricate. */
+  offers: SellerOffers | null;
 }
 
 export interface SearchCatalogOptions {
@@ -312,6 +315,8 @@ export interface SearchCatalogOptions {
   pageSize?: number;
   commodity?: 'ALL' | 'POWER' | 'GAS' | 'DUAL';
   status?: 'ALL' | 'ADDED' | 'NOT_ADDED' | 'NEW';
+  /** Solo i venditori con almeno un'offerta attiva sul Portale Offerte */
+  withOffers?: boolean;
   source?: string;
 }
 
@@ -322,7 +327,9 @@ export interface SearchCatalogResponse {
   page: number;
   pageSize: CatalogPageSize;
   totalPages: number;
-  counts: { all: number; power: number; gas: number; dual: number; added: number; notAdded: number; newCount: number };
+  counts: { all: number; power: number; gas: number; dual: number; added: number; notAdded: number; newCount: number; withOffers: number };
+  /** Dati del Portale Offerte; `unmatched` = venditori con offerte che l'elenco di ARERA non ha. */
+  offers: (OffersInfo & { unmatched: number }) | null;
   autoUpdate: CatalogAutoUpdate;
   lastRun: CatalogRunInfo | null;
 }
@@ -379,7 +386,8 @@ export function searchCatalog(input: string | SearchCatalogOptions): SearchCatal
   const text = (opts.q || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const plainQ = plainName(text);
   const grouped = loadGroupedCatalog(source);
-  const counts = { all: 0, power: 0, gas: 0, dual: 0, added: 0, notAdded: 0, newCount: 0 };
+  const portal = offersByVat();
+  const counts = { all: 0, power: 0, gas: 0, dual: 0, added: 0, notAdded: 0, newCount: 0, withOffers: 0 };
   const filtered: CatalogResult[] = [];
 
   for (const row of grouped.values()) {
@@ -394,6 +402,8 @@ export function searchCatalog(input: string | SearchCatalogOptions): SearchCatal
     if (isAdded) counts.added++;
     else counts.notAdded++;
     if (isNew) counts.newCount++;
+    const offers = portal.sellers.get(row.vat) ?? null;
+    if (offers) counts.withOffers++;
 
     if (text && !row.name.toLowerCase().includes(text) && !row.vat.includes(text) && !(plainQ && plainName(row.name).includes(plainQ))) continue;
     if (commodityFilter === 'POWER' && !row.power) continue;
@@ -402,11 +412,13 @@ export function searchCatalog(input: string | SearchCatalogOptions): SearchCatal
     if (statusFilter === 'ADDED' && !isAdded) continue;
     if (statusFilter === 'NOT_ADDED' && isAdded) continue;
     if (statusFilter === 'NEW' && !isNew) continue;
+    if (opts.withOffers && !offers) continue;
 
     filtered.push({
       ...row,
       isNew,
-      supplier: s ? { id: s.id, slug: s.slug, name: s.name, isActive: Boolean(s.isActive), sure: s.vat === row.vat } : null
+      supplier: s ? { id: s.id, slug: s.slug, name: s.name, isActive: Boolean(s.isActive), sure: s.vat === row.vat } : null,
+      offers
     });
   }
 
@@ -423,6 +435,7 @@ export function searchCatalog(input: string | SearchCatalogOptions): SearchCatal
     pageSize,
     totalPages,
     counts,
+    offers: portal.info && { ...portal.info, unmatched: portal.info.sellers - counts.withOffers },
     autoUpdate,
     lastRun
   };

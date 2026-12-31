@@ -3838,5 +3838,21 @@
   "Via, CAP, Comune": "Street, postcode, town",
   "Contatti clienti": "Customer contacts",
   "Numero verde o recapiti ufficiali": "Toll-free number or official contacts",
-  "Fornitore trattato (attivo nei selettori)": "Active supplier (shown in selectors)"
+  "Fornitore trattato (attivo nei selettori)": "Active supplier (shown in selectors)",
+  "Offerte attive dei venditori": "Sellers' active offers",
+  "Dati aperti Portale Offerte": "Portale Offerte open data",
+  "Portale Offerte, Open data": "Portale Offerte, Open data",
+  "Il Portale Offerte di Acquirente Unico pubblica ogni giorno le offerte di luce e gas del mercato libero, con partita IVA, sito e telefono del venditore.": "Every day Acquirente Unico's Portale Offerte publishes the free-market electricity and gas offers, with the seller's VAT number, website and phone.",
+  "Offerte attive aggiornate.": "Active offers updated.",
+  "Offerte attive: {{n}} venditori al {{date}}": "Active offers: {{n}} sellers as of {{date}}",
+  "({{n}} con offerte non sono nell'elenco ARERA)": "({{n}} with offers are not in the ARERA list)",
+  "Aggiorna le offerte attive": "Update active offers",
+  "Scarica le offerte attive": "Download active offers",
+  "Le offerte attive arrivano da ilportaleofferte.it, solo quando premi il pulsante: circa 40 MB.": "Active offers come from ilportaleofferte.it, only when you press the button: about 40 MB.",
+  "Offerte attive": "Active offers",
+  "Con o senza offerte": "With or without offers",
+  "Con offerte attive ({{n}})": "With active offers ({{n}})",
+  "Luce {{n}}": "Electricity {{n}}",
+  "Gas {{n}}": "Gas {{n}}",
+  "Dual {{n}}": "Dual {{n}}"
 }

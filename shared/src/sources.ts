@@ -160,6 +160,13 @@ const LIST = {
     rule: 'ARERA pubblica l\'elenco dei venditori di energia elettrica e di gas naturale, con ragione sociale, partita IVA e contatti.',
     links: [{ act: 'ARERA, Ricerca operatori', url: 'https://www.arera.it/area-operatori/ricerca-operatori' }],
     state: 'letto'
+  },
+  'offerte-venditori': {
+    subject: 'fornitori',
+    shortLabel: 'Dati aperti Portale Offerte',
+    rule: 'Il Portale Offerte di Acquirente Unico pubblica ogni giorno le offerte di luce e gas del mercato libero, con partita IVA, sito e telefono del venditore.',
+    links: [{ act: 'Portale Offerte, Open data', url: 'https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page' }],
+    state: 'letto'
   }
 } satisfies Record<string, Source>;
 

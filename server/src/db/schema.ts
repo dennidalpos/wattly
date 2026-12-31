@@ -484,6 +484,18 @@ export const supplierCatalogAcks = sqliteTable('supplier_catalog_acks', {
   note: text('note')
 });
 
+/** Venditori con offerte attive nei dati aperti del Portale Offerte, per partita IVA. Vedi services/suppliers/portal-offers.ts */
+export const supplierOffers = sqliteTable('supplier_offers', {
+  vatNumber: text('vat_number').primaryKey(),
+  powerOffers: integer('power_offers').notNull().default(0),
+  gasOffers: integer('gas_offers').notNull().default(0),
+  dualOffers: integer('dual_offers').notNull().default(0),
+  site: text('site'),
+  phone: text('phone'),
+  sourceDate: text('source_date'),
+  loadedAt: text('loaded_at').notNull()
+});
+
 export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
   id: integer('id').primaryKey(),
   agencyName: text('agency_name').notNull(),

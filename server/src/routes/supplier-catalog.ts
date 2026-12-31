@@ -18,6 +18,7 @@ import {
   unacknowledgeDivergence,
   type DivergenceKind
 } from '../services/suppliers/supplier-catalog.js';
+import { downloadOffers } from '../services/suppliers/portal-offers.js';
 import type { CatalogAutoUpdate } from '../services/system/settings.js';
 
 /** Elenco ufficiale dei venditori (Livello 1: fonti autorevoli): consultazione, import, scheduler e divergenze. */
@@ -34,6 +35,7 @@ supplierCatalogRouter.get('/', (req, res) => {
     pageSize: req.query.pageSize ? Number(req.query.pageSize) : 50,
     commodity: commodity === 'POWER' || commodity === 'GAS' || commodity === 'DUAL' ? commodity : 'ALL',
     status: status === 'ADDED' || status === 'NOT_ADDED' || status === 'NEW' ? status : 'ALL',
+    withOffers: req.query.offers === '1',
     source: req.query.source ? String(req.query.source).slice(0, 20) : 'ARERA'
   }));
 });
@@ -43,6 +45,10 @@ supplierCatalogRouter.post('/download', requirePermission('suppliers.manage'), (
     const run = await downloadCatalog(fetch, 'MANUAL');
     return { run, ...searchCatalog({ pageSize: 50 }) };
   }));
+
+/** Offerte attive dal Portale Offerte: solo a richiesta, mai con l'aggiornamento automatico di ARERA. */
+supplierCatalogRouter.post('/offers/download', requirePermission('suppliers.manage'), (req, res) =>
+  work(req, res, { kind: 'supplier-offers', holdsRestart: true }, async () => ({ offers: await downloadOffers() })));
 
 supplierCatalogRouter.post('/upload', requirePermission('suppliers.manage'), upload.array('files', 2), async (req, res) => {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];

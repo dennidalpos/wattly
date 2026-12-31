@@ -17,6 +17,7 @@ export const JOB_NAMES: Record<JobInfo['kind'], string> = {
   'status-import': tr('Aggiornamento degli stati'),
   'portal-file': tr('Lettura del file del portale'),
   'supplier-catalog': tr('Elenco ufficiale dei venditori'),
+  'supplier-offers': tr('Offerte attive dei venditori'),
   'document-read': tr('Lettura del documento')
 };
 

@@ -11,7 +11,7 @@ process.env.APP_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_catalog
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 await initDatabase();
-const { checkSchema, currentVersion } = await import('../src/db/versions.js');
+const { checkSchema, currentVersion, LATEST_VERSION } = await import('../src/db/versions.js');
 const { applyModuleRules } = await import('../src/services/suppliers/module-rules.js');
 const {
   acknowledgeDivergence,
@@ -100,8 +100,8 @@ function validFakeVat(index: number): string {
   return base + String((10 - (sum % 10)) % 10);
 }
 
-test('schema v36 allineato, paginazione completa 50/100/200 e filtri', () => {
-  assert.equal(currentVersion(), 36);
+test('schema allineato, paginazione completa 50/100/200 e filtri', () => {
+  assert.equal(currentVersion(), LATEST_VERSION);
   assert.deepEqual(checkSchema(), []);
   sqlite.exec('DELETE FROM supplier_catalog; DELETE FROM supplier_catalog_runs; DELETE FROM suppliers;');
 

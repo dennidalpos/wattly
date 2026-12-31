@@ -7,7 +7,7 @@ import { tr } from '../i18n';
 export interface JobInfo {
   id: string;
   kind: 'map-update' | 'module-open' | 'module-import' | 'module-export' | 'module-remove' | 'profile-open' | 'profile-import' | 'profile-export'
-    | 'table-import' | 'status-import' | 'portal-file' | 'supplier-catalog' | 'document-read';
+    | 'table-import' | 'status-import' | 'portal-file' | 'supplier-catalog' | 'supplier-offers' | 'document-read';
   about: string;
   status: 'running' | 'ok' | 'error' | 'stopped';
   canStop: boolean;
