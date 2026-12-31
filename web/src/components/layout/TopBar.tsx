@@ -90,7 +90,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
   return (
     <header ref={slots?.setHeaderEl} className="app-topbar sticky top-0 z-30 bg-white border-b border-line shadow-[0_1px_0_0_var(--color-line)]">
       {/* Riga 1: altezza fissa per evitare salti con o senza breadcrumb */}
-      <div className="px-2 md:px-4 h-[3.5rem] flex items-center gap-1 md:gap-2 min-w-0">
+      <div className="px-2 lg:px-4 h-[3.5rem] flex items-center gap-1 lg:gap-2 min-w-0">
         <button type="button" onClick={onMenu} className={square} aria-label={tr('Apri menu')}><MenuIcon className="w-4 h-4" aria-hidden="true" /></button>
 
         <div className="flex-1 min-w-0 flex flex-col justify-center">
@@ -111,7 +111,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           <kbd className="shrink-0 whitespace-nowrap font-sans text-[11px] opacity-80 max-2xl:hidden" aria-hidden="true">Ctrl K</kbd>
         </button>
 
-        <div className="flex items-center gap-1.5 max-md:gap-0.5 shrink-0 max-md:[&_[popovertarget]]:px-1.5">
+        <div className="flex items-center gap-1 lg:gap-1.5 max-md:gap-0.5 shrink-0 max-md:[&_[popovertarget]]:px-1.5">
           <button type="button" onClick={onSearch} className={square} aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-4 h-4" aria-hidden="true" /></button>
           <AgentViewMenu />
           <ScopeMenu />
