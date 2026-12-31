@@ -293,13 +293,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         onReset={() => { setCtSearch(''); setCtCommFilter(''); setCtStatusFilter(''); setCtSource(''); }}
       >
         <ColumnPicker cols={ctTable.cols} />
-        <Link
-          to={`/pratiche/verifica?clientId=${clientId}`}
-          state={fromHere(client.displayName)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-field bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-ring"
-        >
-          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Verifica regole')}
-        </Link>
+        {/* La verifica sta nel modulo della pratica nuova: senza salvare non si scrive nulla */}
+        <Button onClick={() => setShowCtForm(true)} icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>{tr('Verifica regole')}</Button>
         {withPda && <Link
           to={pdaTo}
           state={fromHere(client.displayName)}

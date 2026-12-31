@@ -263,7 +263,7 @@ function SupplierDetail({ s, canManage, canMerge, rulesKey, onRulesOf, onEdit, o
         actions={
           <>
             <Link to={`/offerte?supplier=${s.slug}`} className={buttonClass('secondary', 'xs')}><BookOpen className="w-3.5 h-3.5" /> {tr('Documenti e CTE')}</Link>
-            <Link to={`/pratiche/verifica?supplier=${s.slug}`} className={buttonClass('secondary', 'xs')}><ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica')}</Link>
+            <Link to={`/pratiche/verifica?supplier=${s.slug}`} className={buttonClass('secondary', 'xs')}><ShieldCheck className="w-3.5 h-3.5" /> {tr('Zone servite')}</Link>
             <span className={`px-2.5 py-1 rounded text-xs font-semibold ${mandateTone(s)}`}>{mandateLabel(s)}</span>
           </>
         }

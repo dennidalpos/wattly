@@ -1559,8 +1559,14 @@ try {
       await p.choose('Regole di', '');
       await p.until("!__t.text().includes('rispetto alle regole del fornitore')", 'regole del fornitore');
       check(await p.eval("__t.text().includes('oltre 60 anni') && !__t.text().includes('oltre 75 anni')"), 'le regole generali non cambiano');
+      // «Verifica regole» della scheda cliente apre la pratica nuova, dove sta la verifica, senza salvare nulla
+      await p.goto(`${srv.base}/clienti/${old.id}/pratiche`);
+      const contractsOf = async () => (await A.call('GET', `/api/clients/${old.id}`)).body.contracts.length;
+      const before = await contractsOf();
+      await p.click('button', 'Verifica regole');
+      await p.until("!!document.querySelector('dialog[open]') && !!__t.field('Mandato')", 'pratica nuova dal pulsante della scheda');
+      check(await p.eval("location.pathname.endsWith('/pratiche') && document.querySelector('dialog[open]').innerText.includes('Nuova pratica')") && await contractsOf() === before, 'scheda cliente: «Verifica regole» apre la pratica nuova senza salvarla');
       // Dalla pratica: vale il mandato scelto
-      await p.goto(`${srv.base}/clienti/${old.id}/pratiche?nuova=1`);
       const verdict = async (mandate, text) => {
         await p.choose('Mandato', String(mandate?.id ?? ''));
         await p.until("!__t.text().includes('Regole di Agenzia') && !__t.text().includes('Regole del fornitore')", 'esito di prima tolto');
@@ -1603,13 +1609,11 @@ try {
       const bulk = await v.eval("[...__t.field('Mandato a cui collegare').options].map((o) => o.text).join('|')");
       check(bulk.includes('AFFILIATO PROVA · AGENZIA ROSSA|AFFILIATO PROVA · AGENZIA VERDE') && !(await v.eval("__t.text().includes('Nessun mandato attivo')")), 'collegamento in blocco: mandati di tutti gli agenti, con il nome', bulk);
       await F.call('DELETE', `/api/contracts/${theirs.id}`);
-      // Verifica prima della firma: stessa scelta, solo perché le regole cambiano
+      // Zone servite, anche dal vecchio indirizzo con il cliente: solo le zone, e senza zone lo dice. La scelta c'è perché le regole cambiano
       await p.goto(`${srv.base}/pratiche/verifica?clientId=${old.id}`);
       await p.choose('Fornitore', String(sold.id));
-      await p.choose('Agenzia o fornitori diretti', `a:${agencies[0].id}`);
-      await p.click('button', 'Verifica');
-      await p.see('Regole di AGENZIA ROSSA');
-      await outdated('verifica prima della firma', '/validate-rules/', () => p.click('button', 'Verifica'), () => p.choose('Agenzia o fornitori diretti', `a:${agencies[1].id}`), 'Regole di Agenzia');
+      await p.see('Nessuna zona caricata per questo fornitore');
+      check(await p.eval(`__t.text().includes('Zone servite') && !__t.field('Cliente') && !__t.field('Operazione') && !__t.field('Comune di fornitura') && !!__t.field('Agenzia o fornitori diretti') && !!__t.css('main a[href="/fornitori?supplier=${sold.slug}"]')`), 'zone servite senza zone: lo dice, porta al fornitore e non controlla un cliente');
       // Zone proprie: la fonte è quella dell'unica affiliazione con cui vende l'utente, anche se può sceglierne altre
       const zoned = (await F.call('POST', '/api/suppliers', { name: 'FORNITORE CON ZONE' })).body.supplier;
       const blue = (await F.call('POST', '/api/mandates/agencies', { name: 'AGENZIA BLU', supplierIds: [zoned.id] })).body.agency;
@@ -1619,6 +1623,9 @@ try {
       const zone = db.prepare("INSERT INTO territorial_rules (supplier_slug, rule_kind, comune_norm, agency_id, source_file, updated_at) VALUES (?, 'PROVA', 'MANTOVA', ?, ?, '2026-12-01T00:00:00.000Z')");
       zone.run(zoned.slug, null, 'generale.xlsx');
       zone.run(zoned.slug, blue.id, 'blu.xlsx');
+      await p.goto(`${srv.base}/pratiche/verifica`);
+      await p.until("!!__t.field('Comune di fornitura')", 'fornitore con zone già scelto');
+      check(await p.eval(`__t.field('Fornitore').value === '${zoned.id}'`), 'zone servite: senza richiesta parte da un fornitore con zone');
       await p.goto(`${srv.base}/pratiche/verifica?supplier=${zoned.slug}`);
       const source = () => p.eval("[...document.querySelectorAll('main p')].find((x) => x.textContent.startsWith('Fonte:'))?.textContent.match(/\\w+\\.xlsx/g)?.join() || ''");
       const sources = [await source()];
@@ -3575,8 +3582,9 @@ try {
         await p.reload();
         await current('DIRETTO PROVA');
         check(await p.eval("location.pathname + location.search") === '/fornitori?supplier=diretto-prova', 'fornitori: ognuno ha il suo indirizzo', await p.eval('location.href'));
-        await p.click('link', 'Verifica');
-        await p.until("location.pathname === '/pratiche/verifica'", 'verifica');
+        await p.click('css', 'main a[href^="/pratiche/verifica"]');
+        await p.until("location.pathname === '/pratiche/verifica' && !!__t.field('Fornitore')", 'zone servite');
+        check(await p.eval("location.search === '?supplier=diretto-prova' && __t.field('Fornitore').selectedOptions[0].textContent === 'DIRETTO PROVA'"), 'dal fornitore alle sue zone servite');
         await p.click('link', 'Leggi le regole del fornitore');
         await current('DIRETTO PROVA');
         await p.goto(`${empty.base}/fornitori?supplier=offerto-prova`);
@@ -4583,7 +4591,7 @@ try {
       await p.goto(`${srv.base}/fornitori/mandati`);
       check(await p.eval("/mandato da configurare: .*Omega Precaricata/.test(__t.text())"), 'Mandati: elenco dei fornitori da configurare');
       await p.goto(`${srv.base}/pratiche/verifica?supplier=precaricato`);
-      check(await p.eval("[...document.querySelectorAll('main select')][0].selectedOptions[0].textContent === 'Omega Precaricata'"), 'Verifica Regole: fornitore da configurare selezionabile');
+      check(await p.eval("[...document.querySelectorAll('main select')][0].selectedOptions[0].textContent === 'Omega Precaricata'"), 'Zone servite: fornitore da configurare selezionabile');
       const presetMandate = await A.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: preset });
       check(presetMandate.status === 201, 'mandato registrato per il fornitore precaricato', JSON.stringify(presetMandate.body));
       await p.goto(`${srv.base}/fornitori/mandati`);

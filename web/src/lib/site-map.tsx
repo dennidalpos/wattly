@@ -19,7 +19,7 @@ const ExpiriesPage = lazy(() => import('../pages/contracts/ExpiriesPage').then((
 const CommissionAmountsPage = lazy(() => import('../pages/commissions/CommissionAmountsPage').then((m) => ({ default: m.CommissionAmountsPage })));
 const EarningsRegisterPage = lazy(() => import('../pages/commissions/EarningsRegisterPage').then((m) => ({ default: m.EarningsRegisterPage })));
 const PlansPage = lazy(() => import('../pages/commissions/PlansPage').then((m) => ({ default: m.PlansPage })));
-const FeasibilityPage = lazy(() => import('../pages/contracts/FeasibilityPage').then((m) => ({ default: m.FeasibilityPage })));
+const ServedZonesPage = lazy(() => import('../pages/contracts/ServedZonesPage').then((m) => ({ default: m.ServedZonesPage })));
 const PdfTemplatesPage = lazy(() => import('../pages/settings/PdfTemplatesPage').then((m) => ({ default: m.PdfTemplatesPage })));
 const ImportClientsPage = lazy(() => import('../pages/clients/ImportClientsPage').then((m) => ({ default: m.ImportClientsPage })));
 const ImportStatusPage = lazy(() => import('../pages/contracts/ImportStatusPage').then((m) => ({ default: m.ImportStatusPage })));
@@ -116,7 +116,7 @@ export function useSiteMap(): SiteSection[] {
       pages: [
         { to: '/pratiche', label: tr('Elenco'), element: <ContractsPage />, linkFilters: true },
         { to: '/pratiche/scadenze', label: tr('Scadenze'), element: <ExpiriesPage />, linkFilters: true },
-        { to: '/pratiche/verifica', label: tr('Verifica regole'), element: <FeasibilityPage /> },
+        { to: '/pratiche/verifica', label: tr('Zone servite'), element: <ServedZonesPage /> },
         {
           to: '/pratiche/moduli', label: tr('Moduli da compilare'), element: <FormsPage />,
           contains: [{ link: '/pratiche/moduli', label: tr('PDA precompilate') }, { link: '/pratiche/moduli?modulo=scheda', label: tr('Scheda raccolta dati') }]

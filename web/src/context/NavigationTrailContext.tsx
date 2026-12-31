@@ -25,7 +25,7 @@ const PATH_LABELS: Array<[RegExp, string]> = [
   [/^\/clienti/, 'Clienti'],
   [/^\/pratiche\/aggiorna-da-file/, 'Aggiorna da file'],
   [/^\/pratiche\/scadenze/, 'Scadenze'],
-  [/^\/pratiche\/verifica/, 'Verifica regole'],
+  [/^\/pratiche\/verifica/, 'Zone servite'],
   [/^\/pratiche\/moduli/, 'Moduli da compilare'],
   [/^\/pratiche/, 'Pratiche'],
   [/^\/provvigioni\/piani/, 'Piani'],

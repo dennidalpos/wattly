@@ -21,7 +21,7 @@ const INVITE = "/Collega il tuo account|Collega il portale/.test(__t.text())";
 
 /** Le linguette di ogni voce del menu, come le vede un Amministratore; `portal` quelle che ci sono solo con un portale in funzione. */
 const TABS = {
-  Oggi: [], Clienti: ['Elenco', 'Mappa', 'Da completare'], Pratiche: ['Elenco', 'Scadenze', 'Verifica regole', 'Moduli da compilare'], Provvigioni: ['Riepilogo', 'Piani', 'Registro compensi'],
+  Oggi: [], Clienti: ['Elenco', 'Mappa', 'Da completare'], Pratiche: ['Elenco', 'Scadenze', 'Zone servite', 'Moduli da compilare'], Provvigioni: ['Riepilogo', 'Piani', 'Registro compensi'],
   'Documenti e CTE': [], 'Fornitori e agenzie': ['Fornitori', 'Agenzie', 'Mandati'], Portali: ['Pratiche dal portale', 'Accessi ai portali'],
   Impostazioni: ['Profilo', 'Azienda', 'Utenti', 'Dati', 'Moduli', 'Informazioni']
 };
