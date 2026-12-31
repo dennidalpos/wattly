@@ -175,7 +175,7 @@ export function SuppliersPage() {
             className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer focus-ring inline-flex items-center gap-2 ${!isOfficialTab ? 'bg-brand text-white' : 'bg-head text-slate-700 hover:bg-slate-200/70'}`}
           >
             {tr('I miei fornitori')}
-            <span className={`rounded px-1.5 py-0.5 text-[11px] ${!isOfficialTab ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>{activeCount}</span>
+            <span className={`rounded px-1.5 py-0.5 text-[11px] ${!isOfficialTab ? 'bg-black/20 text-white' : 'bg-slate-200 text-slate-700'}`}>{activeCount}</span>
             {openDivergencesTotal > 0 && (
               <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950" title={tr('Divergenze con elenco ufficiale')}>
                 {openDivergencesTotal}

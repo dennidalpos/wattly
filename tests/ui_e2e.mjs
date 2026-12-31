@@ -2860,7 +2860,7 @@ try {
       const { agency } = (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA SENZA ELENCO', supplierIds: [] })).body;
       const { mandate } = (await A.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, userId: agentId })).body;
       const m = await controlledPage('fissi');
-      await m.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__fail = /^GET .api.suppliers$/' });
+      await m.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__fail = /^GET .api.suppliers([?]|$)/' });
       await m.goto(`${srv.base}/provvigioni/piani`);
       const alert = "[...document.querySelectorAll('main [role=alert]')].some((e) => e.textContent.includes('Errore di prova'))";
       const told = await m.until(alert, 'errore del catalogo', 5000).then(() => true, () => false);
