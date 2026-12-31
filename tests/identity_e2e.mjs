@@ -212,7 +212,7 @@ try {
     chk.check(savedAfter === savedBefore, 'formato non previsto: nessun modulo o file salvato', savedAfter);
   }
 
-  // 9. Email e telefoni ripetuti: si avvisa, non si blocca; delle schede di altri agenti si dice solo che esistono
+  // 9. Email e telefoni ripetuti: si avvisa, non si blocca; nessun segnale sui clienti di altri agenti (#241)
   const person = (who, cognome, more) => who.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'Prova', ...more });
   const warned = (res) => JSON.stringify(res.body.contactWarnings);
   r = await person(ag2, 'Segreto', { email: 'condivisa@example.com', cellulare: '0039 333 000 0000', telefonoFisso: '0376 700700' });
@@ -220,12 +220,12 @@ try {
   chk.check(r.status === 201 && warned(r) === '[]', 'recapiti nuovi: nessun avviso', warned(r));
   r = await person(ag1, 'Visibile', { cellulare: '+39 333-000.00.00' });
   const near = r.body.client;
-  chk.check(r.status === 201 && warned(r) === '[{"field":"cellulare","clients":[],"others":true}]', 'numero di un altro agente: salvato, solo il segnale', warned(r));
+  chk.check(r.status === 201 && warned(r) === '[]', 'numero di un altro agente: nessun segnale tra agenti diversi', warned(r));
   r = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Ditta Recapiti', emailAmm: ' Condivisa@Example.COM ', rappCellulare: '3330000000', telAziendale: '02 1234567 / 0376 700700' });
   const firmId = r.body.client?.id;
   const mine = `{"id":${near.id},"name":"VISIBILE PROVA"}`;
-  const expected = `[{"field":"emailAmm","clients":[],"others":true},{"field":"telAziendale","clients":[],"others":true},{"field":"rappCellulare","clients":[${mine}],"others":true}]`;
-  chk.check(r.status === 201 && warned(r) === expected, 'email e numeri confrontati tra campi diversi, anche con più numeri in un campo', warned(r));
+  const expected = `[{"field":"rappCellulare","clients":[${mine}],"others":false}]`;
+  chk.check(r.status === 201 && warned(r) === expected, 'email e numeri confrontati solo tra i propri clienti', warned(r));
   const leaks = (res) => {
     const text = JSON.stringify(res.body);
     return ['SEGRETO', 'Agente agente2', `"id":${hidden.id}[,}]`].filter((x) => new RegExp(x, 'i').test(text));
@@ -240,7 +240,15 @@ try {
   r = await person(ag1, 'Solo', { email: 'solo@example.com', cellulare: '+39 1234', telefonoFisso: '+39 1234' });
   chk.check(r.status === 201 && warned(r) === '[]', 'stessa scheda e numeri troppo corti: nessun avviso', warned(r));
   r = await ag1.call('PUT', `/api/clients/${r.body.client.id}`, { email: 'condivisa@example.com' });
-  chk.check(r.status === 200 && r.body.client.email === 'CONDIVISA@EXAMPLE.COM' && r.body.contactWarnings?.[0]?.others === true, 'un recapito ripetuto non blocca il salvataggio', warned(r));
+  chk.check(r.status === 200 && r.body.client.email === 'CONDIVISA@EXAMPLE.COM' && r.body.contactWarnings?.[0]?.field === 'email' && r.body.contactWarnings?.[0]?.others === false, 'un recapito ripetuto non blocca il salvataggio', warned(r));
+  // Condomini con lo stesso amministratore: nessun avviso reciproco; studio diverso o privato sì
+  const cA = await ag1.call('POST', '/api/clients', { clientType: 'CONDOMINIUM', ragioneSociale: 'Condominio Alfa', studioAmmNome: 'Studio Gamma', studioAmmPiva: '12345678903', emailAmm: 'amm@example.com', studioAmmContatti: 'PEC (pec.amm@example.com) tel: 0376 800800' });
+  const cB = await ag1.call('POST', '/api/clients', { clientType: 'CONDOMINIUM', ragioneSociale: 'Condominio Beta', studioAmmNome: 'Studio Gamma', studioAmmPiva: '12345678903', emailAmm: 'amm@example.com', studioAmmContatti: 'pec.amm@example.com, 0376800800' });
+  chk.check(cA.status === 201 && cB.status === 201 && warned(cB) === '[]', 'condomini stesso amministratore: nessun avviso', warned(cB));
+  const cC = await ag1.call('POST', '/api/clients', { clientType: 'CONDOMINIUM', ragioneSociale: 'Condominio Delta', studioAmmNome: 'Studio Altro', emailAmm: 'amm@example.com' });
+  chk.check(cC.status === 201 && cC.body.contactWarnings?.[0]?.field === 'emailAmm' && cC.body.contactWarnings[0].clients.length === 2, 'condominio studio diverso: avviso attivo', warned(cC));
+  const refOp = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Ditta Referente', referenteOperativo: 'Mario Rossi - 0376 800800 - amm@example.com' });
+  chk.check(refOp.status === 201 && refOp.body.contactWarnings?.[0]?.field === 'referenteOperativo' && refOp.body.contactWarnings[0].clients.length === 3, 'referenteOperativo: email e telefono confrontati', warned(refOp));
 } catch (e) {
   console.error(e);
   chk.fail();

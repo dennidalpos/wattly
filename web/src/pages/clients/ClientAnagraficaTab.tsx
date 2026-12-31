@@ -334,8 +334,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   const consentData = Boolean(form.consensoMarketingData || form.consensoMarketingOrigine || form.consensoMarketingFornitoreId);
 
   const shared = (...fields: string[]) => <SharedContactNote warnings={contactWarnings} fields={fields} values={form} />;
-  // Fisso e PEC stanno in "Altri dati": l'avviso non deve restare nascosto
-  const hiddenShared = contactWarnings.some((w) => ['telefonoFisso', 'telAziendale', 'pec'].includes(w.field));
+  // Fisso, PEC e referente operativo stanno in "Altri dati": l'avviso non deve restare nascosto
+  const hiddenShared = contactWarnings.some((w) => ['telefonoFisso', 'telAziendale', 'pec', 'referenteOperativo'].includes(w.field));
   useEffect(() => {
     if (hiddenShared) moreRef.current?.setAttribute('open', '');
   }, [hiddenShared]);
@@ -505,9 +505,12 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
             <F label={tr('P.IVA / CF studio')} badge={<ValidationBadge value={form.studioAmmPiva} isValid={taxCodeOk(form.studioAmmPiva)} />} error={errorOf('studioAmmPiva')}>
               <Input placeholder={EXAMPLE.partitaIva} value={form.studioAmmPiva || ''} onChange={(e) => setF('studioAmmPiva', e.target.value.toUpperCase())} className={`${tone('studioAmmPiva', form.studioAmmPiva, taxCodeOk(form.studioAmmPiva))} font-mono`} />
             </F>
-            <F label={tr('Contatti studio (email/tel/PEC)')} error={errorOf('studioAmmContatti')}>
-              <Input value={form.studioAmmContatti || ''} onChange={(e) => setF('studioAmmContatti', e.target.value)} />
-            </F>
+            <div>
+              <F label={tr('Contatti studio (email/tel/PEC)')} error={errorOf('studioAmmContatti')}>
+                <Input value={form.studioAmmContatti || ''} onChange={(e) => setF('studioAmmContatti', e.target.value)} />
+              </F>
+              {shared('studioAmmContatti')}
+            </div>
           </>
         )}
         {!isPriv && (
@@ -875,7 +878,10 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
               <F label={tr('Codice SDI')} badge={<ValidationBadge value={form.sdi} isValid={validateSDI(form.sdi)} />} error={errorOf('sdi')}>
                 <Input maxLength={7} placeholder={EXAMPLE.sdi} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
               </F>
-              <F label={tr('Referente operativo')} error={errorOf('referenteOperativo')}><Input value={form.referenteOperativo || ''} onChange={(e) => setF('referenteOperativo', e.target.value.toUpperCase())} /></F>
+              <div>
+                <F label={tr('Referente operativo')} error={errorOf('referenteOperativo')}><Input value={form.referenteOperativo || ''} onChange={(e) => setF('referenteOperativo', e.target.value.toUpperCase())} /></F>
+                {shared('referenteOperativo')}
+              </div>
               <F label={tr('Residenza del rappresentante: via')} className="md:col-span-2" error={errorOf('rappResVia')}>
                 <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.rappResVia, civico: form.rappResCiv, cap: form.rappResCap, comune: form.rappResComune, provincia: form.rappResProv }} onVia={(v) => setF('rappResVia', v)}
                   onPick={(a: AddressValue) => setForm((p) => ({ ...p, rappResVia: a.via, rappResCiv: a.civico, rappResCap: a.cap, rappResComune: a.comune, rappResProv: a.provincia }))} />

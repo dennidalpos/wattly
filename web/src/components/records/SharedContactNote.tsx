@@ -6,7 +6,7 @@ export interface ContactWarning { field: string; clients: Array<{ id: number; na
 
 const SHOWN = 5;
 
-/** Avviso sotto un recapito scritto anche su altre schede; delle schede altrui il server dice solo che esistono. */
+/** Avviso sotto un recapito scritto anche su altre schede visibili all'utente. */
 export function SharedContactNote({ warnings, fields, values }: { warnings: ContactWarning[]; fields: string[]; values: Record<string, unknown> }) {
   return warnings.filter((w) => fields.includes(w.field)).map((w) => (
     <p key={w.field} role="status" className="mt-1 text-amber-800 break-words">
