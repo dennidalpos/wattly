@@ -3,6 +3,7 @@ import { CONTACT_EVENT, isContactOutcome } from '../../../../shared/src/callback
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
 import { parseDateFlexible } from '../../../../shared/src/validators.js';
 import { inTransaction, sqlite } from '../../db/connection.js';
+import { styled } from '../../db/text-case.js';
 import { assertContractOfClient, HttpError } from '../../middleware/auth.js';
 
 type Row = Record<string, any>;
@@ -52,8 +53,11 @@ export function finishCallback(clientId: number, callbackId: number, userId: num
  * un cliente ne ha al massimo uno (indice `idx_callbacks_open`). Altrimenti resta.
  */
 export function recordContact(clientId: number, userId: number, b: Row): { eventId: number; callbackId: number | null } {
-  const title = String(b.title ?? '').trim();
-  if (!title) throw new HttpError(400, 'Titolo evento obbligatorio', { field: 'title' });
+  const rawTitle = String(b.title ?? '').trim();
+  if (!rawTitle) throw new HttpError(400, 'Titolo evento obbligatorio', { field: 'title' });
+  const title = styled('TESTO', rawTitle);
+  const rawDesc = String(b.description ?? '').trim();
+  const description = rawDesc ? styled('TESTO', rawDesc) : null;
   const outcome = b.outcome || null;
   if (outcome && !isContactOutcome(outcome)) throw new HttpError(400, 'Esito del contatto non valido', { field: 'outcome' });
   const contractId = assertContractOfClient(b.contractId, clientId);
@@ -63,7 +67,7 @@ export function recordContact(clientId: number, userId: number, b: Row): { event
     const eventId = Number(sqlite
       .prepare(`INSERT INTO timeline_events (client_id, contract_id, supply_point_id, event_date, event_type, title, description, outcome, created_by_user_id, created_at)
         VALUES (?, ?, (SELECT supply_point_id FROM contracts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)`)
-      .run(clientId, contractId, contractId, localDayOf(now), CONTACT_EVENT, title, String(b.description ?? '').trim() || null, outcome, userId, now).lastInsertRowid);
+      .run(clientId, contractId, contractId, localDayOf(now), CONTACT_EVENT, title, description, outcome, userId, now).lastInsertRowid);
     if (b.finishCallbackId) finishCallback(clientId, Number(b.finishCallbackId), userId);
     if (!day) return { eventId, callbackId: null };
     sqlite.prepare('UPDATE callbacks SET done_at = ?, done_by = ? WHERE client_id = ? AND done_at IS NULL').run(now, userId, clientId);

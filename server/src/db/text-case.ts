@@ -3,7 +3,8 @@
  * Impostazioni → Azienda (`textCase`): tutto maiuscolo, tutto minuscolo o scrittura naturale.
  * La regola sta sulla connessione, con trigger temporanei: vale per ogni scrittura (pagine, file importati, portale, moduli, ripristino di un
  * profilo) e nel file dei dati non resta niente, così le copie e le versioni di prima si aprono come sempre.
- * Offerte, esiti e testi del portale restano come li scrive il fornitore: servono a ritrovare CTE, piani e pratiche.
+ * Offerte, esiti e testi importati da portale e fornitori restano come arrivano; quelli inseriti o modificati a mano (cronologia, contatti,
+ * offerte/esiti/motivi KO manuali) sono formattati dai relativi endpoint al salvataggio.
  */
 import { sqlite } from './connection.js';
 import { getSettings, saveSettings } from '../services/system/settings.js';
@@ -16,7 +17,7 @@ const NAMES = new Set(['display_name', 'cognome', 'nome', 'full_name', 'name', '
   'studio_amm_nome', 'rapp_cognome', 'rapp_nome', 'rapp_birth_place', 'rapp_res_via', 'rapp_res_comune', 'rapp_doc_emesso_da', 'doc_emesso_da', 'delegato_nome',
   'residenza_via', 'residenza_comune', 'fatturazione_via', 'fatturazione_comune', 'indirizzo_via', 'indirizzo_comune', 'via', 'comune', 'fornitore_attuale', 'distributore',
   'cc_intestatario_nome', 'cc_intestatario_via', 'cc_intestatario_comune', 'cc_intestatario_doc_emesso_da', 'cc_secondo_intestatario_nome', 'supplier_name', 'supplier_label', 'prev_holder_name']);
-const TEXTS = new Set(['notes', 'tags', 'vulnerabile_motivo', 'rapp_qualifica', 'delegato_relazione', 'cc_intestatario_relazione', 'settore_merceologico', 'studio_amm_contatti']);
+const TEXTS = new Set(['notes', 'tags', 'vulnerabile_motivo', 'rapp_qualifica', 'delegato_relazione', 'cc_intestatario_relazione', 'settore_merceologico', 'studio_amm_contatti', 'penalties_notes']);
 const EMAILS = new Set(['email', 'email_amm', 'pec']);
 const kindOf = (column: string): Kind => (NAMES.has(column) ? 'NOME' : TEXTS.has(column) ? 'TESTO' : EMAILS.has(column) ? 'EMAIL' : 'CODICE');
 
@@ -31,7 +32,7 @@ const AS_WRITTEN = {
 } satisfies Record<string, string[]>;
 /** Delle altre tabelle solo le note e i nomi ripresi dalle anagrafiche. */
 const ONLY: Record<string, string[]> = {
-  contracts: ['supplier_name', 'prev_holder_name', 'prev_holder_cf_piva', 'notes'],
+  contracts: ['supplier_name', 'prev_holder_name', 'prev_holder_cf_piva', 'notes', 'penalties_notes'],
   modulistica_items: ['supplier_label'],
   ...Object.fromEntries(['agent_mandates', 'mandate_codes', 'mandate_plans', 'media_files', 'record_files', 'earnings_entries', 'commission_statements'].map((t) => [t, ['notes']]))
 };

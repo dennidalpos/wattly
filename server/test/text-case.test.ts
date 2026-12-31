@@ -34,14 +34,14 @@ test('anagrafiche già scritte: corrette una volta sola, con le pratiche e le re
   const user = Number(row("SELECT id FROM users WHERE username = 'prova'").id), client = Number(row('SELECT id FROM clients').id);
   const supplier = Number(sqlite.prepare("INSERT INTO suppliers (slug, name, rules_json, updated_at) VALUES ('alfa', 'Alfa Energia', '{\"slug\":\"alfa\",\"name\":\"Alfa Energia\"}', ?)").run(now).lastInsertRowid);
   const mandate = Number(sqlite.prepare("INSERT INTO agent_mandates (user_id, kind, supplier_id, created_at, updated_at) VALUES (?, 'DIRETTO', ?, ?, ?)").run(user, supplier, now, now).lastInsertRowid);
-  sqlite.prepare("INSERT INTO contracts (client_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, mandate_channel, commodity, offer_name, created_at, updated_at) VALUES (?, ?, ?, 'Alfa Energia', ?, 'Diretto Alfa Energia', 'LUCE', 'Casa Web', ?, ?)")
+  sqlite.prepare("INSERT INTO contracts (client_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, mandate_channel, commodity, offer_name, penalties_notes, created_at, updated_at) VALUES (?, ?, ?, 'Alfa Energia', ?, 'Diretto Alfa Energia', 'LUCE', 'Casa Web', 'Penale uscita', ?, ?)")
     .run(client, user, supplier, mandate, now, now);
   let copies = 0;
   assert.equal(enforceTextCase(() => { copies++; }), 2);
   assert.equal(enforceTextCase(() => { copies++; }), 0);
   assert.equal(copies, 1);
   assert.deepEqual(row('SELECT name, slug, rules_json AS r FROM suppliers WHERE id = ?', supplier), { name: 'ALFA ENERGIA', slug: 'alfa', r: '{"slug":"alfa","name":"ALFA ENERGIA"}' });
-  assert.deepEqual(row('SELECT supplier_name AS s, mandate_channel AS m, offer_name AS o FROM contracts'), { s: 'ALFA ENERGIA', m: 'Diretto ALFA ENERGIA', o: 'Casa Web' });
+  assert.deepEqual(row('SELECT supplier_name AS s, mandate_channel AS m, offer_name AS o, penalties_notes AS p FROM contracts'), { s: 'ALFA ENERGIA', m: 'Diretto ALFA ENERGIA', o: 'Casa Web', p: 'PENALE USCITA' });
 });
 
 test('impostazione: minuscolo e scrittura naturale riscrivono i dati, i codici restano maiuscoli, poi si torna al maiuscolo', () => {
@@ -50,9 +50,10 @@ test('impostazione: minuscolo e scrittura naturale riscrivono i dati, i codici r
   const upper = read();
   changeTextCase('MINUSCOLO');
   assert.deepEqual(read(), { d: 'niccolò d\'aria', v: 'via roma', e: 'n@example.com', n: 'chiamare dopo le 18. non il lunedì', cf: 'RSSMRA80A01F205X' });
+  assert.equal(row('SELECT penalties_notes AS p FROM contracts').p, 'penale uscita');
   changeTextCase('NATURALE');
   assert.deepEqual(read(), { d: 'Niccolò D\'Aria', v: 'Via Roma', e: 'n@example.com', n: 'Chiamare dopo le 18. Non il lunedì', cf: 'RSSMRA80A01F205X' });
-  assert.deepEqual(row('SELECT supplier_name AS s, mandate_channel AS m, offer_name AS o FROM contracts'), { s: 'Alfa Energia', m: 'Diretto Alfa Energia', o: 'Casa Web' });
+  assert.deepEqual(row('SELECT supplier_name AS s, mandate_channel AS m, offer_name AS o, penalties_notes AS p FROM contracts'), { s: 'Alfa Energia', m: 'Diretto Alfa Energia', o: 'Casa Web', p: 'Penale uscita' });
   // Chi scrive già con le maiuscole giuste le ritrova
   sqlite.prepare("UPDATE clients SET notes = 'sentire Mario. ha la PEC'").run();
   assert.equal(read().n, 'Sentire Mario. Ha la PEC');

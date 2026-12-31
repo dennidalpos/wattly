@@ -417,6 +417,32 @@ try {
   check((await nextExpiryOf()) === null, 'elenco clienti: fornitura rinnovata esclusa da prossima scadenza', await nextExpiryOf());
   await A.call('PUT', `/api/contracts/${ren.id}`, { status: 'KO' });
   check((await nextExpiryOf()) === oldExpiry, 'elenco clienti: rinnovo KO ripristina prossima scadenza', await nextExpiryOf());
+
+  // Scrittura dei campi sui testi inseriti a mano; i testi del portale non modificati restano intatti (#403)
+  const tcClient = await newClient({ clientType: 'PRIVATE', cognome: 'Testo', nome: 'Manuale' });
+  const ev1 = (await A.call('POST', `/api/clients/${tcClient.id}/timeline`, { title: 'Nota iniziale', description: 'Dettaglio nota', supplierName: 'Fornitore Note', offerCte: 'Offerta nota', documentRef: 'DocRef-1' })).body.event;
+  check(ev1.title === 'NOTA INIZIALE' && ev1.description === 'DETTAGLIO NOTA' && ev1.supplierName === 'FORNITORE NOTE' && ev1.offerCte === 'OFFERTA NOTA' && ev1.documentRef === 'DocRef-1', 'scrittura maiuscolo: cronologia manuale', JSON.stringify(ev1));
+  const ct1 = (await A.call('POST', `/api/clients/${tcClient.id}/contacts`, { title: 'Chiamato cliente', description: 'Richiamare domani', outcome: 'NON_RISPONDE' })).body;
+  const ct1Row = (await A.call('GET', `/api/clients/${tcClient.id}`)).body.timeline.find((e) => e.id === ct1.eventId);
+  check(ct1Row.title === 'CHIAMATO CLIENTE' && ct1Row.description === 'RICHIAMARE DOMANI' && ct1Row.outcome === 'NON_RISPONDE', 'scrittura maiuscolo: contatto manuale, esito invariato', JSON.stringify(ct1Row));
+  const kManual = (await A.call('POST', '/api/contracts', { clientId: tcClient.id, supplierName: 'Fornitore M', commodity: 'LUCE', offerName: 'Offerta Casa', partnerOutcome: 'Esito positivo', koReason: 'Firma mancante', penaltiesNotes: 'Penale 50 euro' })).body.contract;
+  check(kManual.offerName === 'OFFERTA CASA' && kManual.partnerOutcome === 'ESITO POSITIVO' && kManual.koReason === 'FIRMA MANCANTE' && kManual.penaltiesNotes === 'PENALE 50 EURO', 'scrittura maiuscolo: pratica manuale', JSON.stringify(kManual));
+  // Testo del portale inserito via SQL: modificare notes non lo altera
+  const dbp = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  dbp.exec('PRAGMA busy_timeout = 5000;');
+  const nowIso = new Date().toISOString();
+  const portalKId = Number(dbp.prepare("INSERT INTO contracts (client_id, assigned_agent_id, supplier_name, commodity, offer_name, partner_outcome, ko_reason, portal_ko_reason, created_at, updated_at) VALUES (?, 1, 'FORNITORE P', 'LUCE', 'Offerta Portale Mix', 'Esito Portale', 'Motivo Portale', 'Motivo Portale', ?, ?)").run(tcClient.id, nowIso, nowIso).lastInsertRowid);
+  dbp.close();
+  const portalAfterNote = (await A.call('PUT', `/api/contracts/${portalKId}`, { notes: 'appunto agente' })).body.contract;
+  check(portalAfterNote.offerName === 'Offerta Portale Mix' && portalAfterNote.partnerOutcome === 'Esito Portale' && portalAfterNote.koReason === 'Motivo Portale' && portalAfterNote.notes === 'APPUNTO AGENTE', 'pratica portale: modifica notes non altera i testi del portale', JSON.stringify(portalAfterNote));
+  // Cambio impostazione a MINUSCOLO
+  await A.call('PUT', '/api/settings', { textCase: 'MINUSCOLO' });
+  const ev2 = (await A.call('PUT', `/api/clients/${tcClient.id}/timeline/${ev1.id}`, { title: 'Nota Aggiornata', description: 'Nuova Descrizione' })).body.event;
+  check(ev2.title === 'nota aggiornata' && ev2.description === 'nuova descrizione', 'scrittura minuscolo: modifica cronologia manuale', JSON.stringify(ev2));
+  const kManual2 = (await A.call('PUT', `/api/contracts/${kManual.id}`, { offerName: 'Nuova Offerta', partnerOutcome: 'In Attesa', koReason: 'Dato Errato', penaltiesNotes: 'Nessuna Penale' })).body.contract;
+  check(kManual2.offerName === 'nuova offerta' && kManual2.partnerOutcome === 'in attesa' && kManual2.koReason === 'dato errato' && kManual2.penaltiesNotes === 'nessuna penale', 'scrittura minuscolo: modifica pratica manuale', JSON.stringify(kManual2));
+  // Ripristino MAIUSCOLO
+  await A.call('PUT', '/api/settings', { textCase: 'MAIUSCOLO' });
 } catch (e) {
   c.fail();
   console.error(e);

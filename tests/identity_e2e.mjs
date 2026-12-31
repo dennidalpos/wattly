@@ -157,7 +157,7 @@ try {
   await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: localDay(400) });
   await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: localDay(10) });
   r = await ag2.call('GET', '/api/dashboard/today');
-  chk.check(r.body.koCount === 1 && r.body.ko[0]?.source === 'gestionale' && r.body.ko[0]?.esito === 'Dati errati', 'Oggi: pratica KO inserita a mano', JSON.stringify(r.body.ko));
+  chk.check(r.body.koCount === 1 && r.body.ko[0]?.source === 'gestionale' && r.body.ko[0]?.esito === 'DATI ERRATI', 'Oggi: pratica KO inserita a mano', JSON.stringify(r.body.ko));
   const due = await ag2.call('GET', '/api/contracts?onlyDue=1');
   const schedule = (await ag2.call('GET', '/api/contracts?onlySchedule=1')).body;
   chk.check(schedule.contracts.length > 0 && schedule.contracts.every((x) => x.expiryDate && ['ATTIVO', 'SCADUTO'].includes(x.status)), 'Scadenzario: solo attive o scadute con una data', schedule.contracts.length);

@@ -3,6 +3,7 @@ import { contractPortalName } from '../services/contracts/commissions.js';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, inTransaction, runNow, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
+import { styled } from '../db/text-case.js';
 import { phoneDigits, phoneMatch } from '../db/phone.js';
 import { anyPdaUsable } from '../pda/pda-version.js';
 import { getSettings } from '../services/system/settings.js';
@@ -329,8 +330,13 @@ clientsRouter.patch('/:id/assign', requirePermission('clients.assign'), async (r
 
 /** Campi di una nota in cronologia, controllati; `previous` è l'evento com'era. */
 function timelineFields(b: Record<string, unknown>, previous: typeof timelineEvents.$inferSelect | null) {
-  const text = (k: 'title' | 'description' | 'supplierName' | 'offerCte' | 'documentRef') => (b[k] === undefined ? previous?.[k] ?? null : String(b[k] ?? '').trim() || null);
-  const title = text('title');
+  const text = (k: 'title' | 'description' | 'supplierName' | 'offerCte' | 'documentRef', kind?: 'TESTO' | 'NOME') => {
+    if (b[k] === undefined) return previous?.[k] ?? null;
+    const v = String(b[k] ?? '').trim();
+    if (!v) return null;
+    return kind ? styled(kind, v) : v;
+  };
+  const title = text('title', 'TESTO');
   if (!title) throw new HttpError(400, 'Titolo evento obbligatorio', { field: 'title' });
   let eventDate = previous?.eventDate ?? localDayOf(new Date().toISOString());
   if (b.eventDate && b.eventDate !== eventDate) {
@@ -338,7 +344,14 @@ function timelineFields(b: Record<string, unknown>, previous: typeof timelineEve
     if (!iso) throw new HttpError(400, `Data non valida: ${String(b.eventDate)}`, { field: 'eventDate' });
     eventDate = iso;
   }
-  return { title, eventDate, description: text('description'), supplierName: text('supplierName'), offerCte: text('offerCte'), documentRef: text('documentRef') };
+  return {
+    title,
+    eventDate,
+    description: text('description', 'TESTO'),
+    supplierName: text('supplierName', 'NOME'),
+    offerCte: text('offerCte', 'TESTO'),
+    documentRef: text('documentRef')
+  };
 }
 
 /** Id del cliente nell'indirizzo, solo se chi chiede può aprirlo. */

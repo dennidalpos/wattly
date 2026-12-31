@@ -119,7 +119,7 @@ test('richiami di oggi e arretrati in Oggi, con la fornitura e l\'ultimo contatt
   await contact({ outcome: 'NON_RISPONDE', contractId: soon, callbackDate: localDay() });
   await contact({ outcome: 'INTERESSATO', description: 'vuole il gas' });
   const [r] = (await today()).callbacks;
-  assert.deepEqual([r.cliente, r.dueDate, r.contractId, r.fornitore, r.outcome, r.note], ['ROSSI', localDay(), soon, 'ALFA', 'INTERESSATO', 'vuole il gas']);
+  assert.deepEqual([r.cliente, r.dueDate, r.contractId, r.fornitore, r.outcome, r.note], ['ROSSI', localDay(), soon, 'ALFA', 'INTERESSATO', 'VUOLE IL GAS']);
   await agree([soon, expired, far]);
   sqlite.prepare('UPDATE callbacks SET due_date = ?').run(localDay(-3));
   assert.equal((await today()).callbacks[0].dueDate, localDay(-3));

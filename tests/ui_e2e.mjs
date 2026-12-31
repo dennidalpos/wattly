@@ -1309,15 +1309,15 @@ try {
       check(after.media.some((x) => x.category === 'PRIVACY_FIRMATA') && Boolean(after.client.consensoPrivacy), 'privacy firmata caricata accanto ai consensi: segnalazione tolta, consenso invariato');
       // Nota corretta ed eliminata
       await p.goto(`${srv.base}/clienti/${id}/cronologia`);
-      await p.click('button', 'Modifica Nota sbagliata');
+      await p.click('button', 'Modifica NOTA SBAGLIATA');
       await p.fill('Titolo *', 'Nota giusta');
       await p.click('button', 'Salva');
       await p.see('Nota aggiornata.');
-      check((await card()).timeline.some((x) => x.title === 'Nota giusta' && x.eventDate === '2026-02-03'), 'nota corretta, stessa data');
-      await p.click('button', 'Elimina Nota giusta');
+      check((await card()).timeline.some((x) => x.title === 'NOTA GIUSTA' && x.eventDate === '2026-02-03'), 'nota corretta, stessa data');
+      await p.click('button', 'Elimina NOTA GIUSTA');
       await p.click('button', 'Elimina');
       await p.see('Nota eliminata.');
-      check(!(await card()).timeline.some((x) => x.title === 'Nota giusta'), 'nota eliminata');
+      check(!(await card()).timeline.some((x) => x.title === 'NOTA GIUSTA'), 'nota eliminata');
       // Scheda raccolta dati della pratica: dice dove si cambia il tipo di contatto; senza pratica no
       const hint = "[...document.querySelectorAll('main p')].find((x) => x.textContent.includes('valgono per questo modulo'))";
       const hints = [];
@@ -1451,7 +1451,7 @@ try {
       await p.until("!document.querySelector('dialog[open]')", 'pannello di modifica chiuso');
       await p.see('Pratica aggiornata.');
       const k = (await card()).contracts[0];
-      check(k.koReason === 'Dati errati' && k.offerName === 'Offerta corretta' && k.supplierId === suppliers[0].id, 'pratica: offerta e motivo del KO modificati', JSON.stringify([k.koReason, k.offerName]));
+      check(k.koReason === 'DATI ERRATI' && k.offerName === 'OFFERTA CORRETTA' && k.supplierId === suppliers[0].id, 'pratica: offerta e motivo del KO modificati', JSON.stringify([k.koReason, k.offerName]));
       await p.click('button', 'Modifica');
       await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
       await p.click('button', 'Elimina');
@@ -3311,7 +3311,7 @@ try {
       await p.goto(`${srv.base}/clienti/${cl.id}`);
       await p.fill('Cellulare', '3339998877');
       await note('Nota riletta');
-      await p.until("__t.text().includes('Nota riletta')", 'nota in cronologia');
+      await p.until("__t.text().includes('NOTA RILETTA')", 'nota in cronologia');
       await attach();
       await p.until("__t.text().includes('Tutti gli allegati (1)') && __t.text().includes('allegato-rilettura.pdf')", 'allegato in elenco e contato');
       await pda('BIORARIA');
@@ -3333,7 +3333,7 @@ try {
       await failing('allegato', attach);
       await failing('dati PDA', () => pda('MONORARIA'));
       const after = await card();
-      check(after.timeline.filter((e) => e.title === 'Seconda nota').length === 1 && after.media.length === 2 && after.supplyPoints[0].opzioneTariffaria === 'MONORARIA', 'scheda non riletta: nota, allegato e dati PDA salvati davvero', `${after.media.length} ${after.supplyPoints[0].opzioneTariffaria}`);
+      check(after.timeline.filter((e) => e.title === 'SECONDA NOTA').length === 1 && after.media.length === 2 && after.supplyPoints[0].opzioneTariffaria === 'MONORARIA', 'scheda non riletta: nota, allegato e dati PDA salvati davvero', `${after.media.length} ${after.supplyPoints[0].opzioneTariffaria}`);
       check(p.errors.length === 0, 'rilettura della scheda: nessun errore JavaScript', p.errors[0]);
 
       // Allegati eliminati accanto ai dati: la conferma dice a cosa sono collegati
@@ -4683,12 +4683,12 @@ try {
       await p.until('!!window.__opened', 'WhatsApp aperto');
       const opened = await p.eval('window.__opened');
       check(opened === 'https://wa.me/393331234567?text=Buongiorno%20Carla%20%26%20co', 'contatti: WhatsApp con numero e testo', opened);
-      const events = async () => (await A.call('GET', `/api/clients/${person.id}`)).body.timeline.filter((e) => e.title.startsWith('WhatsApp'));
+      const events = async () => (await A.call('GET', `/api/clients/${person.id}`)).body.timeline.filter((e) => e.title.startsWith('WHATSAPP'));
       check((await events()).length === 0, 'contatti: niente in cronologia senza conferma');
       await p.fill('Nota (facoltativa)', 'Richiamare lunedì');
       await p.click('button', 'Registra in cronologia');
       await p.until("!document.querySelector('dialog[open]')", 'nota registrata');
-      check((await events())[0]?.description === 'Richiamare lunedì' && (await events())[0]?.eventType === 'CONTATTO', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
+      check((await events())[0]?.description === 'RICHIAMARE LUNEDÌ' && (await events())[0]?.eventType === 'CONTATTO', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
       // Portali e mandati: la scelta filtra le pagine, si vede e si toglie; il server rifiuta una scelta scritta male
       // «Senza mandato» si può scegliere solo se c'è una pratica senza mandato
       const loose = (await A.call('POST', '/api/contracts', { clientId: person.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'CHIUSO' })).body.contract;

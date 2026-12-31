@@ -265,7 +265,7 @@ try {
   dbw.prepare("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) SELECT client_id, 'GAS', code, created_at, updated_at FROM supply_points WHERE id = ?").run(spL.id);
   dbw.prepare("UPDATE supply_points SET id = id + 1000 WHERE id = ?").run(spL.id);
   const odd1 = dbw.prepare("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) VALUES (?, 'LUCE', 'IT47C010305786', '', '')").run(noCode.id).lastInsertRowid;
-  dbw.prepare("UPDATE contracts SET sign_date = NULL WHERE client_id = ? AND offer_name = 'Gas Casa'").run(noCode.id);
+  dbw.prepare("UPDATE contracts SET sign_date = NULL WHERE client_id = ? AND LOWER(offer_name) = 'gas casa'").run(noCode.id);
   dbw.close();
   await mkCt({ clientId: noCode.id, supplyPointId: spL.id + 1000, commodity: 'LUCE', offerName: 'Luce Casa', signDate: '2026-02-01' });
   await mkCt({ clientId: noCode.id, supplyPointId: Number(odd1), commodity: 'LUCE', offerName: 'Luce Male', signDate: '2026-02-01' });

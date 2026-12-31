@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
+import { styled } from '../db/text-case.js';
 import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/clients/address.js';
@@ -28,6 +29,11 @@ import { assertAgentCanCreateWork } from '../services/system/agent-rules.js';
 import { copyModulisticaToClientMedia } from '../services/documents/pdf-ops.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 import { contactTypeFromClient } from '../../../shared/src/withdrawal.js';
+
+const styleManual = (v: unknown): string | null => {
+  const s = String(v ?? '').trim();
+  return s ? styled('TESTO', s) : null;
+};
 
 /** Tipo prezzo da salvare; un valore non previsto si rifiuta, perché i filtri non lo troverebbero. */
 function priceTypeForContract(v: unknown): string {
@@ -285,6 +291,7 @@ contractsRouter.post('/', async (req, res, next) => {
     const plan = mandate && typedCommission === null && (b.commissionPaid === '' || b.commissionPaid == null)
       ? findPlan(mandate.id, { supplierId, commodity: b.commodity || 'LUCE', offerName: b.offerName || null, clientType: client.clientType, signDate })
       : null;
+    const cteModulisticaId = b.cteModulisticaId ? Number(b.cteModulisticaId) : null;
     const inserted = await db
       .insert(contracts)
       .values({
@@ -298,7 +305,7 @@ contractsRouter.post('/', async (req, res, next) => {
         mandateChannel: mandate?.label || b.mandateChannel || DEFAULT_MANDATE_CHANNEL,
         commodity: b.commodity || 'LUCE',
         operationType: b.operationType || 'SWITCH',
-        offerName: b.offerName || null,
+        offerName: cteModulisticaId ? (b.offerName || null) : styleManual(b.offerName),
         cteCode: b.cteCode || null,
         priceType: b.priceType ? priceTypeForContract(b.priceType) : 'FIX',
         status: b.status || 'FIRMATO',
@@ -309,8 +316,8 @@ contractsRouter.post('/', async (req, res, next) => {
         expiryDate,
         isIndefinite: Boolean(b.isIndefinite),
         crmContractCode: b.crmContractCode || null,
-        partnerOutcome: b.partnerOutcome || null,
-        koReason: b.koReason || null,
+        partnerOutcome: styleManual(b.partnerOutcome),
+        koReason: styleManual(b.koReason),
         ridFlag: Boolean(b.ridFlag),
         webFlag: Boolean(b.webFlag),
         commissionExpected: plan ? plan.amount : typedCommission,
@@ -323,9 +330,9 @@ contractsRouter.post('/', async (req, res, next) => {
         earlyExecution: b.earlyExecution === undefined ? client.rinunciaRipensamento || null : yesNo(b.earlyExecution),
         summarySheetDate: b.summarySheetDate || null,
         contractCopyDate: b.contractCopyDate || null,
-        cteModulisticaId: b.cteModulisticaId ? Number(b.cteModulisticaId) : null,
+        cteModulisticaId,
         hasPenalties: b.hasPenalties === true || b.hasPenalties === '1' ? true : b.hasPenalties === false || b.hasPenalties === '0' ? false : null,
-        penaltiesNotes: b.penaltiesNotes || null,
+        penaltiesNotes: styleManual(b.penaltiesNotes),
         sourceSection: 'MANUAL',
         notes: b.notes || null,
         createdAt: now,
@@ -454,6 +461,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
     // Mandato: se indicato deve essere dell'agente che ha in carico il cliente; '' / null lo scollega
     const mandate = b.mandateId !== undefined ? resolveContractMandate(b.mandateId, client.assignedAgentId) : undefined;
 
+    const nextCteId = b.cteModulisticaId !== undefined ? (b.cteModulisticaId ? Number(b.cteModulisticaId) : null) : existing.cteModulisticaId;
+    const pickedNewCte = nextCteId !== null && b.cteModulisticaId !== undefined && Number(b.cteModulisticaId) !== existing.cteModulisticaId;
     await db
       .update(contracts)
       .set({
@@ -465,7 +474,9 @@ contractsRouter.put('/:id', async (req, res, next) => {
         mandateChannel: mandate ? mandate.label : b.mandateChannel ?? existing.mandateChannel,
         commodity: newCommodity,
         operationType: b.operationType ?? existing.operationType,
-        offerName: b.offerName !== undefined ? b.offerName : existing.offerName,
+        offerName: b.offerName !== undefined && b.offerName !== existing.offerName
+          ? (pickedNewCte ? (b.offerName || null) : styleManual(b.offerName))
+          : existing.offerName,
         cteCode: b.cteCode !== undefined ? b.cteCode : existing.cteCode,
         priceType: b.priceType && b.priceType !== existing.priceType ? priceTypeForContract(b.priceType) : existing.priceType,
         status: newStatus,
@@ -476,8 +487,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
         expiryDate,
         isIndefinite,
         crmContractCode: b.crmContractCode !== undefined ? b.crmContractCode : existing.crmContractCode,
-        partnerOutcome: b.partnerOutcome !== undefined ? b.partnerOutcome : existing.partnerOutcome,
-        koReason: b.koReason !== undefined ? b.koReason : existing.koReason,
+        partnerOutcome: b.partnerOutcome !== undefined && b.partnerOutcome !== existing.partnerOutcome ? styleManual(b.partnerOutcome) : existing.partnerOutcome,
+        koReason: b.koReason !== undefined && b.koReason !== existing.koReason ? styleManual(b.koReason) : existing.koReason,
         ridFlag: b.ridFlag !== undefined ? Boolean(b.ridFlag) : existing.ridFlag,
         webFlag: b.webFlag !== undefined ? Boolean(b.webFlag) : existing.webFlag,
         commissionExpected: b.commissionExpected !== undefined ? (b.commissionExpected === '' || b.commissionExpected === null ? null : Number(b.commissionExpected)) : existing.commissionExpected,
