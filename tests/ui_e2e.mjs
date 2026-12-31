@@ -2147,6 +2147,54 @@ try {
         const now = [await tagsOf(client.id), await tagsOf(second.id)];
         check(JSON.stringify(now) === JSON.stringify(bulk[1]), `etichette in blocco: ${bulk[0]}`, JSON.stringify(now));
       }
+      // Copia recapiti ed Esporta selezionati (CSV): verifica del contenuto e assenza del cliente non selezionato (#380)
+      await B.call('PUT', `/api/clients/${client.id}`, { cellulare: '3331110001', email: 'blocco@example.com' });
+      await B.call('PUT', `/api/clients/${second.id}`, { cellulare: '3332220002', email: 'etichette@example.com' });
+      const excluded = (await B.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ESCLUSO', nome: 'PROVA', cellulare: '3339990009', email: 'escluso@example.com' })).body.client;
+      await p.goto(`${srv.base}/clienti`);
+      await p.eval(`(() => {
+        window.__copied = null;
+        window.__exportedCsv = null;
+        try {
+          const clip = navigator.clipboard || {};
+          Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { ...clip, writeText: async (t) => { window.__copied = String(t); } } });
+        } catch {}
+        const origExec = document.execCommand.bind(document);
+        document.execCommand = (cmd, ...rest) => {
+          if (cmd === 'copy') { window.__copied = String(document.activeElement?.value ?? ''); return true; }
+          return origExec(cmd, ...rest);
+        };
+        const origUrl = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = (blob) => {
+          if (blob instanceof Blob) blob.text().then((t) => { window.__exportedCsv = t; });
+          return origUrl(blob);
+        };
+      })()`);
+      await p.until(`${names}.includes('ESCLUSO PROVA')`, 'elenco clienti aggiornato con recapiti');
+      await pick('BLOCCO PROVA');
+      await pick('ETICHETTE PROVA');
+      await p.until(`${bar}?.innerText.includes('2 righe selezionate')`, 'due clienti selezionati per copia ed export');
+      await press('Copia recapiti');
+      await p.see('Recapiti di 2 clienti copiati.');
+      const copied = await p.until('window.__copied', 'testo copiato');
+      check(
+        copied.includes('BLOCCO PROVA') && copied.includes('3331110001') && copied.includes('BLOCCO@EXAMPLE.COM')
+        && copied.includes('ETICHETTE PROVA') && copied.includes('3332220002') && copied.includes('ETICHETTE@EXAMPLE.COM')
+        && !copied.includes('ESCLUSO PROVA') && !copied.includes('3339990009'),
+        'copia recapiti in blocco: contiene solo i clienti selezionati',
+        copied
+      );
+      await press('Esporta selezionati');
+      await p.click('button', 'CSV, righe e colonne che vedi');
+      const csv = await p.until('window.__exportedCsv', 'CSV esportato');
+      check(
+        csv.includes('Cliente')
+        && csv.includes('BLOCCO PROVA') && csv.includes('ETICHETTE PROVA')
+        && !csv.includes('ESCLUSO PROVA'),
+        'esporta selezionati (CSV): contiene solo intestazione e clienti selezionati',
+        csv
+      );
+      await B.call('DELETE', `/api/clients/${excluded.id}`);
       check(p.errors.length === 0, 'azioni in blocco: nessun errore JavaScript', p.errors[0]);
     }),
 
