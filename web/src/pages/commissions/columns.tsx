@@ -26,11 +26,12 @@ export const REVERSAL_COLUMNS: DataColumn<Reversal, 'cliente' | 'data' | 'gestor
 ];
 
 export type Plan = CommissionsData['plans'][number];
-type PlanCol = 'agency' | 'mandate' | 'profilo' | 'tipologia' | 'offerta' | 'livello' | 'importo';
+type PlanCol = 'gestore' | 'agency' | 'mandate' | 'profilo' | 'tipologia' | 'offerta' | 'livello' | 'importo';
 
 const planMandate = (p: Plan) => (p.mandateId === null ? tr('Senza mandato') : mandateName(p.agency, p.mandateCode));
 /** Voci dei piani scaricati dal portale. */
 export const PLAN_COLUMNS: DataColumn<Plan, PlanCol>[] = [
+  { key: 'gestore', label: tr('Fornitore'), className: 'font-semibold', sortValue: (p) => p.gestore, render: (p) => p.gestore },
   { key: 'agency', label: tr('Agenzia'), sortValue: (p) => p.agency, render: (p) => p.agency },
   { key: 'mandate', label: tr('Mandato'), sortValue: planMandate, render: planMandate },
   { key: 'profilo', label: tr('Profilo'), sortValue: (p) => p.profilo || '', render: (p) => p.profilo },

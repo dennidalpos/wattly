@@ -97,10 +97,10 @@ function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof
   const [savedProfilo, setProfiloFilter] = useRememberedFilter('commissions.profilo');
   const [q, setQ] = useState('');
   const [pdfPreview, setPdfPreview] = useState<{ id: number; name: string } | null>(null);
-  const gestori = useMemo(() => [...new Set((data?.plans || []).map((p) => p.gestore))], [data]);
-  // Mandante salvato non più presente (es. piano tolto dal portale): si mostra il primo disponibile
-  const gestore = gestori.includes(savedGestore) ? savedGestore : gestori[0] || '';
-  const ofGestore = useMemo(() => (data?.plans || []).filter((p) => p.gestore === gestore && p.offerta), [data, gestore]);
+  const gestori = useMemo(() => [...new Set((data?.plans || []).map((p) => p.gestore))].sort((a, b) => a.localeCompare(b, 'it')), [data]);
+  // Mandante salvato non più presente (es. piano tolto dal portale): si mostrano tutti i fornitori
+  const gestore = gestori.includes(savedGestore) ? savedGestore : '';
+  const ofGestore = useMemo(() => (data?.plans || []).filter((p) => (!gestore || p.gestore === gestore) && p.offerta), [data, gestore]);
   const profili = useMemo(() => [...new Set(ofGestore.map((p) => p.profilo).filter(Boolean) as string[])].sort(), [ofGestore]);
   // Come per il mandante: un profilo salvato che questo piano non ha non deve svuotare la tabella
   const profiloFilter = profili.includes(savedProfilo) ? savedProfilo : '';
@@ -108,10 +108,11 @@ function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof
     const n = q.trim().toLowerCase();
     return ofGestore.filter(
       (p) => (!profiloFilter || p.profilo === profiloFilter) &&
-        (!n || [p.offerta, p.tipologia, p.profilo, p.livello].some((v) => (v || '').toLowerCase().includes(n)))
+        (!n || [p.gestore, p.offerta, p.tipologia, p.profilo, p.livello].some((v) => (v || '').toLowerCase().includes(n)))
     );
   }, [ofGestore, profiloFilter, q]);
-  const pdfPlan = (data?.plans || []).find((p) => p.gestore === gestore && p.hasPdf);
+  const pdfPlan = gestore ? (data?.plans || []).find((p) => p.gestore === gestore && p.hasPdf) : undefined;
+  const latestSync = ofGestore.reduce((max, p) => (p.syncedAt && p.syncedAt > max ? p.syncedAt : max), '') || pdfPlan?.syncedAt;
   const planTable = useDataTable({ rows: plans, columns: PLAN_COLUMNS, rowKey: (p) => p.id, persistKey: 'commissions-plans', defaultSort: { key: 'offerta' } });
   const box = useRef<HTMLDivElement>(null);
   const settled = Boolean(data || error);
@@ -128,7 +129,8 @@ function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof
             actions={gestori.length > 0 && (
               <>
                 <Select value={gestore} onChange={(e) => { setGestore(e.target.value); setProfiloFilter(''); }} aria-label={tr('Fornitore')} className="w-auto">
-                  {gestori.map((g) => <option key={g}>{g}</option>)}
+                  <option value="">{tr('Tutti i fornitori')}</option>
+                  {gestori.map((g) => <option key={g} value={g}>{g}</option>)}
                 </Select>
                 {profili.length > 1 && (
                   <Select value={profiloFilter} onChange={(e) => setProfiloFilter(e.target.value)} aria-label={tr('Profilo')} className="w-auto">
@@ -154,7 +156,7 @@ function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof
             : gestori.length === 0 ? <PortalEmptyHint what={tr('i piani provvigionali')} /> : (
             <div className="p-4 space-y-3">
               <DataTable table={planTable} caption={title} empty={<div className="px-2 py-4 text-center text-muted">{tr('Nessuna offerta con i filtri scelti.')}</div>} />
-              <p className="text-xs text-muted">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(ofGestore[0]?.syncedAt || pdfPlan?.syncedAt) })}</p>
+              <p className="text-xs text-muted">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(latestSync) })}</p>
             </div>
           )}
         </section>

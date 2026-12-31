@@ -45,7 +45,17 @@ export async function uploadCte(cte: CteAttachment, clientId: number, contractId
 }
 
 const CONTACT_LABEL: Record<(typeof CONTACT_TYPE_CODES)[number], string> = {
-  VISITA_RICHIESTA: tr('Visita chiesta dal cliente'), VISITA_NON_RICHIESTA: tr('Visita non chiesta dal cliente'), UFFICIO: tr('In ufficio o negozio'), A_DISTANZA: tr('A distanza (telefono, internet)')
+  VISITA_RICHIESTA: tr('Appuntamento richiesto dal cliente — a casa o in sede (ripensamento 14 gg)'),
+  VISITA_NON_RICHIESTA: tr('Porta a porta / visita senza invito — a casa o in sede (ripensamento 30 gg)'),
+  UFFICIO: tr('In ufficio, agenzia o punto vendita (nessun ripensamento)'),
+  A_DISTANZA: tr('A distanza — telefono, WhatsApp, email o web (ripensamento 14 gg)')
+};
+
+const CONTACT_HINT: Record<(typeof CONTACT_TYPE_CODES)[number], string> = {
+  VISITA_RICHIESTA: tr('Il cliente ti ha chiamato o ha chiesto lui l\'appuntamento fuori dall\'ufficio: per i privati il ripensamento è di 14 giorni.'),
+  VISITA_NON_RICHIESTA: tr('Sei andato tu dal cliente senza una sua richiesta (porta a porta o visita a freddo): per i privati il ripensamento è di 30 giorni.'),
+  UFFICIO: tr('Il cliente ha firmato nel tuo ufficio, agenzia o negozio: non si applica il diritto di ripensamento.'),
+  A_DISTANZA: tr('Contratto firmato senza incontrarsi di persona (telefono, WhatsApp, email o link): per i privati il ripensamento è di 14 giorni.')
 };
 
 /** Scelta da un elenco che può non contenere più il valore salvato (mandato cessato, elenco non ancora arrivato). */
@@ -240,9 +250,15 @@ export function ContractFields({ value, onChange, options, clientId, clientType,
         </Field>
         {date('expiryDate', tr('Scadenza contratto'))}
         <Checkbox className="col-span-2" checked={Boolean(v.isIndefinite)} onChange={(e) => onChange({ isIndefinite: e.target.checked })}>{tr('A tempo indeterminato, senza scadenza')}</Checkbox>
-        <Field className="col-span-2" label={tr('Tipo di contatto')} error={errorOf('contactType')}>
+        <Field
+          className="col-span-2"
+          label={tr('Tipo di contatto')}
+          info={tr('Indica come è stato concluso il contratto: serve a calcolare i giorni di ripensamento per i clienti privati (14 o 30 giorni; nessuno in ufficio).')}
+          hint={v.contactType && v.contactType in CONTACT_HINT ? CONTACT_HINT[v.contactType as keyof typeof CONTACT_HINT] : tr('Scegli dove o come è avvenuta la firma. Se resta da confermare, per i privati si contano 30 giorni per prudenza.')}
+          error={errorOf('contactType')}
+        >
           <Select value={v.contactType || ''} onChange={(e) => onChange({ contactType: e.target.value || null })}>
-            <option value="">{tr('Da confermare')}</option>
+            <option value="">{tr('Da confermare (non indicato)')}</option>
             {CONTACT_TYPE_CODES.map((k) => <option key={k} value={k}>{CONTACT_LABEL[k]}</option>)}
           </Select>
         </Field>

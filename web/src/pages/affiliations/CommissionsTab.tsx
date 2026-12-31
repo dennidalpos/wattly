@@ -13,10 +13,8 @@ import { FiguresRow, useFollow } from './shared';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
-const PORTAL_PLAN_COLUMNS: DataColumn<Plan, 'gestore' | (typeof PLAN_COLUMNS)[number]['key']>[] = [
-  { key: 'gestore', label: tr('Fornitore'), className: 'font-semibold', sortValue: (p) => p.gestore, render: (p) => p.gestore },
-  ...PLAN_COLUMNS.filter((c) => c.key !== 'agency' && c.key !== 'mandate')
-];
+const PORTAL_PLAN_COLUMNS: DataColumn<Plan, (typeof PLAN_COLUMNS)[number]['key']>[] =
+  PLAN_COLUMNS.filter((c) => c.key !== 'agency' && c.key !== 'mandate');
 
 /** Importi per fornitore e piani provvigionali di un'affiliazione: quelli del portale e quelli scritti per i mandati. */
 export function CommissionsTab({ a, showFigures = false }: { a: AffiliationRow; showFigures?: boolean }) {
