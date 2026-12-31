@@ -7,10 +7,17 @@ export function TabBar({ className = '', children, ...rest }: React.HTMLAttribut
   useEffect(() => {
     const active = bar.current?.querySelector<HTMLElement>('[aria-current], [aria-selected="true"]') ?? null;
     if (!bar.current || !active || active === shown.current) return;
-    shown.current = active;
-    const b = bar.current.getBoundingClientRect();
     const a = active.getBoundingClientRect();
-    if (a.left < b.left || a.right > b.right) bar.current.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    if (a.width === 0) return;
+    shown.current = active;
+    let scroller: HTMLElement | null = bar.current;
+    while (scroller && scroller !== document.body) {
+      if (scroller.scrollWidth > scroller.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) break;
+      scroller = scroller.parentElement;
+    }
+    const box = scroller && scroller !== document.body ? scroller : bar.current;
+    const b = box.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
   });
   return <div ref={bar} className={`flex gap-1 border-b border-line overflow-x-auto overflow-y-hidden scrollbar-none lg:flex-wrap lg:overflow-visible ${className}`} {...rest}>{children}</div>;
 }

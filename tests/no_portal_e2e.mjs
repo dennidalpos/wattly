@@ -48,7 +48,7 @@ async function walkMenu(name, portalOn) {
       await p.until(`document.querySelector('.app-sidebar nav > div > div > a[aria-current] span')?.textContent === '${section}' && document.querySelector('h1')?.innerText.trim() === '${section}'`, `${name}, ${label}: ${section}`);
       await p.settled();
       // Con i passi ancora da fare, Fornitori e agenzie ha la barra dei passi al posto delle linguette: l'ultimo porta agli accessi ai portali
-      const row = "(document.querySelector('main nav[aria-label=\"Passi da seguire\"]') || document.querySelector('main [role=navigation]'))";
+      const row = "(document.querySelector('main nav[aria-label=\"Passi da seguire\"]') || document.querySelector('.app-topbar [role=navigation], main [role=navigation]'))";
       const shown = await p.eval(`[...(${row}?.querySelectorAll('a') || [])].map((a) => a.innerText.trim()).join('|')`);
       const extra = section === 'Fornitori e agenzie' && shown.includes('Accessi ai portali') ? 1 : 0;
       if (shown.split('|').filter(Boolean).length !== wanted.length + extra || !wanted.every((t) => shown.includes(t))) bad.push(`${section}: ${shown} invece di ${wanted.join('|')}`);
