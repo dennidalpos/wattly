@@ -194,7 +194,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
           empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessun allegato.')}</div>}
         />
       </div>
-      {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+      {preview && <MediaPreview item={preview} items={table.rows} onSelect={setPreview} onChanged={onChanged} onClose={() => setPreview(null)} />}
       {renaming && (
         <ClassifyUploadModal
           mode="rename"

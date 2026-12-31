@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { Calendar, Check, MousePointerClick, Save, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react';
+import { Calendar, Check, ChevronLeft, ChevronRight, Maximize, MousePointerClick, MoveHorizontal, RotateCw, Save, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react';
 import { localDay } from '@shared/local-day';
 import { Button, IconButton } from '../ui';
 import { tr } from '../../i18n';
@@ -34,6 +34,7 @@ interface WidgetMeta {
   multiLine: boolean;
   options: Array<{ exportValue: string; displayValue: string }>;
   exportValue: string;
+  /** Coordinate relative alla pagina a rotazione 0° (0..1). */
   xPct: number;
   yPct: number;
   wPct: number;
@@ -43,7 +44,8 @@ interface WidgetMeta {
 
 interface PageData {
   index: number;
-  width: number; // px a scala 1
+  /** Dimensioni a scala 1 e rotazione 0°. */
+  width: number;
   height: number;
   widgets: WidgetMeta[];
 }
@@ -52,10 +54,36 @@ type ToolMode = 'select' | 'text' | 'check' | 'date';
 
 const clampZoom = (z: number) => Math.max(25, Math.min(400, Math.round(z)));
 
+/** Ruota un rettangolo espresso in frazioni (0..1) quando la pagina viene ruotata di 0/90/180/270 gradi in senso orario. */
+function rotateRectPct(r: { xPct: number; yPct: number; wPct: number; hPct: number }, rotation: number) {
+  const rot = ((rotation % 360) + 360) % 360;
+  if (rot === 90) return { xPct: 1 - r.yPct - r.hPct, yPct: r.xPct, wPct: r.hPct, hPct: r.wPct };
+  if (rot === 180) return { xPct: 1 - r.xPct - r.wPct, yPct: 1 - r.yPct - r.hPct, wPct: r.wPct, hPct: r.hPct };
+  if (rot === 270) return { xPct: r.yPct, yPct: 1 - r.xPct - r.wPct, wPct: r.hPct, hPct: r.wPct };
+  return r;
+}
+
+function unrotatePointPct(xPct: number, yPct: number, rotation: number) {
+  const rot = ((rotation % 360) + 360) % 360;
+  if (rot === 90) return { xPct: yPct, yPct: 1 - xPct };
+  if (rot === 180) return { xPct: 1 - xPct, yPct: 1 - yPct };
+  if (rot === 270) return { xPct: 1 - yPct, yPct: xPct };
+  return { xPct, yPct };
+}
+
+function rotatePointPct(xPct: number, yPct: number, rotation: number) {
+  const rot = ((rotation % 360) + 360) % 360;
+  if (rot === 90) return { xPct: 1 - yPct, yPct: xPct };
+  if (rot === 180) return { xPct: 1 - xPct, yPct: 1 - yPct };
+  if (rot === 270) return { xPct: yPct, yPct: 1 - xPct };
+  return { xPct, yPct };
+}
+
 function PdfPageCanvas({
   doc,
   pageInfo,
   zoom,
+  rotation,
   editable,
   tool,
   fieldValues,
@@ -63,11 +91,13 @@ function PdfPageCanvas({
   annotations,
   onAddAnnotation,
   onUpdateAnnotation,
-  onRemoveAnnotation
+  onRemoveAnnotation,
+  registerRef
 }: {
   doc: pdfjsLib.PDFDocumentProxy;
   pageInfo: PageData;
   zoom: number;
+  rotation: number;
   editable: boolean;
   tool: ToolMode;
   fieldValues: Record<string, string | boolean>;
@@ -76,11 +106,13 @@ function PdfPageCanvas({
   onAddAnnotation: (pageIndex: number, xPct: number, yPct: number) => void;
   onUpdateAnnotation: (id: string, text: string) => void;
   onRemoveAnnotation: (id: string) => void;
+  registerRef: (index: number, el: HTMLDivElement | null) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scale = zoom / 100;
-  const cssW = Math.round(pageInfo.width * scale);
-  const cssH = Math.round(pageInfo.height * scale);
+  const sideways = rotation % 180 !== 0;
+  const cssW = Math.round((sideways ? pageInfo.height : pageInfo.width) * scale);
+  const cssH = Math.round((sideways ? pageInfo.width : pageInfo.height) * scale);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +120,7 @@ function PdfPageCanvas({
     doc.getPage(pageInfo.index + 1).then((page) => {
       if (cancelled || !canvasRef.current) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const viewport = page.getViewport({ scale: scale * dpr });
+      const viewport = page.getViewport({ scale: scale * dpr, rotation: (page.rotate + rotation) % 360 });
       const canvas = canvasRef.current;
       canvas.width = Math.max(1, Math.floor(viewport.width));
       canvas.height = Math.max(1, Math.floor(viewport.height));
@@ -99,21 +131,24 @@ function PdfPageCanvas({
       cancelled = true;
       try { task?.cancel(); } catch { /* render già terminato */ }
     };
-  }, [doc, pageInfo.index, scale]);
+  }, [doc, pageInfo.index, scale, rotation]);
 
   const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!editable || tool === 'select') return;
     if ((e.target as HTMLElement).closest('input, textarea, select, button')) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const xPct = Math.max(0, Math.min(0.95, (e.clientX - rect.left) / rect.width));
-    const yPct = Math.max(0, Math.min(0.95, (e.clientY - rect.top) / rect.height));
-    onAddAnnotation(pageInfo.index, xPct, yPct);
+    const rawX = Math.max(0, Math.min(0.95, (e.clientX - rect.left) / rect.width));
+    const rawY = Math.max(0, Math.min(0.95, (e.clientY - rect.top) / rect.height));
+    const pt = unrotatePointPct(rawX, rawY, rotation);
+    onAddAnnotation(pageInfo.index, pt.xPct, pt.yPct);
   };
 
   const pageAnns = annotations.filter((a) => a.pageIndex === pageInfo.index);
 
   return (
     <div
+      ref={(el) => registerRef(pageInfo.index, el)}
+      data-pdf-page={pageInfo.index + 1}
       onClick={handleSurfaceClick}
       className={`relative mx-auto bg-white shadow-md border border-slate-200 shrink-0 ${editable && tool !== 'select' ? 'cursor-crosshair' : ''}`}
       style={{ width: cssW, height: cssH }}
@@ -123,12 +158,13 @@ function PdfPageCanvas({
       {editable && pageInfo.widgets.map((w) => {
         if (w.readOnly || !w.fieldName) return null;
         const val = fieldValues[w.fieldName] ?? w.initialValue;
+        const r = rotateRectPct(w, rotation);
         const style: React.CSSProperties = {
           position: 'absolute',
-          left: `${w.xPct * 100}%`,
-          top: `${w.yPct * 100}%`,
-          width: `${w.wPct * 100}%`,
-          height: `${w.hPct * 100}%`
+          left: `${r.xPct * 100}%`,
+          top: `${r.yPct * 100}%`,
+          width: `${r.wPct * 100}%`,
+          height: `${r.hPct * 100}%`
         };
         if (w.fieldType === 'Btn' && w.checkBox) {
           return (
@@ -202,49 +238,53 @@ function PdfPageCanvas({
         return null;
       })}
 
-      {pageAnns.map((ann) => (
-        <div
-          key={ann.id}
-          style={{
-            position: 'absolute',
-            left: `${ann.xPct * 100}%`,
-            top: `${ann.yPct * 100}%`,
-            fontSize: Math.max(9, Math.round((ann.fontSize || (ann.kind === 'check' ? 14 : 10)) * scale))
-          }}
-          className="group flex items-center gap-0.5 rounded bg-amber-50/90 border border-amber-400 px-1 py-0.5 shadow-sm z-10"
-        >
-          {ann.kind === 'check' ? (
-            <span className="font-bold text-slate-900 px-0.5 select-none">✓</span>
-          ) : (
-            <input
-              type="text"
-              autoFocus={!ann.text}
-              value={ann.text}
-              onChange={(e) => onUpdateAnnotation(ann.id, e.target.value)}
-              placeholder={tr('Scrivi…')}
-              style={{ width: Math.max(60, Math.min(240, (ann.text.length + 3) * 7.5 * scale)) }}
-              className="bg-transparent text-slate-900 focus:outline-none leading-tight"
-            />
-          )}
-          <button
-            type="button"
-            onClick={() => onRemoveAnnotation(ann.id)}
-            aria-label={tr('Rimuovi annotazione')}
-            className="text-rose-600 hover:text-rose-800 cursor-pointer p-0.5"
+      {pageAnns.map((ann) => {
+        const pt = rotatePointPct(ann.xPct, ann.yPct, rotation);
+        return (
+          <div
+            key={ann.id}
+            style={{
+              position: 'absolute',
+              left: `${pt.xPct * 100}%`,
+              top: `${pt.yPct * 100}%`,
+              fontSize: Math.max(9, Math.round((ann.fontSize || (ann.kind === 'check' ? 14 : 10)) * scale))
+            }}
+            className="group flex items-center gap-0.5 rounded bg-amber-50/90 border border-amber-400 px-1 py-0.5 shadow-sm z-10"
           >
-            <Trash2 className="w-3 h-3" aria-hidden="true" />
-          </button>
-        </div>
-      ))}
+            {ann.kind === 'check' ? (
+              <span className="font-bold text-slate-900 px-0.5 select-none">✓</span>
+            ) : (
+              <input
+                type="text"
+                autoFocus={!ann.text}
+                value={ann.text}
+                onChange={(e) => onUpdateAnnotation(ann.id, e.target.value)}
+                placeholder={tr('Scrivi…')}
+                style={{ width: Math.max(60, Math.min(240, (ann.text.length + 3) * 7.5 * scale)) }}
+                className="bg-transparent text-slate-900 focus:outline-none leading-tight"
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => onRemoveAnnotation(ann.id)}
+              aria-label={tr('Rimuovi annotazione')}
+              className="text-rose-600 hover:text-rose-800 cursor-pointer p-0.5"
+            >
+              <Trash2 className="w-3 h-3" aria-hidden="true" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /**
  * Visualizzatore PDF nativo basato su `pdfjs-dist` (worker locale offline):
- * - scroll-zoom fluido (rotella del mouse o pulsanti 25%–400%);
- * - modifica diretta dei campi AcroForm nativi e annotazioni testo/spunta/data su PDF piatti;
- * - salvataggio modifiche nel gestionale.
+ * - rotella normale scorre sempre le pagine; Ctrl+rotella (o Cmd+rotella) fa zoom fluido centrato sul cursore;
+ * - paginazione (Pagina precedente / input numero / Pagina successiva), rotazione 90°, adatta larghezza/pagina/100%, pan con trascinamento;
+ * - scorciatoie tastiera (+, -, 0, R, PageUp, PageDown);
+ * - modifica diretta dei campi AcroForm nativi e annotazioni testo/spunta/data.
  */
 export function PdfInteractiveViewer({
   src,
@@ -260,17 +300,28 @@ export function PdfInteractiveViewer({
   className?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pageRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const zoomAnchor = useRef<{ relX: number; relY: number; clientX: number; clientY: number; ratio: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+
   const [doc, setDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pages, setPages] = useState<PageData[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageInput, setPageInput] = useState('1');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [zoom, setZoom] = useState(110);
-  const [wheelZoom, setWheelZoom] = useState(true);
+  const [rotation, setRotation] = useState(0);
   const [tool, setTool] = useState<ToolMode>('select');
   const [fieldValues, setFieldValues] = useState<Record<string, string | boolean>>({});
   const [annotations, setAnnotations] = useState<PdfAnnotationItem[]>([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const registerRef = useCallback((index: number, el: HTMLDivElement | null) => {
+    pageRefs.current[index] = el;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -279,6 +330,10 @@ export function PdfInteractiveViewer({
     setError('');
     setDoc(null);
     setPages([]);
+    pageRefs.current = [];
+    setCurrentPage(1);
+    setPageInput('1');
+    setRotation(0);
     setFieldValues({});
     setAnnotations([]);
     setDirty(false);
@@ -340,7 +395,6 @@ export function PdfInteractiveViewer({
         setDoc(pdf);
         setPages(pageList);
         setFieldValues(initFields);
-        // Adatta inizialmente alla larghezza del riquadro
         const room = scrollRef.current?.clientWidth || 0;
         if (room > 100 && pageList[0]?.width) {
           const fit = Math.floor(((room - 40) / pageList[0].width) * 100);
@@ -358,18 +412,119 @@ export function PdfInteractiveViewer({
     };
   }, [src]);
 
+  // Compensa lo scroll dopo uno zoom con Ctrl+rotella per restare centrati sul cursore
+  useEffect(() => {
+    const el = scrollRef.current;
+    const anchor = zoomAnchor.current;
+    if (!el || !anchor) return;
+    zoomAnchor.current = null;
+    const rect = el.getBoundingClientRect();
+    const cursorX = anchor.clientX - rect.left;
+    const cursorY = anchor.clientY - rect.top;
+    el.scrollLeft = Math.max(0, anchor.relX * anchor.ratio - cursorX);
+    el.scrollTop = Math.max(0, anchor.relY * anchor.ratio - cursorY);
+  }, [zoom]);
+
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if (!wheelZoom && !e.ctrlKey && !e.metaKey) return;
+      // Rotella normale scorre la pagina; solo Ctrl+rotella (o Cmd+rotella) fa zoom
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const delta = e.deltaY < 0 ? 12 : -12;
-      setZoom((z) => clampZoom(z + delta));
+      setZoom((prev) => {
+        const next = clampZoom(prev + delta);
+        if (next !== prev) {
+          const rect = el.getBoundingClientRect();
+          zoomAnchor.current = {
+            relX: el.scrollLeft + (e.clientX - rect.left),
+            relY: el.scrollTop + (e.clientY - rect.top),
+            clientX: e.clientX,
+            clientY: e.clientY,
+            ratio: next / prev
+          };
+        }
+        return next;
+      });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [wheelZoom]);
+  }, []);
+
+  // Aggiorna il numero di pagina corrente mentre l'utente scorre
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || pages.length === 0) return;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const mid = el.scrollTop + el.clientHeight * 0.35;
+        let activeIdx = 0;
+        for (let i = 0; i < pageRefs.current.length; i++) {
+          const p = pageRefs.current[i];
+          if (!p) continue;
+          if (p.offsetTop <= mid) activeIdx = i;
+          else break;
+        }
+        setCurrentPage(activeIdx + 1);
+        setPageInput(String(activeIdx + 1));
+      });
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => { el.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [pages.length]);
+
+  const goToPage = useCallback((target: number) => {
+    if (pages.length === 0) return;
+    const clamped = Math.max(1, Math.min(pages.length, Math.round(target)));
+    setCurrentPage(clamped);
+    setPageInput(String(clamped));
+    const el = pageRefs.current[clamped - 1];
+    if (el && scrollRef.current) {
+      scrollRef.current.scrollTo({ top: Math.max(0, el.offsetTop - 16), behavior: 'smooth' });
+    }
+  }, [pages.length]);
+
+  const fitWidth = useCallback(() => {
+    const room = scrollRef.current?.clientWidth || 0;
+    const p = pages[currentPage - 1] ?? pages[0];
+    if (!room || !p) return;
+    const w = rotation % 180 !== 0 ? p.height : p.width;
+    if (w) setZoom(clampZoom(((room - 40) / w) * 100));
+  }, [pages, currentPage, rotation]);
+
+  const fitPage = useCallback(() => {
+    const el = scrollRef.current;
+    const p = pages[currentPage - 1] ?? pages[0];
+    if (!el || !p) return;
+    const sideways = rotation % 180 !== 0;
+    const w = sideways ? p.height : p.width;
+    const h = sideways ? p.width : p.height;
+    if (w && h) {
+      const z = Math.min(((el.clientWidth - 40) / w) * 100, ((el.clientHeight - 36) / h) * 100);
+      setZoom(clampZoom(z));
+    }
+  }, [pages, currentPage, rotation]);
+
+  // Scorciatoie tastiera (+, -, 0, R, PageUp, PageDown) quando il focus non è in un campo testo
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom((z) => clampZoom(z + 15)); }
+      else if (e.key === '-') { e.preventDefault(); setZoom((z) => clampZoom(z - 15)); }
+      else if (e.key === '0') { e.preventDefault(); fitWidth(); }
+      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); setRotation((r) => (r + 90) % 360); }
+      else if (e.key === 'PageDown' && pages.length > 1) { e.preventDefault(); goToPage(currentPage + 1); }
+      else if (e.key === 'PageUp' && pages.length > 1) { e.preventDefault(); goToPage(currentPage - 1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fitWidth, goToPage, currentPage, pages.length]);
 
   const handleFieldChange = (name: string, val: string | boolean) => {
     setFieldValues((prev) => ({ ...prev, [name]: val }));
@@ -405,11 +560,7 @@ export function PdfInteractiveViewer({
     }
   };
 
-  const fitWidth = () => {
-    const room = scrollRef.current?.clientWidth || 0;
-    const w = pages[0]?.width;
-    if (room > 60 && w) setZoom(clampZoom(((room - 40) / w) * 100));
-  };
+  const canPan = tool === 'select' && Boolean(scrollRef.current && (scrollRef.current.scrollWidth > scrollRef.current.clientWidth + 2));
 
   return (
     <div data-pdf-src={src} className={`flex flex-col flex-1 min-w-0 min-h-0 bg-slate-200 ${className}`}>
@@ -418,22 +569,49 @@ export function PdfInteractiveViewer({
           <IconButton label={tr('Riduci zoom')} disabled={zoom <= 25} onClick={() => setZoom((z) => clampZoom(z - 15))}><ZoomOut className="w-4 h-4" /></IconButton>
           <button
             type="button"
-            onClick={fitWidth}
-            title={tr('Adatta alla larghezza')}
-            className="px-1.5 py-1 rounded text-xs font-medium tabular-nums text-slate-700 hover:bg-slate-100 cursor-pointer min-w-12"
+            onClick={() => setZoom(100)}
+            title={tr('Zoom 100% (Ctrl+rotella per zoom, rotella per scorrere)')}
+            className="px-1.5 py-1 rounded text-xs font-medium tabular-nums text-slate-700 hover:bg-slate-100 cursor-pointer min-w-12 focus-ring"
           >
             {zoom}%
           </button>
           <IconButton label={tr('Aumenta zoom')} disabled={zoom >= 400} onClick={() => setZoom((z) => clampZoom(z + 15))}><ZoomIn className="w-4 h-4" /></IconButton>
-          <button
-            type="button"
-            onClick={() => setWheelZoom((w) => !w)}
-            aria-pressed={wheelZoom}
-            className={`ml-1 rounded border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${wheelZoom ? 'border-brand bg-sky-50 text-brand-strong' : 'border-field text-slate-600 hover:bg-slate-50'}`}
-          >
-            {wheelZoom ? tr('Scroll-zoom attivo') : tr('Scroll-zoom (Ctrl+rotella)')}
-          </button>
-          {pages.length > 0 && <span className="ml-2 text-muted">{tr('{{n}} pag.', { n: pages.length })}</span>}
+          <IconButton label={tr('Adatta alla larghezza')} title={tr('Adatta alla larghezza (0)')} onClick={fitWidth}><MoveHorizontal className="w-4 h-4" /></IconButton>
+          <IconButton label={tr('Adatta alla pagina')} title={tr('Adatta alla pagina')} onClick={fitPage}><Maximize className="w-3.5 h-3.5" /></IconButton>
+          <IconButton label={tr('Ruota 90°')} title={tr('Ruota 90° (R)')} onClick={() => setRotation((r) => (r + 90) % 360)}><RotateCw className="w-4 h-4" /></IconButton>
+
+          {pages.length > 0 && (
+            <>
+              <span className="w-px h-5 bg-line mx-1" aria-hidden="true" />
+              <IconButton label={tr('Pagina precedente')} disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)}><ChevronLeft className="w-4 h-4" /></IconButton>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = Number(pageInput);
+                  if (Number.isFinite(n)) goToPage(n);
+                  else setPageInput(String(currentPage));
+                }}
+                className="inline-flex items-center gap-1"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={tr('Numero pagina')}
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value)}
+                  onBlur={() => {
+                    const n = Number(pageInput);
+                    if (Number.isFinite(n) && n >= 1 && n <= pages.length) goToPage(n);
+                    else setPageInput(String(currentPage));
+                  }}
+                  className="w-9 px-1 py-0.5 text-center rounded border border-field text-xs tabular-nums text-slate-900 bg-white focus-ring"
+                />
+                <span className="text-muted tabular-nums">/ {pages.length}</span>
+              </form>
+              <IconButton label={tr('Pagina successiva')} disabled={currentPage >= pages.length} onClick={() => goToPage(currentPage + 1)}><ChevronRight className="w-4 h-4" /></IconButton>
+            </>
+          )}
+          <span className="ml-1.5 text-[11px] text-muted max-lg:hidden">{tr('Ctrl+rotella: zoom')}</span>
         </div>
 
         {editable && (
@@ -467,7 +645,28 @@ export function PdfInteractiveViewer({
         </div>
       )}
 
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-auto p-4 space-y-4">
+      <div
+        ref={scrollRef}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || tool !== 'select') return;
+          if ((e.target as HTMLElement).closest('input, textarea, select, button')) return;
+          const el = scrollRef.current;
+          if (!el || (el.scrollWidth <= el.clientWidth + 2 && el.scrollHeight <= el.clientHeight + 2)) return;
+          // Pan solo se si preme fuori dai controlli editabili quando c'è overflow
+          if (el.scrollWidth <= el.clientWidth + 2) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          panRef.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+          setPanning(true);
+        }}
+        onPointerMove={(e) => {
+          if (!panRef.current || !scrollRef.current) return;
+          scrollRef.current.scrollLeft = panRef.current.left - (e.clientX - panRef.current.x);
+          scrollRef.current.scrollTop = panRef.current.top - (e.clientY - panRef.current.y);
+        }}
+        onPointerUp={() => { panRef.current = null; setPanning(false); }}
+        onLostPointerCapture={() => { panRef.current = null; setPanning(false); }}
+        className={`relative flex-1 min-h-0 overflow-auto p-4 space-y-4 ${canPan ? (panning ? 'cursor-grabbing select-none' : 'cursor-grab') : ''}`}
+      >
         {loading && <div role="status" className="text-center text-sm text-slate-600 py-8">{tr('Caricamento PDF…')}</div>}
         {error && <div role="alert" className="text-center text-sm text-rose-700 py-8">{error}</div>}
         {doc && pages.map((p) => (
@@ -476,6 +675,7 @@ export function PdfInteractiveViewer({
             doc={doc}
             pageInfo={p}
             zoom={zoom}
+            rotation={rotation}
             editable={editable}
             tool={tool}
             fieldValues={fieldValues}
@@ -484,6 +684,7 @@ export function PdfInteractiveViewer({
             onAddAnnotation={handleAddAnnotation}
             onUpdateAnnotation={handleUpdateAnnotation}
             onRemoveAnnotation={handleRemoveAnnotation}
+            registerRef={registerRef}
           />
         ))}
       </div>

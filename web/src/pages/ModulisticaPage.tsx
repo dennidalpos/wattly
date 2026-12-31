@@ -287,9 +287,23 @@ export function ModulisticaPage() {
         <ColumnPicker cols={table.cols} />
       </FilterBar>
 
-      {preview && (
-        <FilePreview name={preview.fileName} viewUrl={`/api/modulistica/${preview.id}/view`} downloadUrl={`/api/modulistica/${preview.id}/download`} originalUrl={preview.boxUrl} onClose={() => setPreview(null)} />
-      )}
+      {preview && (() => {
+        const localRows = table.rows.filter((it) => it.isLocal);
+        const idx = localRows.findIndex((it) => it.id === preview.id);
+        const hasList = localRows.length > 1 && idx >= 0;
+        return (
+          <FilePreview
+            name={preview.fileName}
+            viewUrl={`/api/modulistica/${preview.id}/view`}
+            downloadUrl={`/api/modulistica/${preview.id}/download`}
+            originalUrl={preview.boxUrl}
+            onPrev={hasList && idx > 0 ? () => setPreview(localRows[idx - 1]) : undefined}
+            onNext={hasList && idx < localRows.length - 1 ? () => setPreview(localRows[idx + 1]) : undefined}
+            positionLabel={hasList ? `${idx + 1} / ${localRows.length}` : undefined}
+            onClose={() => setPreview(null)}
+          />
+        );
+      })()}
 
       {/* Tabella */}
       {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-hidden`}>

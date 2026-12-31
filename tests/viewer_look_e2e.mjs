@@ -164,7 +164,63 @@ try {
     await p.eval('__copied.length = 0; true');
     await p.click('button', 'Copia');
     await p.until('window.__copied.length === 1', 'collegamento copiato');
-    check(/\/api\/media\/\d+\/view$/.test(await p.eval('__copied[0]')) && await p.eval("!!__t.button('Aumenta zoom') && !!__t.button('Stampa')"), 'PDF: copia il collegamento, zoom nativo e stampa', await p.eval('__copied[0]'));
+    check(/\/api\/media\/\d+\/view$/.test(await p.eval('__copied[0]')) && await p.eval("!!__t.button('Aumenta zoom') && !!__t.button('Stampa') && !!__t.button('Pagina successiva') && !!__t.button('Ruota 90°')"), 'PDF: copia il collegamento, zoom nativo, paginazione, rotazione e stampa', await p.eval('__copied[0]'));
+
+    // Rotella normale scorre il PDF; Ctrl+rotella (modifiers: 2) cambia lo zoom
+    await p.until("document.querySelectorAll('dialog[open] [data-pdf-page]').length === 3", 'pagine PDF caricate');
+    const pdfCenter = await p.eval("(() => { const r = document.querySelector('dialog[open] [data-pdf-page]').parentElement.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(200, r.height / 2) }; })()");
+    const pdfZoomBefore = await p.eval("document.querySelector('dialog[open] [title*=\"Ctrl+rotella\"]').textContent.trim()");
+    await p.cmd('Input.dispatchMouseEvent', { type: 'mouseWheel', x: pdfCenter.x, y: pdfCenter.y, deltaX: 0, deltaY: 320, modifiers: 0 });
+    await sleep(250);
+    const pdfScrollAfter = await p.eval("document.querySelector('dialog[open] [data-pdf-page]').parentElement.scrollTop");
+    const pdfZoomAfterScroll = await p.eval("document.querySelector('dialog[open] [title*=\"Ctrl+rotella\"]').textContent.trim()");
+    check(pdfScrollAfter > 50 && pdfZoomAfterScroll === pdfZoomBefore, 'PDF: la rotella scorre la pagina senza cambiare lo zoom', `${pdfScrollAfter}px ${pdfZoomBefore}→${pdfZoomAfterScroll}`);
+    await p.cmd('Input.dispatchMouseEvent', { type: 'mouseWheel', x: pdfCenter.x, y: pdfCenter.y, deltaX: 0, deltaY: -120, modifiers: 2 });
+    await sleep(250);
+    const pdfZoomAfterCtrl = await p.eval("document.querySelector('dialog[open] [title*=\"Ctrl+rotella\"]').textContent.trim()");
+    check(pdfZoomAfterCtrl !== pdfZoomBefore, 'PDF: Ctrl+rotella cambia lo zoom', `${pdfZoomBefore}→${pdfZoomAfterCtrl}`);
+
+    // Rotazione PDF e paginazione
+    const wBeforeRot = await p.eval("document.querySelector('dialog[open] [data-pdf-page]').getBoundingClientRect().width");
+    await p.click('button', 'Ruota 90°');
+    await sleep(250);
+    const wAfterRot = await p.eval("document.querySelector('dialog[open] [data-pdf-page]').getBoundingClientRect().width");
+    check(wAfterRot > wBeforeRot, 'PDF: rotazione 90° inverte orientamento', `${Math.round(wBeforeRot)}→${Math.round(wAfterRot)}`);
+    await p.click('button', 'Pagina successiva');
+    await sleep(300);
+    check(await p.eval("Number(document.querySelector('dialog[open] input[aria-label=\"Numero pagina\"]').value)") >= 2, 'PDF: Pagina successiva avanza');
+
+    // Navigazione tra allegati nello stesso modale
+    const firstTitle = await p.eval("document.querySelector('dialog[open] span[title]').getAttribute('title')");
+    const hasNav = await p.eval("!!__t.button('Allegato precedente') || !!__t.button('Allegato successivo')");
+    if (hasNav) {
+      const btn = await p.eval("!__t.button('Allegato successivo')?.disabled ? 'Allegato successivo' : 'Allegato precedente'");
+      await p.click('button', btn);
+      await p.until(`document.querySelector('dialog[open] span[title]')?.getAttribute('title') !== ${JSON.stringify(firstTitle)}`, 'allegato cambiato');
+      const nextTitle = await p.eval("document.querySelector('dialog[open] span[title]').getAttribute('title')");
+      check(nextTitle !== firstTitle, 'anteprima: navigazione tra allegati', `${firstTitle} → ${nextTitle}`);
+    }
+    await p.press('Escape');
+
+    // Verifica scroll vs Ctrl+rotella anche su immagine ingrandita
+    await open(p, 'alta.png');
+    await p.click('button', 'Aumenta zoom');
+    await p.click('button', 'Aumenta zoom');
+    await p.click('button', 'Aumenta zoom');
+    await p.click('button', 'Aumenta zoom');
+    await sleep(200);
+    const imgBox = await p.eval("(() => { const img = document.querySelector('dialog[open] img'); let s = img.parentElement; while (s && getComputedStyle(s).overflowY !== 'auto') s = s.parentElement; s.scrollTop = 0; const r = s.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+    const imgZoomBefore = await p.eval("document.querySelector('dialog[open] [title*=\"Ctrl+rotella\"]').textContent.trim()");
+    await p.cmd('Input.dispatchMouseEvent', { type: 'mouseWheel', x: imgBox.x, y: imgBox.y, deltaX: 0, deltaY: 240, modifiers: 0 });
+    await sleep(200);
+    const imgScrollAfter = await p.eval("(() => { const img = document.querySelector('dialog[open] img'); let s = img.parentElement; while (s && getComputedStyle(s).overflowY !== 'auto') s = s.parentElement; return s.scrollTop; })()");
+    const imgZoomAfterScroll = await p.eval("document.querySelector('dialog[open] [title*=\"Ctrl+rotella\"]').textContent.trim()");
+    check(imgScrollAfter > 20 && imgZoomAfterScroll === imgZoomBefore, 'immagine: la rotella scorre senza cambiare lo zoom', `${imgScrollAfter}px ${imgZoomBefore}→${imgZoomAfterScroll}`);
+    await p.cmd('Input.dispatchMouseEvent', { type: 'mouseWheel', x: imgBox.x, y: imgBox.y, deltaX: 0, deltaY: -120, modifiers: 2 });
+    await sleep(200);
+    const imgZoomAfterCtrl = await p.eval("document.querySelector('dialog[open] [title*=\"Ctrl+rotella\"]').textContent.trim()");
+    check(imgZoomAfterCtrl !== imgZoomBefore, 'immagine: Ctrl+rotella cambia lo zoom', `${imgZoomBefore}→${imgZoomAfterCtrl}`);
+
     check(p.errors.length === 0, 'anteprima: nessun errore nella pagina', p.errors.join(' | '));
   });
 

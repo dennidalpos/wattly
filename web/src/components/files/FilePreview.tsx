@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Download, ExternalLink, Maximize2, Minimize2, Printer, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, FileSpreadsheet, FileText, Maximize2, Minimize2, Printer, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { isWebAddress } from '@shared/validators';
 import { api, saveAs } from '../../api/client';
 import { copyText } from '../../lib/clipboard';
@@ -12,7 +12,7 @@ import { useDownload } from './useDownload';
 
 export const isPdfName = (name: string) => /\.pdf$/i.test(name);
 export const isImageName = (name: string) => /\.(jpe?g|png|webp|bmp)$/i.test(name);
-/** Formati che il browser apre da solo; gli altri (Excel, Word…) si scaricano. */
+/** Formati che si aprono con anteprima grafica; gli altri si aprono comunque nel modale con la scheda file. */
 export const canPreview = (name: string) => isPdfName(name) || isImageName(name);
 
 const SIZE_KEY = 'wattly.docViewerSize';
@@ -95,11 +95,33 @@ function useConverted(url: string | undefined): { src: string; error: string } {
   return state;
 }
 
+const extOf = (name: string) => {
+  const dot = name.lastIndexOf('.');
+  return dot >= 0 && dot < name.length - 1 ? name.slice(dot + 1).toUpperCase() : 'FILE';
+};
+
 /**
- * Finestra di anteprima di un documento (PDF o immagine), che si allarga e si stringe: zoom e rotazione per le immagini, copia, salva,
- * stampa, ingrandisci, originale sul web e chiudi. Un PDF ha lo zoom e le pagine del visualizzatore del browser.
+ * Finestra di anteprima dedicata in-app per ogni allegato (PDF, immagini, HEIC e altri formati con scheda file):
+ * - zoom con Ctrl+rotella, scroll naturale con rotella;
+ * - paginazione e rotazione 90° anche sui PDF;
+ * - navigazione allegato precedente/successivo quando aperta da un elenco;
+ * - copia, salva, stampa, ingrandisci, ridimensionamento e scorciatoie tastiera.
  */
-export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPreviewUrl, pdf = isPdfName(name), editable = false, allowCopySave = false, onSaveEdits, onClose }: {
+export function FilePreview({
+  name,
+  viewUrl,
+  downloadUrl,
+  originalUrl,
+  heicPreviewUrl,
+  pdf = isPdfName(name),
+  editable = false,
+  allowCopySave = false,
+  onSaveEdits,
+  onPrev,
+  onNext,
+  positionLabel,
+  onClose
+}: {
   name: string;
   viewUrl: string;
   downloadUrl: string;
@@ -110,6 +132,9 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
   editable?: boolean;
   allowCopySave?: boolean;
   onSaveEdits?: (edits: PdfEditsPayload, mode: 'overwrite' | 'copy') => Promise<void>;
+  onPrev?: () => void;
+  onNext?: () => void;
+  positionLabel?: string;
   onClose: () => void;
 }) {
   const download = useDownload();
@@ -122,6 +147,13 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
   const [imageState, setImageState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const heic = useConverted(heicPreviewUrl);
 
+  /** Reset stato quando si naviga a un altro allegato nello stesso modale. */
+  useEffect(() => {
+    setZoom(100);
+    setRotation(0);
+    setImageState('loading');
+  }, [viewUrl, name]);
+
   /** Trascinamento in corso: da dove è partito e la misura raggiunta. */
   const drag = useRef<{ x: number; y: number; from: ViewerSize; edge: 'right' | 'bottom' | 'corner'; now: ViewerSize } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -131,6 +163,33 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
   const imageReady = isImage && imageState === 'ready';
   /** Un documento preparato al momento sta solo in questa pagina: non ha un indirizzo da copiare. */
   const hasLink = !viewUrl.startsWith('blob:');
+
+  // Scorciatoie tastiera del modale: F ingrandisci, frecce allegato prec./succ., +/-/0/R sulle immagini
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable]')) return;
+      if (target?.getAttribute('aria-label')?.startsWith('Ridimensiona')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setMaximized((m) => !m);
+      } else if (e.key === 'ArrowLeft' && onPrev) {
+        e.preventDefault();
+        onPrev();
+      } else if (e.key === 'ArrowRight' && onNext) {
+        e.preventDefault();
+        onNext();
+      } else if (isImage && imageReady) {
+        if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom((z) => Math.min(400, z + 25)); }
+        else if (e.key === '-') { e.preventDefault(); setZoom((z) => Math.max(25, z - 25)); }
+        else if (e.key === '0') { e.preventDefault(); setZoom(100); }
+        else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); setRotation((r) => (r + 90) % 360); }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onPrev, onNext, isImage, imageReady]);
 
   const handle = (edge: 'right' | 'bottom' | 'corner') => ({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
@@ -206,6 +265,8 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
 
   const toggleMaximized = () => setMaximized((m) => !m);
   const message = (role: 'alert' | 'status', text: string) => <div role={role} className="m-auto p-3 text-sm text-slate-600">{text}</div>;
+  const ext = extOf(name);
+  const NonPreviewIcon = /^(XLS|CSV)/i.test(ext) ? FileSpreadsheet : FileText;
 
   return (
     <Dialog
@@ -220,7 +281,17 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
           // Come la barra del titolo di Windows, ma due clic veloci su un pulsante sono di quel pulsante
           onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button, a')) toggleMaximized(); }}
         >
-          <span className="font-semibold text-sm text-slate-900 truncate min-w-0 flex-1 basis-40 select-none" title={name}>{name}</span>
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 basis-56">
+            {(onPrev || onNext) && (
+              <div className="flex items-center gap-0.5 shrink-0">
+                <IconButton label={tr('Allegato precedente')} disabled={!onPrev} onClick={onPrev}><ChevronLeft className="w-4 h-4" /></IconButton>
+                {positionLabel && <span className="text-xs text-muted tabular-nums px-0.5 select-none">{positionLabel}</span>}
+                <IconButton label={tr('Allegato successivo')} disabled={!onNext} onClick={onNext}><ChevronRight className="w-4 h-4" /></IconButton>
+                <span className="w-px h-5 bg-line mx-0.5" aria-hidden="true" />
+              </div>
+            )}
+            <span className="font-semibold text-sm text-slate-900 truncate min-w-20 select-none" title={name}>{name}</span>
+          </div>
           <div className="flex flex-wrap items-center gap-1">
             {isImage && (
               <>
@@ -228,7 +299,7 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
                 <button
                   type="button"
                   onClick={() => setZoom(100)}
-                  title={tr('Adatta alla finestra')}
+                  title={tr('Adatta alla finestra (Ctrl+rotella per zoom, rotella per scorrere)')}
                   className="px-1.5 py-1 rounded text-xs font-medium tabular-nums text-slate-700 hover:bg-slate-100 cursor-pointer min-w-12 focus-ring"
                 >
                   {zoom}%
@@ -263,7 +334,27 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
               : imageState === 'failed' ? message('alert', tr('Il documento non si può mostrare: usa Salva.'))
                 : isImage && !imageSrc ? message('status', tr('Preparazione dell\'anteprima…'))
                   : isImage ? <ImageView ref={image} src={imageSrc} name={name} zoom={zoom} rotation={rotation} onZoomChange={setZoom} onState={setImageState} />
-                    : message('status', tr('Anteprima non disponibile per questo formato: usa Salva.'))}
+                    : (
+                      <div role="status" className="m-auto max-w-md w-full p-6 text-center space-y-4">
+                        <div className="mx-auto w-14 h-14 rounded-xl bg-white border border-line shadow-xs flex items-center justify-center">
+                          <NonPreviewIcon className="w-7 h-7 text-brand" aria-hidden="true" />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="inline-block px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[11px] font-semibold">{ext}</div>
+                          <div className="font-semibold text-sm text-slate-900 break-all">{name}</div>
+                          <p className="text-xs text-muted">{tr('Anteprima grafica non disponibile per questo formato. Puoi scaricare il file per aprirlo con il programma predefinito.')}</p>
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <Button variant="primary" onClick={save} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Scarica file')}</Button>
+                          {hasLink && <Button onClick={() => void copy()} icon={<Copy className="w-4 h-4" aria-hidden="true" />}>{tr('Copia collegamento')}</Button>}
+                          {isWebAddress(originalUrl) && (
+                            <a href={originalUrl!} target="_blank" rel="noreferrer" className={buttonClass('secondary')}>
+                              <ExternalLink className="w-4 h-4" aria-hidden="true" /> {tr('Apri originale sul web')}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
           {/* Durante il trascinamento copre il PDF, che altrimenti si prende il puntatore */}
           {dragging && <div className="absolute inset-0 z-20" aria-hidden="true" />}
         </div>

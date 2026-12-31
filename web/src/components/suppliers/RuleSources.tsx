@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { FileText } from 'lucide-react';
 import { fmtDate } from '../../lib/format';
 import { Notice } from '../ui';
-import { useDownload } from '../files/useDownload';
+import { FilePreview } from '../files/FilePreview';
 import { tr } from '../../i18n';
 
 /** Regole o zone da ricontrollare: è arrivato un documento più recente, o quello delle zone è stato ritirato. */
@@ -15,12 +16,22 @@ export interface RuleSourcesInfo {
 }
 
 function DocLink({ id, file }: { id: number | null; file: string }) {
-  const download = useDownload();
+  const [open, setOpen] = useState(false);
   if (!id) return <span className="font-medium break-all">{file}</span>;
   return (
-    <button type="button" onClick={() => void download(`/api/modulistica/${id}/download`, file)} title={tr('Scarica il documento')} className="font-medium text-brand underline break-all text-left cursor-pointer">
-      {file}
-    </button>
+    <>
+      <button type="button" onClick={() => setOpen(true)} title={tr('Apri anteprima del documento')} className="font-medium text-brand underline break-all text-left cursor-pointer">
+        {file}
+      </button>
+      {open && (
+        <FilePreview
+          name={file}
+          viewUrl={`/api/modulistica/${id}/view`}
+          downloadUrl={`/api/modulistica/${id}/download`}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 

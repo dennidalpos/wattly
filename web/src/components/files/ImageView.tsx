@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 const NONE = { width: 0, height: 0 };
 
 /**
- * Immagine che si scorre dentro il suo riquadro con scroll-zoom (rotella del mouse) e trascinamento (pan) quando ingrandita.
- * A 100% ci sta tutta, anche girata, senza ingrandirsi oltre la sua misura; lo zoom parte da lì.
+ * Immagine scorrevole nel proprio riquadro:
+ * - la rotella del mouse scorre sempre la vista;
+ * - Ctrl+rotella (o Cmd+rotella / pinch trackpad) applica zoom centrato sul puntatore;
+ * - trascinamento (pan) quando l'immagine è più grande del riquadro.
+ * A 100% sta intera nel riquadro, anche ruotata, senza superare la sua risoluzione naturale.
  */
 export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onState }: {
   ref?: React.Ref<HTMLImageElement>;
@@ -18,6 +21,7 @@ export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onStat
 }) {
   const box = useRef<HTMLDivElement>(null);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const zoomAnchor = useRef<{ relX: number; relY: number; clientX: number; clientY: number; ratio: number } | null>(null);
   const [panning, setPanning] = useState(false);
   const [room, setRoom] = useState(NONE);
   const [natural, setNatural] = useState(NONE);
@@ -28,13 +32,38 @@ export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onStat
     return () => seen.disconnect();
   }, []);
 
+  // Applica la compensazione dello scroll dopo il re-render dello zoom per mantenere il punto sotto il cursore
+  useEffect(() => {
+    const el = box.current;
+    const anchor = zoomAnchor.current;
+    if (!el || !anchor) return;
+    zoomAnchor.current = null;
+    const rect = el.getBoundingClientRect();
+    const cursorX = anchor.clientX - rect.left;
+    const cursorY = anchor.clientY - rect.top;
+    el.scrollLeft = Math.max(0, anchor.relX * anchor.ratio - cursorX);
+    el.scrollTop = Math.max(0, anchor.relY * anchor.ratio - cursorY);
+  }, [zoom]);
+
   useEffect(() => {
     const el = box.current;
     if (!el || !onZoomChange) return;
     const onWheel = (e: WheelEvent) => {
+      // Rotella normale = scroll nativo; Ctrl+rotella (o Cmd+rotella) = zoom
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const step = e.deltaY < 0 ? 15 : -15;
-      onZoomChange(Math.max(25, Math.min(400, zoom + step)));
+      const next = Math.max(25, Math.min(400, Math.round(zoom + step)));
+      if (next === zoom) return;
+      const rect = el.getBoundingClientRect();
+      zoomAnchor.current = {
+        relX: el.scrollLeft + (e.clientX - rect.left),
+        relY: el.scrollTop + (e.clientY - rect.top),
+        clientX: e.clientX,
+        clientY: e.clientY,
+        ratio: next / zoom
+      };
+      onZoomChange(next);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -45,7 +74,7 @@ export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onStat
   const fit = natural.width ? Math.min(1, room.width / turned.width, room.height / turned.height) : 0;
   const width = Math.floor(natural.width * fit * (zoom / 100));
   const height = Math.floor(natural.height * fit * (zoom / 100));
-  const canPan = zoom > 100;
+  const canPan = zoom > 100 || width > room.width + 2 || height > room.height + 2;
 
   return (
     <div

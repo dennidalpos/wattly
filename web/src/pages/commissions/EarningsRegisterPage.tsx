@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Download, Paperclip, Pencil, Plus, Trash2, U
 import { Link } from 'react-router-dom';
 import { api, baseHeaders, can } from '../../api/client';
 import { SourceLink } from '../../components/records/SourceLink';
+import { FilePreview } from '../../components/files/FilePreview';
 import {
   Button,
   CardHeader,
@@ -558,6 +559,7 @@ export function EarningsRegisterPage() {
   const [draft, setDraft] = useState<EntryDraft>(emptyDraft);
   const [formError, setFormError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [previewFile, setPreviewFile] = useState<{ id: number; name: string } | null>(null);
 
   const [stmtOpen, setStmtOpen] = useState(false);
   const [stmtDraft, setStmtDraft] = useState<StatementDraft>({ mandateId: '', quarter: '1', statementAmount: '', statementDate: '', paymentDueDate: '', notes: '' });
@@ -850,14 +852,15 @@ export function EarningsRegisterPage() {
       label: tr('Allegato'),
       hideOnCard: true,
       render: (e) => e.attachmentName ? (
-        <a
-          href={`/api/earnings/${e.id}/attachment/download`}
-          className="inline-flex items-center gap-1 text-brand hover:underline"
-          title={e.attachmentName}
+        <button
+          type="button"
+          onClick={(ev) => { ev.stopPropagation(); setPreviewFile({ id: e.id, name: e.attachmentName! }); }}
+          className="inline-flex items-center gap-1 text-brand hover:underline cursor-pointer"
+          title={tr('Apri anteprima {{name}}', { name: e.attachmentName })}
         >
           <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="truncate max-w-28">{e.attachmentName}</span>
-        </a>
+        </button>
       ) : <span className="text-muted">—</span>
     }
   ], []);
@@ -1066,10 +1069,21 @@ export function EarningsRegisterPage() {
               <div className="font-medium text-slate-700">{tr('Allegato')}</div>
               {draft.attachmentName ? (
                 <div className="flex items-center justify-between gap-2 rounded border border-line px-2.5 py-2">
-                  <a href={`/api/earnings/${draft.id}/attachment/view`} target="_blank" rel="noreferrer" className="text-brand hover:underline truncate">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFile({ id: draft.id!, name: draft.attachmentName! })}
+                    className="text-left text-brand hover:underline truncate cursor-pointer"
+                  >
                     {draft.attachmentName}
-                  </a>
+                  </button>
                   <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewFile({ id: draft.id!, name: draft.attachmentName! })}
+                      className="text-xs text-brand hover:underline px-1 cursor-pointer"
+                    >
+                      {tr('Apri')}
+                    </button>
                     <a href={`/api/earnings/${draft.id}/attachment/download`} className="text-xs text-brand hover:underline px-1">{tr('Scarica')}</a>
                     <IconButton label={tr('Rimuovi allegato')} onClick={() => void handleRemoveAttachment()}>
                       <Trash2 className="w-3.5 h-3.5 text-rose-700" />
@@ -1143,6 +1157,14 @@ export function EarningsRegisterPage() {
           </Field>
         </div>
       </SidePanel>
+      {previewFile && (
+        <FilePreview
+          name={previewFile.name}
+          viewUrl={`/api/earnings/${previewFile.id}/attachment/view`}
+          downloadUrl={`/api/earnings/${previewFile.id}/attachment/download`}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
     </div>
   );
 }

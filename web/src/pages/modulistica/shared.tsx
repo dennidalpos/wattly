@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, FileText, XCircle } from 'lucide-react';
-import { canPreview } from '../../components/files/FilePreview';
 import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
@@ -72,9 +71,9 @@ function Thumb({ it }: { it: ModulisticaItem }) {
   );
 }
 
-/** Nome del documento con la miniatura; se il gestionale lo sa mostrare, un clic lo apre. */
+/** Nome del documento con la miniatura; se il file è in archivio si apre sempre nel modale dedicato. */
 export function DocumentCell({ it, onOpen }: { it: ModulisticaItem; onOpen: (it: ModulisticaItem) => void }) {
-  const opens = it.isLocal && canPreview(it.fileName);
+  const opens = it.isLocal;
   const body = (
     <>
       <Thumb it={it} />

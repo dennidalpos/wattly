@@ -24,11 +24,19 @@ const isPdf = (m: Row) => isPdfName(String(m.originalName || '')) || String(m.mi
 const isImage = (m: Row) => isImageName(String(m.originalName || ''));
 const isHeic = (m: Row) => /\.heic$/i.test(String(m.originalName || ''));
 
-/** Finestra di anteprima di un allegato (PDF modificabile e salvabile nel gestionale, o immagine con scroll-zoom). */
-export function MediaPreview({ item, onChanged, onClose }: { item: Row; onChanged?: () => Promise<void> | void; onClose: () => void }) {
+/** Finestra di anteprima di un allegato (PDF modificabile e salvabile nel gestionale, immagine con Ctrl+rotella o scheda file). */
+export function MediaPreview({ item, items, onSelect, onChanged, onClose }: {
+  item: Row;
+  items?: Row[];
+  onSelect?: (next: Row) => void;
+  onChanged?: () => Promise<void> | void;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const [rev, setRev] = useState(0);
   const isPdfDoc = isPdf(item);
+  const idx = items && onSelect ? items.findIndex((x) => x.id === item.id) : -1;
+  const hasList = items && onSelect && items.length > 1 && idx >= 0;
   return (
     <FilePreview
       name={item.originalName}
@@ -38,6 +46,9 @@ export function MediaPreview({ item, onChanged, onClose }: { item: Row; onChange
       viewUrl={`/api/media/${item.id}/view${rev ? `?v=${rev}` : ''}`}
       downloadUrl={`/api/media/${item.id}/download`}
       heicPreviewUrl={isHeic(item) ? `/api/media/${item.id}/preview` : undefined}
+      onPrev={hasList && idx > 0 ? () => onSelect(items[idx - 1]) : undefined}
+      onNext={hasList && idx < items.length - 1 ? () => onSelect(items[idx + 1]) : undefined}
+      positionLabel={hasList ? `${idx + 1} / ${items.length}` : undefined}
       onSaveEdits={isPdfDoc ? async (edits, mode) => {
         await api(`/api/media/${item.id}/save-edits`, {
           method: 'POST',
@@ -188,7 +199,7 @@ export function AttachmentBox({
             onClose={() => setUploadOpen(false)}
           />
         )}
-        {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+        {preview && <MediaPreview item={preview} items={sorted} onSelect={setPreview} onChanged={onChanged} onClose={() => setPreview(null)} />}
       </span>
     );
   }
@@ -251,7 +262,7 @@ export function AttachmentBox({
           onClose={() => setUploadOpen(false)}
         />
       )}
-      {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+      {preview && <MediaPreview item={preview} items={sorted} onSelect={setPreview} onChanged={onChanged} onClose={() => setPreview(null)} />}
     </div>
   );
 }

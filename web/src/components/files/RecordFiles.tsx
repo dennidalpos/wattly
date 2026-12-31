@@ -3,7 +3,7 @@ import { Download, Eye, FileText, Paperclip, Trash2, Upload } from 'lucide-react
 import { api } from '../../api/client';
 import { tr } from '../../i18n';
 import { useConfirm } from '../ui/ConfirmDialog';
-import { canPreview, FilePreview, isPdfName } from './FilePreview';
+import { FilePreview, isPdfName } from './FilePreview';
 import { Button, IconButton, Input, Select, SidePanel, useToast } from '../ui';
 import { useDownload } from './useDownload';
 
@@ -15,15 +15,18 @@ const CATEGORIES: Record<string, string> = {
 };
 
 /** Documento con tipo e scadenza: si salvano appena scelti. */
-function FileRow({ file, canEdit, onChanged }: { file: RecordFile; canEdit: boolean; onChanged: () => Promise<void> }) {
+function FileRow({ file, onSelectFile, canEdit, onChanged }: {
+  file: RecordFile;
+  onSelectFile: (f: RecordFile) => void;
+  canEdit: boolean;
+  onChanged: () => Promise<void>;
+}) {
   const toast = useToast();
   const confirm = useConfirm();
   const download = useDownload();
-  const [preview, setPreview] = useState(false);
   const [expiry, setExpiry] = useState(file.expiryDate || '');
   useEffect(() => setExpiry(file.expiryDate || ''), [file.expiryDate]);
   const url = `/api/record-files/${file.id}`;
-  const seen = canPreview(file.originalName);
   const fetchFile = () => download(`${url}/download`, file.originalName);
 
   const save = async (body: Record<string, unknown>) => {
@@ -49,8 +52,8 @@ function FileRow({ file, canEdit, onChanged }: { file: RecordFile; canEdit: bool
     <li className="bg-white border border-line rounded px-2 py-1.5 space-y-1.5">
       <div className="flex items-center gap-2">
         <FileText className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
-        <button type="button" onClick={() => (seen ? setPreview(true) : fetchFile())} title={file.originalName} className="flex-1 min-w-0 text-left truncate font-medium text-slate-800 hover:text-brand cursor-pointer">{file.originalName}</button>
-        {seen && <IconButton onClick={() => setPreview(true)} label={tr('Anteprima {{originalName}}', { originalName: file.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>}
+        <button type="button" onClick={() => onSelectFile(file)} title={file.originalName} className="flex-1 min-w-0 text-left truncate font-medium text-slate-800 hover:text-brand cursor-pointer">{file.originalName}</button>
+        <IconButton onClick={() => onSelectFile(file)} label={tr('Anteprima {{originalName}}', { originalName: file.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
         <IconButton onClick={fetchFile} label={tr('Scarica {{originalName}}', { originalName: file.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
         {canEdit && <IconButton danger onClick={() => void remove()} label={tr('Elimina {{originalName}}', { originalName: file.originalName })} title={tr('Elimina')}><Trash2 className="w-3.5 h-3.5" /></IconButton>}
       </div>
@@ -63,7 +66,6 @@ function FileRow({ file, canEdit, onChanged }: { file: RecordFile; canEdit: bool
           <Input type="date" disabled={!canEdit} value={expiry} onChange={(e) => setExpiry(e.target.value)} onBlur={() => { if (expiry !== (file.expiryDate || '')) void save({ expiryDate: expiry || null }); }} className="w-36 py-1" />
         </label>
       </div>
-      {preview && <FilePreview name={file.originalName} pdf={isPdfName(file.originalName)} viewUrl={`${url}/view`} downloadUrl={`${url}/download`} onClose={() => setPreview(false)} />}
     </li>
   );
 }
@@ -73,6 +75,7 @@ export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<RecordFile[] | null>(null);
+  const [preview, setPreview] = useState<RecordFile | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const query = `/api/record-files?owner=${owner}&ownerId=${ownerId}`;
@@ -98,6 +101,9 @@ export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }
     await load();
   };
 
+  const previewIdx = preview && files ? files.findIndex((f) => f.id === preview.id) : -1;
+  const hasList = Boolean(files && files.length > 1 && previewIdx >= 0);
+
   return (
     <div className="rounded-md border border-line bg-head p-3 text-xs space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -112,8 +118,20 @@ export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }
       </div>
       {error ? <p role="alert" className="text-rose-700">{error}</p> : files && (files.length === 0
         ? <p className="text-muted">{tr('Nessun file.')}</p>
-        : <ul className="space-y-1">{files.map((f) => <FileRow key={f.id} file={f} canEdit={canEdit} onChanged={load} />)}</ul>)}
+        : <ul className="space-y-1">{files.map((f) => <FileRow key={f.id} file={f} onSelectFile={setPreview} canEdit={canEdit} onChanged={load} />)}</ul>)}
       <p className="text-muted">{tr('Se indichi la scadenza, il documento compare in Oggi e in Scadenze.')}</p>
+      {preview && (
+        <FilePreview
+          name={preview.originalName}
+          pdf={isPdfName(preview.originalName)}
+          viewUrl={`/api/record-files/${preview.id}/view`}
+          downloadUrl={`/api/record-files/${preview.id}/download`}
+          onPrev={hasList && previewIdx > 0 ? () => setPreview(files![previewIdx - 1]) : undefined}
+          onNext={hasList && previewIdx < files!.length - 1 ? () => setPreview(files![previewIdx + 1]) : undefined}
+          positionLabel={hasList ? `${previewIdx + 1} / ${files!.length}` : undefined}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </div>
   );
 }
