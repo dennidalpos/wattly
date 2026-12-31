@@ -5,6 +5,7 @@ import { cardClass, Notice, PageSkeleton, UnsavedPlace, useUnsavedLabels } from 
 import { useKeepInView } from '../../lib/useKeepInView';
 import { tr } from '../../i18n';
 import { ErrorBoundary } from './ErrorBoundary';
+import { Breadcrumbs } from './Breadcrumbs';
 import type { HubTab } from './TabHub';
 
 export interface Panel {
@@ -46,12 +47,15 @@ function Panels({ panels }: { panels: Panel[] }) {
 
   const toggle = (id: string) => {
     setClosed((now) => ({ ...now, [id]: !now[id] }));
-    // L'indirizzo ricorda l'ultimo aperto: ricaricando la pagina si torna lì
-    if (closed[id]) void navigate({ hash: id }, { replace: true, state: { byHand: true } });
+    // L'indirizzo ricorda l'ultimo aperto preservando `state.from`: ricaricando la pagina si torna lì
+    if (closed[id]) void navigate({ hash: id }, { replace: true, state: { ...(typeof state === 'object' && state ? state : {}), byHand: true } });
   };
+
+  const activePanelLabel = (target ? panels.find((p) => idOf(p) === target) : panels[0])?.label;
 
   return (
     <div className="space-y-3">
+      <Breadcrumbs onlyExplicit currentLabel={activePanelLabel} />
       {name && !target && <Notice tone="warning">{tr('La parte di pagina chiesta non c\'è, oppure il tuo ruolo non la comprende. Se ti serve, chiedi a un amministratore.')}</Notice>}
       {panels.map((p) => {
         const id = idOf(p);

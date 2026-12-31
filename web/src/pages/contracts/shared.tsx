@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useFromHere } from '../../context/NavigationTrailContext';
 import { Trash2 } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
@@ -89,6 +90,16 @@ export function SupplierCell({ name, offer, origin, always }: { name: string; of
 export const noExpiry = (c: { isIndefinite?: boolean | number | null; status?: string | null }): string =>
   c.isIndefinite ? tr('Indeterminato') : ['KO', 'CHIUSO', 'SUPERATO'].includes(c.status ?? '') ? '—' : tr('Dopo l\'attivazione');
 
+function ClientCell({ c }: { c: ContractRow }) {
+  const fromHere = useFromHere();
+  return (
+    <>
+      <Link to={`/clienti/${c.clientId}`} state={fromHere()} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{c.clientName}</Link>
+      {c.crmContractCode && <div className="text-xs text-muted font-mono">{c.crmContractCode}</div>}
+    </>
+  );
+}
+
 /** Colonne comuni ai due elenchi; ogni pagina sceglie ordine e visibilità. `warnDays`: preavviso delle scadenze nelle Impostazioni. */
 export const contractColumns = (warnDays: number): DataColumn<ContractRow, ContractCol>[] => ([
     {
@@ -99,12 +110,7 @@ export const contractColumns = (warnDays: number): DataColumn<ContractRow, Contr
     { key: 'signDate', label: tr('Data firma'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => fmtDate(c.signDate) },
     {
       key: 'clientName', label: tr('Cliente'), required: true, primary: true, sortValue: (c) => c.clientName,
-      render: (c) => (
-        <>
-          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{c.clientName}</Link>
-          {c.crmContractCode && <div className="text-xs text-muted font-mono">{c.crmContractCode}</div>}
-        </>
-      )
+      render: (c) => <ClientCell c={c} />
     },
     {
       key: 'commodity', card: 'line', label: tr('Fornitura / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,

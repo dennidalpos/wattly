@@ -160,7 +160,7 @@ export function ExpiriesPage() {
           ) : (
             <EmptyState
               title={tr('Nessuna scadenza')}
-              description={tr('Qui compaiono le forniture attive o scadute con una data di scadenza. Le altre pratiche sono in «Tutte».')}
+              description={tr('Qui compaiono le forniture attive o scadute con una data di scadenza. Le altre pratiche sono in «Elenco».')}
               action={<Link to="/pratiche" className={buttonClass('primary')}>{tr('Vai alle pratiche')}</Link>}
             />
           )}

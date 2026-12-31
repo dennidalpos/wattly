@@ -951,7 +951,7 @@ try {
       await p.goto(`${srv.base}/pratiche`);
       await p.click('link', 'Aggiorna da file');
       await p.until("location.pathname === '/pratiche/aggiorna-da-file' && __t.field('Agenzia o fornitori diretti da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
-      check(await p.eval("!!__t.link('Torna a Pratiche') && /quando il modulo non c'è o non funziona|per aggiornare gli stati e i dati/.test(__t.text())"), 'stati da file: titolo, spiegazione e ritorno alle pratiche');
+      check(await p.eval("!!__t.link('Torna a Pratiche') && /quando il modulo non c'è o non funziona|per aggiornare gli stati e i dati/.test(document.body.textContent || '')"), 'stati da file: titolo, spiegazione e ritorno alle pratiche');
       await p.upload('main input[type=file]', [file]);
       await p.see('Stati ancora da scegliere: 1');
       check(await p.eval("__t.field('Codice pratica / contratto').value === '0' && __t.field('Stato').value === '1' && __t.field('«KO» (1 righe)').value === 'KO' && __t.field('«Liquidata» (2 righe)').value === '' && __t.button('1. Simula').disabled"),
@@ -4406,7 +4406,7 @@ try {
       check(await p.eval("(() => { const divs = [...document.querySelectorAll('.app-sidebar nav > div')]; return divs.at(-1).classList.contains('mt-auto') && divs.at(-1).querySelector('a')?.getAttribute('href') === '/impostazioni/profilo'; })()"), 'menu: Impostazioni in fondo, staccata dalle altre');
       const here = "[document.querySelector('.app-sidebar nav [aria-current=page]')?.innerText.split('\\n')[0].trim(), document.querySelector('.app-sidebar nav [aria-current=true]')?.innerText.split('\\n')[0].trim(), document.querySelector('h1')?.innerText.trim(), [...document.querySelectorAll('.app-topbar [role=navigation] [aria-current]'), ...document.querySelectorAll('main [role=navigation] [aria-current], main nav [aria-current], .app-topbar nav[aria-label=\"Percorso di navigazione\"] [aria-current]')].map((a) => a.innerText.split('\\n')[0].trim()).join('/')].join(' | ')";
       const places = [];
-      for (const [url, expected] of [['/provvigioni', 'Riepilogo | Provvigioni | Provvigioni | Riepilogo'], ['/clienti/da-sistemare', 'Da completare | Clienti | Clienti | Da completare'], ['/impostazioni/azienda#modelli', 'Azienda | Impostazioni | Impostazioni | Azienda'], ['/pratiche/moduli', 'Moduli da compilare | Pratiche | Pratiche | Moduli da compilare/Scheda raccolta dati']]) {
+      for (const [url, expected] of [['/provvigioni', 'Riepilogo | Provvigioni | Provvigioni | Riepilogo'], ['/clienti/da-sistemare', 'Da completare | Clienti | Clienti | Da completare'], ['/impostazioni/azienda#modelli', 'Azienda | Impostazioni | Impostazioni | Azienda'], ['/pratiche/moduli', 'Moduli da compilare | Pratiche | Pratiche | Moduli da compilare']]) {
         await p.goto(srv.base + url);
         const now = await p.eval(here);
         if (now !== expected) places.push(`${url}: ${now}`);
@@ -4710,7 +4710,7 @@ try {
     await p.goto(`${srv.base}/`);
     await p.eval("[...document.querySelectorAll('main a')].find((x) => x.textContent.includes('Pratiche KO da gestire')).click()");
     await p.until(`location.search === '?gruppo=gestire' && ${shown} && document.querySelectorAll('main tbody tr').length === 1`, 'da Oggi a Pratiche dal portale: lo storno contato è in elenco');
-    check(await p.eval("__t.button('KO da gestire').textContent.match(/[0-9]+/)?.[0] === '1' && __t.text().includes('Le stesse di Oggi') && !__t.text().includes('storno solo sul portale')"), 'da Oggi a Pratiche dal portale: stesso numero, e si dice quali sono');
+    check(await p.eval("__t.button('KO da gestire').textContent.match(/[0-9]+/)?.[0] === '1' && __t.text().includes('Solo KO e storni senza pratica') && !__t.text().includes('storno solo sul portale')"), 'da Oggi a Pratiche dal portale: stesso numero, e si dice quali sono');
     await p.goto(`${srv.base}/portali/pratiche?gruppo=ko`);
     await p.until("__t.text().includes('1 storno solo sul portale')", 'filtro KO del portale: avviso dello storno');
     await p.click('button', 'Vedi gli storni');

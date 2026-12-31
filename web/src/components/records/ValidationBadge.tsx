@@ -1,6 +1,6 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { tr } from '../../i18n';
-import { CollapsibleNotice, Notice } from '../ui';
+import { CollapsibleNotice } from '../ui';
 
 export function fieldToneClass(
   value: string | null | undefined,
@@ -85,20 +85,11 @@ export function AttachmentValidationBadge({
 }
 
 export function ValidationSummaryBanner({
-  errors,
-  okText = tr('Anagrafica completa')
+  errors
 }: {
   errors: Array<{ label: string; detail?: string }>;
-  okText?: string;
 }) {
-  if (errors.length === 0) {
-    return (
-      <Notice tone="success" role="status" className="py-1.5 flex items-center gap-1.5 font-medium">
-        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>{okText}</span>
-      </Notice>
-    );
-  }
+  if (errors.length === 0) return null;
   return (
     <CollapsibleNotice
       tone="warning"

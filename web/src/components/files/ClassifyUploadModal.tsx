@@ -68,13 +68,15 @@ export function DocumentClassifyFields({
         label={
           <>
             {tr('Tipo di documento')}
-            <ValidationBadge
-              value={category}
-              isValid={Boolean(category)}
-              required
-              validText={tr('Tipo selezionato')}
-              missingText={tr('Scegli obbligatorio')}
-            />
+            {errorText && (
+              <ValidationBadge
+                value={category}
+                isValid={Boolean(category)}
+                required
+                validText={tr('Tipo selezionato')}
+                missingText={tr('Scegli obbligatorio')}
+              />
+            )}
           </>
         }
         error={errorText}
@@ -82,8 +84,8 @@ export function DocumentClassifyFields({
         <Select
           value={category}
           onChange={(e) => onCategoryChange(e.target.value)}
-          className={fieldToneClass(category, Boolean(category))}
-          aria-invalid={!category || undefined}
+          className={errorText && !category ? fieldToneClass(category, false) : category ? fieldToneClass(category, true) : ''}
+          aria-invalid={Boolean(errorText && !category) || undefined}
         >
           <option value="">{tr('— Scegli il tipo di documento…')}</option>
           {options.map((c) => (
@@ -100,20 +102,16 @@ export function DocumentClassifyFields({
           disabled={!category}
         />
       </Field>
-      <div className={`${compact ? 'md:col-span-2' : ''} rounded border border-line bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700`}>
-        {category ? (
+      {category && (
+        <div className={`${compact ? 'md:col-span-2' : ''} rounded border border-line bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700`}>
           <span className="inline-flex flex-wrap items-center gap-1">
             <FileText className="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true" />
             <span>{tr('Nome file archiviato:')}</span>
             <code className="font-mono font-semibold text-slate-900 break-all">{previewName}</code>
             {fileCount > 1 && <span className="text-muted">({tr('{{n}} file numerati automaticamente', { n: fileCount })})</span>}
           </span>
-        ) : (
-          <span className="text-rose-700 font-medium">
-            {tr('Seleziona prima la classificazione obbligatoria dal menu a tendina.')}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

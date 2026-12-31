@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { RULE_LABELS, ruleText } from '../../lib/supplier-rules';
-import { Button, InfoTip, Notice, useToast } from '../ui';
+import { Button, CollapsibleNotice, InfoTip, useToast } from '../ui';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { tr } from '../../i18n';
 
@@ -52,8 +52,8 @@ export function ModuleRules({ id, rules, rulesVersion, affiliation, origin, onSa
         {origin.state === 'ON' && <InfoTip about={origin.moduleName}>{tr('Le voci non cambiate a mano si aggiornano automaticamente con il modulo.')}</InfoTip>}
       </p>
       {changed.length > 0 && (
-        <Notice role="note" tone="info" title={changed.length === 1 ? tr('1 voce cambiata a mano') : tr('{{n}} voci cambiate a mano', { n: changed.length })}>
-          <ul className="mt-1.5 space-y-2">
+        <CollapsibleNotice role="note" tone="info" summary={changed.length === 1 ? tr('1 voce cambiata a mano') : tr('{{n}} voci cambiate a mano', { n: changed.length })} bodyClassName="p-3">
+          <ul className="space-y-2">
             {changed.map(([k, v]) => (
               <li key={k} className="wrap-anywhere">
                 <b>{RULE_LABELS[k] || k}</b>: {ruleText(k, rules[k])}
@@ -62,7 +62,7 @@ export function ModuleRules({ id, rules, rulesVersion, affiliation, origin, onSa
               </li>
             ))}
           </ul>
-        </Notice>
+        </CollapsibleNotice>
       )}
     </div>
   );

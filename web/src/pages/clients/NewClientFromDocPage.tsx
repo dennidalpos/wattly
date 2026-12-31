@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { AddressSearch } from '../../components/address/AddressSearch';
 import { DistributorSelect } from '../../components/records/DistributorSelect';
 import { PdfInteractiveViewer } from '../../components/files/PdfInteractiveViewer';
@@ -374,10 +375,8 @@ export function NewClientFromDocPage() {
 
   return (
     <div className="space-y-5 text-xs">
-      <div className="flex items-center gap-3">
-        <Link to="/clienti" aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
-        <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
-      </div>
+      <Breadcrumbs fallbackBack={{ path: '/clienti', label: tr('Clienti') }} currentLabel={tr('Nuovo cliente da bolletta')} />
+      <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
 
       <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
@@ -422,14 +421,15 @@ export function NewClientFromDocPage() {
           <div className="space-y-4">
             {res.isScan ? (
               <Notice tone="warning">{res.message}</Notice>
+            ) : res.analysis?.ocr ? (
+              <Notice tone="warning" className="space-y-1">
+                <div>{tr('Documento letto{{v}}{{v2}}{{v3}}{{v4}}. I campi in verde sono stati letti dal documento.', { v: res.analysis?.supplier ? ` · ${res.analysis.supplier}` : '', v2: res.analysis?.docDate ? tr(' · emesso il {{docDate}}', { docDate: fmtDate(res.analysis.docDate) }) : '', v3: res.analysis?.offerName ? tr(' · offerta {{offerName}}', { offerName: res.analysis.offerName }) : '', v4: res.analysis?.ceExpiry ? tr(' · condizioni economiche fino al {{ceExpiry}}', { ceExpiry: fmtDate(res.analysis.ceExpiry) }) : '' })}</div>
+                <div>{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</div>
+              </Notice>
             ) : (
               <Notice tone="success">
                 {tr('Documento letto{{v}}{{v2}}{{v3}}{{v4}}. I campi in verde sono stati letti dal documento.', { v: res.analysis?.supplier ? ` · ${res.analysis.supplier}` : '', v2: res.analysis?.docDate ? tr(' · emesso il {{docDate}}', { docDate: fmtDate(res.analysis.docDate) }) : '', v3: res.analysis?.offerName ? tr(' · offerta {{offerName}}', { offerName: res.analysis.offerName }) : '', v4: res.analysis?.ceExpiry ? tr(' · condizioni economiche fino al {{ceExpiry}}', { ceExpiry: fmtDate(res.analysis.ceExpiry) }) : '' })}
               </Notice>
-            )}
-
-            {!res.isScan && res.analysis?.ocr && (
-              <Notice tone="warning">{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</Notice>
             )}
 
             {res.duplicates.length > 0 && (

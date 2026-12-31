@@ -2,11 +2,8 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
-import { can } from '../../api/client';
-import { useAuth } from '../../context/AuthContext';
-import { useAgentStatus } from '../../components/records/AgentWarningsBanner';
+import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
-import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, Notice, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
@@ -23,8 +20,6 @@ const fmtMese = (m: string) => {
 /** Provvigioni → Riepilogo: quanto è stato pagato, quanto è da fatturare e quanto è atteso, sempre di tutte le agenzie e di tutti i mandati. */
 export function CommissionAmountsPage() {
   const { data, error, load } = useCommissions('all');
-  const { user } = useAuth();
-  const agentStatus = useAgentStatus();
   const { hasPortals } = usePortal();
   const rows = useMemo(() => data?.bySupplier || [], [data]);
   const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, persistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });
@@ -38,11 +33,6 @@ export function CommissionAmountsPage() {
 
   return (
     <div className="space-y-5">
-          {agentStatus?.isEmployee && !can(user, 'clients.all') && (
-            <Notice tone="info">
-              {tr('Profilo dipendente o interno: le soglie fiscali e gli avvisi da lavoratore autonomo non si applicano al tuo account.')}
-            </Notice>
-          )}
           {data.bySupplier.length === 0 && (
             <section className={cardClass}>
               {hasPortals ? <PortalEmptyHint what={tr('gli importi delle provvigioni')} manual={<>{tr('Per i mandati senza portale gli importi si scrivono in')} {toPlans}.</>} />
@@ -71,12 +61,16 @@ export function CommissionAmountsPage() {
 
           {data.portals.map((p) => (
             <section key={p.portale} className={cardClass}>
-              <CardHeader title={tr('Come sul portale: {{name}}', { name: p.portale })} />
+              <CardHeader
+                title={tr('Come sul portale: {{name}}', { name: p.portale })}
+                info={tr('Pagato e da fatturare insieme, senza KO né storni; l\'archivio è a parte.')}
+              />
               <div className="px-4 py-3 space-y-3">
-                <p className="text-xs text-muted">
-                  {tr('Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO né storni. L\'archivio lì è una pagina a parte.')}
-                  {p.dal && p.al && <> {tr('Contratti dal {{dal}} al {{al}}.', { dal: fmtDate(p.dal), al: fmtDate(p.al) })}</>}
-                </p>
+                {p.dal && p.al && (
+                  <p className="text-xs text-muted">
+                    {tr('Contratti dal {{dal}} al {{al}}.', { dal: fmtDate(p.dal), al: fmtDate(p.al) })}
+                  </p>
+                )}
                 <StatRow>
                   <Stat label={tr('Totale')} value={fmtEuro(p.importo)} detail={tr('{{n}} contratti', { n: p.contratti })} />
                   <Stat label={tr('Energia')} value={fmtEuro(p.energiaImporto)} detail={tr('{{n}} contratti: {{luce}} luce, {{gas}} gas', { n: p.energia, luce: p.luce, gas: p.gas })} />

@@ -58,7 +58,6 @@ export function ImportStatusPage() {
         <div className={cardClass}>
           <CardHeader level={3}
             title={hasPortals ? tr('Stati delle pratiche da un file del portale') : tr('Stati delle pratiche da un file')}
-            info={hasPortals ? tr('Va bene l\'elenco delle pratiche scaricato a mano dal portale quando il modulo manca o non funziona.') : tr('Va bene l\'elenco delle pratiche ricevuto o scaricato da chi le gestisce.')}
           />
           {sources.length === 0 ? (
             <EmptyState

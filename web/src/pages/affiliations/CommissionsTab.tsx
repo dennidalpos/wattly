@@ -6,8 +6,10 @@ import { useAuth } from '../../context/AuthContext';
 import { buttonClass, CardHeader, cardClass, DataTable, EmptyState, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
 import { PLAN_COLUMNS, SUPPLIER_COLUMNS, type Plan } from '../commissions/columns';
 import { useCommissions } from '../commissions/data';
+import { useFromHere } from '../../context/NavigationTrailContext';
+import { originName } from '../../context/ScopeContext';
 import { useLoaded, type AffiliationRow } from './data';
-import { useFollow } from './shared';
+import { FiguresRow, useFollow } from './shared';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
@@ -17,10 +19,11 @@ const PORTAL_PLAN_COLUMNS: DataColumn<Plan, 'gestore' | (typeof PLAN_COLUMNS)[nu
 ];
 
 /** Importi per fornitore e piani provvigionali di un'affiliazione: quelli del portale e quelli scritti per i mandati. */
-export function CommissionsTab({ a }: { a: AffiliationRow }) {
+export function CommissionsTab({ a, showFigures = false }: { a: AffiliationRow; showFigures?: boolean }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const follow = useFollow(a.key);
+  const fromHere = useFromHere();
   const { hasPortals } = usePortal();
   const { data, error, load } = useCommissions(a.key);
   const manual = useLoaded<ManualPlansData>('/api/commission-plans', a.key);
@@ -35,11 +38,12 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   const failed = error || manual.error;
   if (failed) return <LoadError message={failed} onRetry={() => { load(); manual.load(); }} />;
   if (!data || !manual.data) return <PageSkeleton />;
-  const toManual = <Link to={`/provvigioni/piani${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} className={buttonClass('secondary', 'sm')}>{tr('Apri i piani scritti a mano')}</Link>;
+  const toManual = <Link to={`/provvigioni/piani${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} state={fromHere(originName(a))} className={buttonClass('secondary', 'sm')}>{tr('Apri i piani scritti a mano')}</Link>;
   const byHand = mandates.length > 0 || a.kind === 'diretto' || !hasPortals;
-  const toPortal = <Link to="/provvigioni/piani#portale" className={buttonClass('secondary', 'sm')}>{tr('Apri i piani dal portale')}</Link>;
+  const toPortal = <Link to="/provvigioni/piani#portale" state={fromHere(originName(a))} className={buttonClass('secondary', 'sm')}>{tr('Apri i piani dal portale')}</Link>;
   return (
     <div className="space-y-4">
+      {showFigures && <FiguresRow figures={a.figures} />}
       <section className={`${cardClass} overflow-hidden`}>
         <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Riepilogo')}</Link>} />
         <DataTable table={supplierTable} scroll={false} caption={tr('Provvigioni per fornitore')} empty={<div className="p-4 text-xs text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />

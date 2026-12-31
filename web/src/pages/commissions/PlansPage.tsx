@@ -9,6 +9,7 @@ import { agencyText, mandateName, MandatePlansSection, SuspendedPlans, type Manu
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { FilePreview } from '../../components/files/FilePreview';
 import { Button, CardHeader, cardClass, DataTable, TableExport, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { tr } from '../../i18n';
 import { PLAN_COLUMNS } from './columns';
 import { useCommissions, type CommissionsData } from './data';
@@ -38,6 +39,7 @@ export function PlansPage() {
   const filter = useMemo<PlansFilter>(() => ({ agency, mandate }), [agency, mandate]);
   return (
     <div className="space-y-5">
+      <Breadcrumbs onlyExplicit currentLabel={tr('Piani')} />
       {mandates.length + agencies.length > 2 && (
         <div className="flex flex-wrap gap-2.5 text-xs">
           <Select value={agency} onChange={(e) => { setAgency(e.target.value); setMandate(''); }} aria-label={tr('Agenzia')} className="w-full sm:w-56">

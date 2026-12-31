@@ -3,6 +3,8 @@ import { can } from '../../api/client';
 import { RuleDifferencesList } from '../../components/suppliers/RuleDifferencesList';
 import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { useAuth } from '../../context/AuthContext';
+import { useFromHere } from '../../context/NavigationTrailContext';
+import { originName } from '../../context/ScopeContext';
 import { buttonClass, CardHeader, cardClass, EmptyState } from '../../components/ui';
 import { hasDifferences } from '../../lib/affiliations';
 import { useMandateData } from '../mandates/data';
@@ -12,6 +14,7 @@ import { tr } from '../../i18n';
 /** Fornitori di un'affiliazione e cosa cambia rispetto alle loro regole. */
 export function RulesTab({ a }: { a: AffiliationRow }) {
   const { user } = useAuth();
+  const fromHere = useFromHere();
   const { suppliers } = useMandateData();
   // Un'agenzia senza elenco vale per tutti i fornitori
   const everyone = a.kind === 'agenzia' && a.anySupplier;
@@ -22,8 +25,8 @@ export function RulesTab({ a }: { a: AffiliationRow }) {
   return (
     <section className={`${cardClass} overflow-hidden text-xs`}>
       <CardHeader title={tr('Fornitori')} count={rows.length}
-        info={tr('Sotto le regole del fornitore ci sono quelle portate dal modulo dell\'agenzia e le modifiche a mano: qui si vede solo ciò che cambia.')}
-        actions={a.kind === 'diretto' && <Link to="/fornitori/mandati" className={buttonClass('secondary', 'sm')}>{tr('Apri i mandati')}</Link>} />
+        info={tr('Qui vedi solo le differenze rispetto alle regole generali del fornitore.')}
+        actions={a.kind === 'diretto' && <Link to="/fornitori/mandati" state={fromHere(originName(a))} className={buttonClass('secondary', 'sm')}>{tr('Apri i mandati')}</Link>} />
       {everyone && rows.length > 0 && <p className="border-b border-line px-4 py-3 text-slate-700">{tr('Questa agenzia non ha un elenco di fornitori: valgono tutti quelli registrati.')}</p>}
       {rows.length === 0 ? <EmptyState title={tr('Nessun fornitore')} description={a.kind === 'agenzia' ? tr('Si indicano nei dati dell\'agenzia.') : tr('Compaiono qui i fornitori dei mandati diretti in corso.')} /> : (
         <ul className="divide-y divide-line">
@@ -39,7 +42,7 @@ export function RulesTab({ a }: { a: AffiliationRow }) {
                   </>
                 ) : <p className="text-muted">{s.own || canReadAll ? tr('Nessuna differenza: valgono le regole del fornitore.') : (a.kind === 'agenzia' ? tr('Le differenze le vede chi vende questo fornitore con questa agenzia.') : tr('Le differenze le vede chi vende questo fornitore con un mandato diretto.'))}</p>}
               </div>
-              <Link to={`/fornitori?supplier=${encodeURIComponent(s.slug)}&affiliazione=${encodeURIComponent(a.key)}`} aria-label={tr('Apri le regole di {{name}}', { name: s.name })} className={buttonClass('secondary', 'sm')}>{tr('Apri le regole')}</Link>
+              <Link to={`/fornitori?supplier=${encodeURIComponent(s.slug)}&affiliazione=${encodeURIComponent(a.key)}`} state={fromHere(originName(a))} aria-label={tr('Apri le regole di {{name}}', { name: s.name })} className={buttonClass('secondary', 'sm')}>{tr('Apri le regole')}</Link>
             </li>
           ))}
         </ul>

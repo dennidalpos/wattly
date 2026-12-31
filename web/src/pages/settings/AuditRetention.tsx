@@ -42,10 +42,9 @@ export function AuditRetention({ retention, onChanged, onDeletePeriod }: { reten
 
   return (
     <div className={cardClass}>
-      <CardHeader level={3} title={tr('Durata del registro')} />
+      <CardHeader level={3} title={tr('Durata del registro')} info={tr('Il GDPR non fissa una durata per questi registri: chiede di tenerli solo finché servono. Qui la scelta abituale è 12 mesi; un Amministratore può cambiarla.')} />
       <div className="p-4 space-y-3">
         <p className="text-sm text-slate-900">{tr('Gli eventi restano {{n}} mesi: quelli di prima del {{date}} si cancellano da soli.', { n: retention.months, date: fmtDate(retention.before) })}</p>
-        <p className="text-muted">{tr('Il GDPR non fissa una durata per questi registri: chiede di tenerli solo finché servono. Qui la scelta abituale è 12 mesi; un Amministratore può cambiarla.')}</p>
         {admin && (
           <div className="flex flex-wrap items-end gap-2">
             <Field label={tr('Tieni gli eventi per')}>

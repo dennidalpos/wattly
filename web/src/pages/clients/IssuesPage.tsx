@@ -8,6 +8,7 @@ import { IssueKindTag, issueKindLabel } from '../../components/records/IssueKind
 import { useAuth } from '../../context/AuthContext';
 import { useAgentView } from '../../context/AgentViewContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
+import { useFromHere } from '../../context/NavigationTrailContext';
 import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../../components/ui';
 import { countClients } from '../../lib/format';
 import { runEach } from '../../lib/bulk';
@@ -23,8 +24,9 @@ const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string
 
 /** Altra scheda con lo stesso codice. */
 export function OtherClient({ g }: { g: IssueGroup }) {
+  const fromHere = useFromHere();
   if (!g.other) return null;
-  return <div className="text-muted">{g.other.id ? <Link to={`/clienti/${g.other.id}`} className="tap-link text-brand underline">{g.other.name}</Link> : tr('Scheda di un altro agente')}</div>;
+  return <div className="text-muted">{g.other.id ? <Link to={`/clienti/${g.other.id}`} state={fromHere()} className="tap-link text-brand underline">{g.other.name}</Link> : tr('Scheda di un altro agente')}</div>;
 }
 
 /** Cliente con tutto ciò che c'è da sistemare in un livello. */
@@ -43,6 +45,7 @@ function byClient(issues: IssueGroup[]): ClientIssueRow[] {
 
 /** Un problema: porta alla linguetta dove si sistema, con il dettaglio e il pulsante per accettarlo. */
 function IssueLine({ g, repeated, onAccept }: { g: IssueGroup; repeated: boolean; onAccept: (g: IssueGroup) => Promise<void> }) {
+  const fromHere = useFromHere();
   const detail = issueDetail(g);
   const action = g.accepted ? tr('Rimetti in elenco') : tr('Ignora avviso');
   return (
@@ -50,7 +53,7 @@ function IssueLine({ g, repeated, onAccept }: { g: IssueGroup; repeated: boolean
       <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 xl:flex-row">
         <IssueKindTag kind={issueKind(g.code)} repeated={repeated} className="xl:w-40" />
         <div className="min-w-0 break-words">
-          <Link to={issueTo(g)} className="inline-block max-md:py-1 md:tap-link text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
+          <Link to={issueTo(g)} state={fromHere()} className="inline-block max-md:py-1 md:tap-link text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
           {g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}
           {detail && <span className="text-muted"> {detail}</span>}
           {g.addresses?.map((a) => <MapButton key={a} address={a} />)}
@@ -63,13 +66,14 @@ function IssueLine({ g, repeated, onAccept }: { g: IssueGroup; repeated: boolean
 }
 
 function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS)[number]; issues: IssueGroup[]; wide: boolean; onAccept: (g: IssueGroup) => Promise<void> }) {
+  const fromHere = useFromHere();
   const [open, setOpen] = useState(level.key !== 'facoltativi');
   const rows = useMemo(() => byClient(issues), [issues]);
   const columns = useMemo<DataColumn<ClientIssueRow, 'client' | 'issue' | 'agent'>[]>(() => [
-    { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
+    { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} state={fromHere()} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
     { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-2xl space-y-1.5">{r.issues.map((g, i) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} repeated={i > 0 && issueKind(r.issues[i - 1].code) === issueKind(g.code)} onAccept={onAccept} />)}</ul> },
     ...(wide ? [{ key: 'agent' as const, card: 'inline' as const, label: tr('Agente'), className: 'md:w-48 text-slate-600', sortValue: (r: ClientIssueRow) => r.agentName || '', render: (r: ClientIssueRow) => r.agentName || '—' }] : [])
-  ], [wide, onAccept]);
+  ], [wide, onAccept, fromHere]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.clientId, sortPersistKey: `issues.${level.key}`, defaultSort: { key: 'client' } });
   const toast = useToast();
   /** «Va bene così» (o «Rimetti in elenco») per tutti i problemi dei clienti scelti. */
@@ -177,9 +181,9 @@ export function IssuesPage() {
   ];
   return (
     <div className="space-y-4">
-      <HubHeader info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare: ogni voce dice se manca un allegato, manca un campo o un campo è errato. «Va bene così» toglie il problema dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
+      <HubHeader info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare. «Ignora avviso» nasconde la voce finché il dato non cambia.')} />
       <FilterBar compact search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente o problema...'), label: tr('Cerca tra le cose da sistemare') }} filters={filters} resultCount={rows.length} onReset={() => { setQ(''); setKind(''); setCode(''); setAgent(''); }}>
-        {(acceptedCount > 0 || showAccepted) && <Checkbox checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)}>{tr('Mostra quelle accettate ({{n}})', { n: acceptedCount })}</Checkbox>}
+        {(acceptedCount > 0 || showAccepted) && <Checkbox checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)}>{tr('Mostra avvisi ignorati ({{n}})', { n: acceptedCount })}</Checkbox>}
       </FilterBar>
       {LEVELS.map((l) => <LevelSection key={l.key} level={l} wide={all} issues={rows.filter((g) => g.level === l.key)} onAccept={accept} />)}
     </div>

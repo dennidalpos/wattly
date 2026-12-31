@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { can } from '../../api/client';
 import { HubTabs, TabHub, type HubTab } from '../../components/layout/TabHub';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { useAuth } from '../../context/AuthContext';
+import { useNavigationTrail } from '../../context/NavigationTrailContext';
 import { originDetail, originName } from '../../context/ScopeContext';
 import { buttonClass, cardClass, EmptyState, LoadError, Notice, PageHeader, PageSkeleton } from '../../components/ui';
 import { agencyPage } from '../../lib/affiliations';
@@ -54,14 +56,21 @@ export function AffiliationPage({ origin }: { origin: string }) {
 function Space({ origin }: { origin: string }) {
   const { data, error, load } = useAffiliations();
   const { agencies, loading, error: agenciesError, reload } = useMandateData();
-  if ((error && !data) || (agenciesError && !agencies.length)) return <LoadError message={error || agenciesError} onRetry={() => { load(); void reload(); }} />;
-  if (loading || !data) return <PageSkeleton />;
-  const seen = data.affiliations.find((x) => x.key === origin);
+  const location = useLocation();
+  const { setCurrentLabel } = useNavigationTrail();
+  const seen = data?.affiliations.find((x) => x.key === origin);
   const agency = agencyOf(origin, agencies);
   const a = seen || (agency && agencyRow(agency));
+  const currentName = a ? originName(a) : '';
+  useEffect(() => {
+    if (currentName) setCurrentLabel(currentName);
+  }, [currentName, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps -- aggiorna solo il titolo breadcrumb
+  if ((error && !data) || (agenciesError && !agencies.length)) return <LoadError message={error || agenciesError} onRetry={() => { load(); void reload(); }} />;
+  if (loading || !data) return <PageSkeleton />;
   if (!a) {
     return (
       <div className="space-y-4">
+        <Breadcrumbs fallbackBack={{ path: '/fornitori/agenzie', label: tr('Agenzie') }} currentLabel={tr('Agenzia')} />
         <PageHeader title={tr('Agenzia')} />
         <div className={cardClass}>
           <EmptyState
@@ -73,41 +82,45 @@ function Space({ origin }: { origin: string }) {
       </div>
     );
   }
-  const title = <span className="wrap-anywhere">{originName(a)}</span>;
-  const summary = (
+  const title = <span className="wrap-anywhere">{currentName}</span>;
+  const headerMeta = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-xs text-muted wrap-anywhere">{originDetail(a)}{agency && !agency.active && ` · ${tr('non attiva')}`}</p>
+      {agency && <AgencyActions agency={agency} onSaved={load} />}
+    </div>
+  );
+  const looseSummary = (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted wrap-anywhere">{originDetail(a)}{agency && !agency.active && ` · ${tr('non attiva')}`}</p>
-        {agency && <AgencyActions agency={agency} onSaved={load} />}
-      </div>
+      {headerMeta}
       {seen && <FiguresRow figures={a.figures} />}
     </div>
   );
-  const crumbs = <Breadcrumbs fallbackBack={{ path: '/fornitori/agenzie', label: tr('Agenzie') }} currentLabel={originName(a)} />;
+  const fallbackLabel = a.kind === 'agenzia' ? tr('Agenzie') : tr('Fornitori e agenzie');
+  const crumbs = <Breadcrumbs fallbackBack={{ path: '/fornitori/agenzie', label: fallbackLabel }} currentLabel={currentName} />;
   // Un'agenzia con cui l'utente non ha niente: solo i suoi dati, che sono di tutti
   if (!seen) {
     return (
       <div className="space-y-4">
-        {crumbs}<PageHeader title={title} />{summary}
+        {crumbs}<PageHeader title={title} />{headerMeta}
         <p className="text-xs text-slate-700">{tr('Nessun mandato e nessuna pratica da mostrare con questa agenzia: cifre, provvigioni e regole compaiono qui quando ci sono.')}</p>
         <AgencyDetails agency={agency!} /><AgencyFiles agency={agency} />
       </div>
     );
   }
   if (a.kind === 'nessuno' || a.kind === 'portale' || a.kind === 'letto') {
-    return <div className="space-y-4">{crumbs}<PageHeader title={title} />{summary}<Loose a={a} /></div>;
+    return <div className="space-y-4">{crumbs}<PageHeader title={title} />{looseSummary}<Loose a={a} /></div>;
   }
   const base = agencyPage(a.key);
   const tabs: HubTab[] = [
-    { to: `${base}/accesso`, label: a.kind === 'agenzia' ? tr('Dati e mandati') : tr('Mandati'), element: <AccessTab a={a} agency={agency} /> },
-    { to: `${base}/provvigioni`, label: tr('Provvigioni e piani'), element: <CommissionsTab a={a} /> },
+    { to: `${base}/accesso`, label: a.kind === 'agenzia' ? tr('Dati e mandati') : tr('Mandati'), element: <AccessTab a={a} agency={agency} showFigures /> },
+    { to: `${base}/provvigioni`, label: tr('Provvigioni e piani'), element: <CommissionsTab a={a} showFigures /> },
     { to: `${base}/regole`, label: tr('Fornitori e regole'), element: <RulesTab a={a} /> },
     { to: `${base}/documenti`, label: tr('Documenti'), element: <DocumentsTab a={a} agency={agency} /> }
   ];
   return (
     <div className="space-y-3">
       {crumbs}
-      <TabHub base={base} title={originName(a)} heading={title} tabs={tabs} nav={<>{summary}<HubTabs title={originName(a)} tabs={tabs} /></>} />
+      <TabHub base={base} title={currentName} heading={title} tabs={tabs} nav={<>{headerMeta}<HubTabs title={currentName} tabs={tabs} /></>} />
     </div>
   );
 }

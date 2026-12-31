@@ -32,7 +32,7 @@ export function FirstStepsPage() {
       <Breadcrumbs currentLabel={tr('Primi passi')} fallbackBack={{ path: '/', label: tr('Oggi') }} />
       <PageHeader title={tr('Primi passi')} info={tr('Cosa serve per iniziare. Nulla è bloccato: puoi seguire l\'ordine che preferisci.')} />
       {left === 0 && <Notice tone="success">{tr('Tutto pronto: i passi necessari sono fatti.')}</Notice>}
-      {left > 0 && !stepsToShow(data) && <Notice tone="success">{tr('Hai già completato i primi passi. Qui vedi solo ciò che oggi manca.')}</Notice>}
+      {left > 0 && !stepsToShow(data) && <Notice tone="success">{tr('Hai già completato i primi passi. Qui sotto puoi controllare o riaprire le impostazioni in qualsiasi momento.')}</Notice>}
       {data.admin && (
         <section className={`${cardClass} overflow-hidden`}>
           <CardHeader title={tr('Preparare Wattly')} />

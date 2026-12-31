@@ -136,6 +136,7 @@ export function AgentProfileFields({
   focusField,
   useAddressSearch = false,
   hideEmail = false,
+  hideMissingNotice = false,
   idPrefix = 'ap'
 }: {
   value: AgentProfileFormValue;
@@ -144,6 +145,7 @@ export function AgentProfileFields({
   focusField?: string | null;
   useAddressSearch?: boolean;
   hideEmail?: boolean;
+  hideMissingNotice?: boolean;
   idPrefix?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -186,21 +188,27 @@ export function AgentProfileFields({
     </Field>
   );
 
+  const sourcesForFigure: ReadonlyArray<'ritenuta-provvigioni' | 'forfettario' | 'vendita-domicilio' | 'contributi-occasionali' | 'procacciatore-enasarco'> =
+    figure === 'DIPENDENTE' ? []
+    : figure === 'AGENTE' ? (value.taxRegime === 'FORFETTARIO' || !value.taxRegime ? ['ritenuta-provvigioni', 'forfettario', 'procacciatore-enasarco'] : ['ritenuta-provvigioni', 'procacciatore-enasarco'])
+    : figure === 'PROCACCIATORE' ? ['ritenuta-provvigioni', 'contributi-occasionali', 'procacciatore-enasarco']
+    : figure === 'INCARICATO' ? ['vendita-domicilio', 'contributi-occasionali']
+    : [];
+
   return (
     <div ref={rootRef} className="space-y-4 text-xs">
-      <Notice tone="info">
-        <p>{tr('Wattly controlla solo la forma dei dati e non sostituisce il commercialista.')}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-slate-700 mr-1">{tr('Fonti normative:')}</span>
-          {(['ritenuta-provvigioni', 'forfettario', 'vendita-domicilio', 'contributi-occasionali', 'procacciatore-enasarco'] as const).map((entry) => (
+      {sourcesForFigure.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-muted">
+          <span className="font-medium text-slate-700 mr-1">{tr('Riferimenti:')}</span>
+          {sourcesForFigure.map((entry) => (
             <SourceLink
               key={entry}
               entry={entry}
-              className="rounded-full border border-sky-200 bg-white/80 px-2 py-0.5 text-[11px] font-medium hover:bg-sky-50 hover:no-underline"
+              className="rounded-full border border-line bg-head px-2.5 py-0.5 text-xs font-medium hover:bg-sky-50 hover:no-underline"
             />
           ))}
         </div>
-      </Notice>
+      )}
 
       {cfIssues.length > 0 && (
         <Notice tone="warning">
@@ -210,7 +218,7 @@ export function AgentProfileFields({
         </Notice>
       )}
 
-      {figure && missing.length > 0 && (
+      {!hideMissingNotice && figure && missing.length > 0 && (
         <Notice tone="info">
           {tr('Campi da completare per questa figura ({{n}}): {{list}}.', {
             n: missing.length,

@@ -27,7 +27,7 @@ export function SourceSplit({ data }: { data: CommissionsData }) {
       {out.length > 0 && (
         <div className="p-4 border-t border-line">
           <Notice tone="warning" role="status" title={tr('Fuori dai totali: {{count}}, {{amount}}', { count: countContracts(out.length), amount: fmtEuro(out.reduce((sum, c) => sum + c.amount, 0)) })}>
-            <p className="mt-1">{tr('Sono inserite in Wattly su un mandato con portale, e il portale non le ha ancora: contano quando arrivano da lì, così lo stesso importo non si somma due volte.')}</p>
+            <p className="mt-1">{tr('Pratiche inserite qui su un mandato con portale non ancora presenti sul portale: conteranno appena sincronizzate, evitando doppi conteggi.')}</p>
             <details className="mt-1">
               <summary className="cursor-pointer font-semibold">{tr('Mostra le pratiche')}</summary>
               <ul className="mt-1 max-h-60 overflow-y-auto">

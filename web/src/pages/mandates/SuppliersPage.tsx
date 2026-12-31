@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, ChevronDown, ListChecks, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { can } from '../../api/client';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { RecordFiles } from '../../components/files/RecordFiles';
 import { ModuleRules } from '../../components/suppliers/ModuleRules';
 import { RuleSources, toRecheck } from '../../components/suppliers/RuleSources';
@@ -85,6 +86,7 @@ export function SuppliersPage() {
   const closePanel = () => setPanel(null);
   return (
     <>
+      <Breadcrumbs onlyExplicit currentLabel={selected ? selected.name : tr('Fornitori')} />
       {!selected ? (
         <div className={cardClass}>
           <CardHeader title={tr('Fornitori')} count={0} actions={canManage && <OtherSupplierLogos />} />

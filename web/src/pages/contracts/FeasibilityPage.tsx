@@ -205,7 +205,7 @@ export function FeasibilityPage() {
                   <Notice role="status" className="space-y-1" tone={terrResult.status === 'BLOCKED' ? 'error' : terrResult.status === 'WARNING' ? 'warning' : terrResult.status === 'OK' ? 'success' : 'neutral'}>
                     {rulesOfText(terrResult.rulesOf) && <div className="font-semibold">{rulesOfText(terrResult.rulesOf)}</div>}
                     {terrResult.status === 'NOT_APPLICABLE' && (
-                      <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
+                      <div>{tr('Nessuna restrizione REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
                     )}
                     {terrResult.blockers.map((b, i) => (
                       <div key={`b-${i}`} className="font-medium flex items-start gap-1.5">

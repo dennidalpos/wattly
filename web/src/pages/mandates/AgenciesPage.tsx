@@ -57,10 +57,9 @@ export function AgenciesPage() {
   const add = <Button onClick={() => setAdding(true)} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</Button>;
   return (
     <div className="space-y-4">
-      <HubHeader info={hasPortals ? tr('I canali con cui vendi: un\'agenzia, con il suo portale se ce l\'ha, oppure «Fornitori diretti», che riunisce tutti i mandati diretti. I clienti sono in comune.') : tr('I canali con cui vendi: un\'agenzia oppure «Fornitori diretti», che riunisce tutti i mandati diretti. I clienti sono in comune.')} />
+      <HubHeader info={hasPortals ? tr('Elenco condiviso di agenzie e fornitori diretti con gli importi di Provvigioni → Riepilogo (dal portale dove presente).') : tr('Elenco condiviso di agenzie e fornitori diretti con gli importi di Provvigioni → Riepilogo.')} />
       <div className={`${cardClass} overflow-hidden text-xs`}>
         <CardHeader title={tr('Agenzie')} count={rows.length}
-          info={<>{tr('Elenco condiviso: un\'agenzia inserita da un agente è disponibile per tutti.')} {hasPortals ? tr('Gli importi sono quelli di Provvigioni → Riepilogo: le righe lette dal portale e, dove non c\'è un portale che legge i dati, quelli delle pratiche.') : tr('Gli importi sono quelli di Provvigioni → Riepilogo.')}</>}
           actions={rows.length > 0 && <><ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Agenzie')} />{add}</>} />
         <DataTable table={table} scroll={false} caption={tr('Agenzie con le loro cifre')} rowClassName={(a) => (a.agency?.active === false ? 'opacity-60' : '')}
           empty={<EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia.')} action={add} />} />

@@ -1,6 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { saveLanguage, usePreference, usePreferenceKeys } from '../../context/PreferencesContext';
-import { DISMISSED_WARNINGS_KEY } from '../../components/records/AgentWarningsBanner';
+import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
 import { LanguageSelect } from '../../components/layout/LanguageSelect';
 import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
@@ -21,8 +20,6 @@ export function PreferencesPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { keys, removeWhere } = usePreferenceKeys();
-  const [dismissedWarnings, setDismissedWarnings] = usePreference<string[]>(DISMISSED_WARNINGS_KEY, []);
-  const dismissedCount = Array.isArray(dismissedWarnings) ? dismissedWarnings.length : 0;
   const filterCount = keys.filter((k) => k.startsWith('filter.')).length;
   const layoutCount = keys.filter((k) => k.startsWith('columns.') || k.startsWith('sort.')).length;
 
@@ -43,7 +40,7 @@ export function PreferencesPage() {
         <CardHeader level={3} title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
         <div className="p-4 space-y-4">
           <LookControls />
-          <Field label={tr('Voci del menu laterale')} hint={tr('Collassate: si vedono solo i titoli, e si apre la sezione in cui ti trovi. Espanse: tutte le voci sempre in vista.')} className="max-w-xs">
+          <Field label={tr('Voci del menu laterale')} info={tr('Collassate: si vedono solo i titoli, e si apre la sezione in cui ti trovi. Espanse: tutte le voci sempre in vista.')} className="max-w-xs">
             <Select value={p.navExpanded ? 'espanse' : 'collassate'} onChange={(e) => p.setNavExpanded(e.target.value === 'espanse')}>
               <option value="collassate">{tr('Collassate')}</option>
               <option value="espanse">{tr('Espanse')}</option>
@@ -52,12 +49,12 @@ export function PreferencesPage() {
           <Checkbox checked={p.navMini} onChange={(e) => p.setNavMini(e.target.checked)} className="items-start text-xs max-md:hidden">
             <span>
               <span className="font-semibold text-slate-800">{tr('Menu laterale a icone')}</span>
-              <span className="block text-muted">{tr('Il menu a sinistra mostra solo le icone e lascia più spazio alle pagine.')}</span>
+              <span className="block text-muted">{tr('Mostra solo le icone.')}</span>
             </span>
           </Checkbox>
           <Field
             label={tr('Oscuramento vista per inattività')}
-            hint={tr('Dopo questo tempo senza attività la vista si oscura, senza uscire dall\'account. Nella finestra di Wattly conta l\'uso di tutto il PC, nel browser solo quello di questa pagina.')}
+            info={tr('Dopo questo tempo senza attività la vista si oscura, senza uscire dall\'account. Nella finestra di Wattly conta l\'uso di tutto il PC, nel browser solo quello di questa pagina.')}
             className="max-w-xs"
           >
             <Select value={String(p.idleDimMinutes)} onChange={(e) => p.setIdleDimMinutes(Number(e.target.value))}>
@@ -73,7 +70,7 @@ export function PreferencesPage() {
               <span className="font-semibold text-slate-800">{tr('Chiedi la password allo sblocco')}</span>
               <span className="block text-muted">{p.idleDimMinutes === 0
                 ? tr('Prima scegli dopo quanto tempo oscurare la vista.')
-                : tr('Quando la vista si oscura tutte le finestre aperte con questo accesso si bloccano, e per continuare serve la tua password. Ciò che stavi scrivendo resta, e i lavori già avviati continuano.')}</span>
+                : tr('Blocca tutte le finestre aperte con questo accesso; bozze e lavori restano.')}</span>
             </span>
           </Checkbox>
         </div>
@@ -85,7 +82,7 @@ export function PreferencesPage() {
           <Checkbox checked={p.scrollBoxes} onChange={(e) => p.setScrollBoxes(e.target.checked)} className="items-start text-xs">
             <span>
               <span className="font-semibold text-slate-800">{tr('Riquadri a scorrimento')}</span>
-              <span className="block text-muted">{tr('Tabelle ed elenchi lunghi scorrono dentro il loro riquadro, con l\'intestazione sempre in vista, invece di allungare la pagina.')}</span>
+              <span className="block text-muted">{tr('Tabelle lunghe scorrono dentro il riquadro con intestazione fissa.')}</span>
             </span>
           </Checkbox>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -107,11 +104,6 @@ export function PreferencesPage() {
             <Button onClick={resetLayout} disabled={layoutCount === 0} icon={<RotateCcw className="w-3.5 h-3.5" />}>
               {tr('Ripristina colonne e ordinamenti ({{n}})', { n: layoutCount })}
             </Button>
-            {dismissedCount > 0 && (
-              <Button onClick={() => { setDismissedWarnings([]); toast.success(tr('Avvisi ripristinati.')); }} icon={<RotateCcw className="w-3.5 h-3.5" />}>
-                {tr('Ripristina avvisi nascosti ({{n}})', { n: dismissedCount })}
-              </Button>
-            )}
           </div>
         </div>
       </section>

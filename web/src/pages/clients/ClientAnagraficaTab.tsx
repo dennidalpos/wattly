@@ -341,9 +341,11 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
 
   return (
     <form ref={formRef} onSubmit={saveClient} className={`${cardClass} text-xs`}>
-      <div className="p-3 border-b border-line">
-        <ValidationSummaryBanner errors={summaryErrors} />
-      </div>
+      {summaryErrors.length > 0 && (
+        <div className="p-3 border-b border-line">
+          <ValidationSummaryBanner errors={summaryErrors} />
+        </div>
+      )}
       <Block title={isPriv ? tr('Cliente') : isCondo ? tr('Condominio') : tr('Azienda / Partita IVA')}>
         <F label={tr('Tipo cliente')} error={errorOf('clientType')}>
           <Select value={form.clientType || 'PRIVATE'} onChange={(e) => setF('clientType', e.target.value)}>
@@ -699,16 +701,13 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
         <div className={`col-span-full rounded-md border p-3 ${form.consensoPrivacy ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-300 bg-rose-50/60'}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             {check(tr('Trattamento dei dati (privacy contrattuale)'), 'consensoPrivacy')}
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${form.consensoPrivacy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${form.consensoPrivacy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
               {form.consensoPrivacy ? tr('Obbligatorio · acquisito') : tr('Obbligatorio')}
             </span>
           </div>
-          {!form.consensoPrivacy && (
-            <p className="mt-1 text-rose-800">{tr('Consenso necessario per gestire la pratica e generare la modulistica contrattuale.')}</p>
-          )}
         </div>
         <div className="col-span-full grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-          <p className="col-span-full text-[11px] font-semibold uppercase tracking-wide text-muted">{tr('Consensi facoltativi')}</p>
+          <p className="col-span-full text-xs font-semibold uppercase tracking-wide text-muted">{tr('Consensi facoltativi')}</p>
           <Checkbox checked={Boolean(form.consensoMarketing)} onChange={(e) => { setF('consensoMarketing', e.target.checked); setRenewed(e.target.checked && consentData); }} className="font-medium">{tr('Consenso marketing')}</Checkbox>
           {check(tr('Consenso profilazione'), 'consensoProfilazione')}
           {check(tr('Consenso a terzi'), 'consensoTerzi')}
@@ -741,9 +740,9 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
       {/* Dati chiesti solo da alcune PDA: chiusi finché non servono, o finché il browser rifiuta un campo (da chiusi non può mostrare perché) */}
       <details ref={moreRef} onInvalidCapture={(e) => { e.currentTarget.open = true; }} className="group border-t border-line">
         <summary className="cursor-pointer list-none px-4 py-2.5 bg-head text-sm font-semibold text-slate-900 flex items-center gap-1.5 group-open:border-b group-open:border-line">
-          <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (chiesti solo da alcuni fornitori)')}
+          <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati')}
           {otherSectionErrors.length > 0 && (
-            <span className="ml-2 rounded-full bg-rose-100 border border-rose-300 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+            <span className="ml-2 rounded-full bg-rose-100 border border-rose-300 px-2 py-0.5 text-xs font-semibold text-rose-800">
               {tr('{{n}} da verificare', { n: otherSectionErrors.length })}
             </span>
           )}

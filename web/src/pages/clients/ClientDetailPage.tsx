@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronDown, Copy, FileText, Trash2 } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Check, ChevronDown, Copy, FileText, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { ContactBar, EmailLink, PhoneLinks } from '../../components/records/ContactLinks';
@@ -57,6 +57,7 @@ export function ClientDetailPage() {
   const toast = useToast();
   const clientId = Number(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const guardLink = useGuardedLink();
   const topBar = useTopBar();
   const [data, setData] = useState<ClientDetailResponse | null>(null);
@@ -68,7 +69,7 @@ export function ClientDetailPage() {
   const [mandates, setMandates] = useState<MandateOpt[]>([]);
   // Scheda nell'indirizzo (lotto v11, U1): ricaricando la pagina o tornando indietro resta quella aperta.
   const tab: ClientTab = (TABS as readonly string[]).includes(tabParam || '') ? (tabParam as ClientTab) : 'anagrafica';
-  const setTab = (t: ClientTab) => navigate(t === 'anagrafica' ? `/clienti/${id}` : `/clienti/${id}/${t}`);
+  const setTab = (t: ClientTab) => navigate(t === 'anagrafica' ? `/clienti/${id}` : `/clienti/${id}/${t}`, { state: location.state });
   /** Campi e allegati dell'anagrafica da correggere o completare: lo stesso numero dell'avviso nella linguetta */
   const [anagraficaTodo, setAnagraficaTodo] = useState(0);
   const [copiedCrm, setCopiedCrm] = useState(false);
@@ -158,7 +159,7 @@ export function ClientDetailPage() {
   const { setCurrentLabel } = useNavigationTrail();
   useEffect(() => {
     if (data?.client?.displayName) setCurrentLabel(data.client.displayName);
-  }, [data?.client?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps -- aggiorna solo il titolo breadcrumb
+  }, [data?.client?.displayName, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps -- aggiorna solo il titolo breadcrumb
 
   if (tabParam && tabParam !== tab) return <PageNotFound />;
   if (error) {
@@ -244,16 +245,11 @@ export function ClientDetailPage() {
         topBar.title
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700 focus-ring">
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold text-slate-900 break-words">{data.client.displayName}</h1>
-              <p className="text-xs text-muted">
-                <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold text-slate-900 break-words">{data.client.displayName}</h1>
+            <p className="text-xs text-muted">
+              <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
+            </p>
           </div>
           {actionsEl}
         </div>

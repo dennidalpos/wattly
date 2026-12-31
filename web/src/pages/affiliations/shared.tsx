@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { originDetail, originName, useScope } from '../../context/ScopeContext';
+import { useFromHere } from '../../context/NavigationTrailContext';
 import { Stat, StatRow, type DataColumn } from '../../components/ui';
 import { agencyPage } from '../../lib/affiliations';
 import { fmtDate, fmtEuro } from '../../lib/format';
@@ -43,8 +44,13 @@ export const FIGURE_COLUMNS: DataColumn<{ figures: Figures }, 'contracts' | 'pai
   }
 ];
 
+function AffiliationLink({ a }: { a: AffiliationRow }) {
+  const fromHere = useFromHere();
+  return <><Link to={agencyPage(a.key)} state={fromHere()} className="font-semibold text-brand hover:underline wrap-anywhere max-md:inline-block max-md:py-1">{originName(a)}</Link><div className="text-xs text-muted wrap-anywhere">{originDetail(a)}</div></>;
+}
+
 /** Nome di un'affiliazione, con il collegamento alla sua pagina. */
 export const AFFILIATION_NAME: DataColumn<AffiliationRow, 'name'> = {
   key: 'name', label: tr('Agenzia'), primary: true, required: true, className: 'min-w-40', sortValue: originName,
-  render: (a) => <><Link to={agencyPage(a.key)} className="font-semibold text-brand hover:underline wrap-anywhere max-md:inline-block max-md:py-1">{originName(a)}</Link><div className="text-xs text-muted wrap-anywhere">{originDetail(a)}</div></>
+  render: (a) => <AffiliationLink a={a} />
 };

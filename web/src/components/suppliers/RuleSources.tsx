@@ -50,7 +50,7 @@ export function RuleSources({ sources }: { sources: RuleSourcesInfo }) {
       ))}
       {sources.newer && (
         <Notice tone="warning" role="status" title={tr('Regole da ricontrollare')}>
-          {tr('In Modulistica c\'è un documento più recente,')} <DocLink id={sources.newer.documentId} file={sources.newer.file} /> ({fmtDate(sources.newer.date)}).
+          {tr('In Documenti e CTE c\'è un documento più recente,')} <DocLink id={sources.newer.documentId} file={sources.newer.file} /> ({fmtDate(sources.newer.date)}).
         </Notice>
       )}
       {sources.withdrawnZones.length > 0 && (

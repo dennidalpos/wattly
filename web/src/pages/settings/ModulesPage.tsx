@@ -151,7 +151,7 @@ export function ModulesPage() {
       </section>
       <section className={cardClass}>
         <CardHeader title={tr('Aggiungere o aggiornare un modulo')} />
-        <div className="px-4 pt-4 space-y-2">
+        <div className="p-4 space-y-3">
           {admin && (
             <>
               <p className="text-slate-700">{tr('Con un file preso da «Esporta» di un altro Wattly: porta il programma e, se vuoi, i dati che ci sono dentro.')}</p>
@@ -159,18 +159,20 @@ export function ModulesPage() {
                 <Button icon={<Upload className="w-4 h-4" aria-hidden="true" />} onClick={() => setImporting(true)}>{tr('Importa modulo')}</Button>
                 <Button icon={<BookOpen className="w-4 h-4" aria-hidden="true" />} onClick={() => void download('/api/modules/guide', 'guida-moduli-personalizzabili-wattly.md')}>{tr('Scarica guida moduli (.md)')}</Button>
               </div>
-              <p className="pt-2 text-slate-700">{tr('Oppure a mano:')}</p>
             </>
           )}
           {!admin && (
             <Button icon={<BookOpen className="w-4 h-4" aria-hidden="true" />} onClick={() => void download('/api/modules/guide', 'guida-moduli-personalizzabili-wattly.md')}>{tr('Scarica guida moduli (.md)')}</Button>
           )}
+          <details className="text-xs text-slate-700 pt-1">
+            <summary className="cursor-pointer font-semibold text-slate-700">{tr('Installazione manuale da cartella')}</summary>
+            <ol className="pt-2 list-decimal pl-5 space-y-1">
+              <li>{tr('Copia la cartella del modulo dentro questa cartella del PC su cui gira Wattly:')} <span className="font-mono wrap-anywhere">{data.folder}</span></li>
+              <li>{tr('Un modulo nuovo compare qui, spento: accendilo. Uno già acceso, se lo aggiorni, resta acceso.')}</li>
+              <li>{tr('Riavvia Wattly.')}</li>
+            </ol>
+          </details>
         </div>
-        <ol className="p-4 list-decimal pl-8 space-y-1 text-slate-700">
-          <li>{tr('Copia la cartella del modulo dentro questa cartella del PC su cui gira Wattly:')} <span className="font-mono wrap-anywhere">{data.folder}</span></li>
-          <li>{tr('Un modulo nuovo compare qui, spento: accendilo. Uno già acceso, se lo aggiorni, resta acceso.')}</li>
-          <li>{tr('Riavvia Wattly.')}</li>
-        </ol>
       </section>
       {removing && <ModuleRemove id={removing.id} name={removing.name} onExport={removing.usable ? () => setExporting(removing) : undefined} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); load(); }} />}
       {/* Dopo: si apre anche sopra «Elimina» */}

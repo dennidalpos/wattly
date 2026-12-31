@@ -136,7 +136,7 @@ export function BackupSettingsPage() {
           </div>
             {err && <div role="alert" className="text-xs text-rose-800">{err}</div>}
           {status.snapshots.length > 0 && (
-            <details open className="text-xs">
+            <details className="text-xs">
               <summary className="cursor-pointer font-semibold text-slate-700">{tr('Copie conservate ({{n}})', { n: status.snapshots.length })}</summary>
               <ul className="mt-2 space-y-1 font-mono text-slate-600">
                 {status.snapshots.map((x) => (
@@ -187,8 +187,8 @@ export function BackupSettingsPage() {
               className="flex-1 min-w-0"
               label={tr('Cartella di destinazione')}
               error={saveErr?.field === 'backupDir' && saveErr.text}
-              hint={admin ? tr('Finché è vuota, le copie si fanno accanto ai dati.') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')}
-              info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}
+              hint={admin ? tr('Vuota = accanto ai dati.') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')}
+              info={<>{tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive).')} {hasPortals ? tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.') : tr('La copia contiene la chiave delle password salvate: conservala in un posto sicuro.')}</>}
             >
               <Input
                 value={s.backupDir}
@@ -210,7 +210,6 @@ export function BackupSettingsPage() {
               </Button>
             )}
           </div>
-          <p className="text-slate-700">{hasPortals ? tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.') : tr('La copia contiene la chiave delle password salvate: conservala in un posto sicuro.')}</p>
           {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-medium">{saveErr.text}</div>}
           <Button type="submit" variant="primary">
             <Save className="w-4 h-4" aria-hidden="true" /> {tr('Salva')}

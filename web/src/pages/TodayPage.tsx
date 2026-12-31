@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
 import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
+import { useFromHere } from '../context/NavigationTrailContext';
 import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import type { FirstStep } from '@shared/first-steps';
 import { portalGroup } from '@shared/portal-rows';
@@ -44,11 +45,12 @@ function Section({ title, count, empty, children, link }: { title: string; count
 
 /** Riga di un elenco, cliccabile per intero. Se è stretta i contatti vanno sotto, così il nome si legge. */
 function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number }; to?: string | null; title: string; meta?: React.ReactNode; note?: string; tone?: string }) {
+  const fromHere = useFromHere();
   const rows = meta ? '' : 'xl:row-span-2';
   return (
     <div className="relative grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-2 text-xs hover:bg-slate-50">
       {to
-        ? <Link to={to} className={`${rows} truncate font-medium text-slate-900 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-sky-600`}>{title}</Link>
+        ? <Link to={to} state={fromHere()} className={`${rows} truncate font-medium text-slate-900 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-sky-600`}>{title}</Link>
         : <div className={`${rows} truncate font-medium text-slate-900`}>{title}</div>}
       {note && <span className={`justify-self-end tabular-nums xl:row-span-2 ${contact ? '' : 'xl:col-span-2'} ${tone}`}>{note}</span>}
       {meta && <div className="truncate text-muted xl:col-start-1 xl:row-start-2">{meta}</div>}

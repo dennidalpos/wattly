@@ -7,8 +7,10 @@ import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, syncResultText, type PortalInfo, usePortal } from '../../context/PortalContext';
 import { PortalConsole } from '../../components/suppliers/PortalConsole';
 import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
+import { HubHeader } from '../../components/layout/TabHub';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
-import { Checkbox, Button, buttonClass, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
+import { Checkbox, Button, buttonClass, CollapsibleNotice, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { MandateDataProvider, useMandateData } from './data';
 import { isWebAddress } from '@shared/validators';
 import { messageToEnglish } from '@shared/messages-en';
@@ -251,27 +253,23 @@ function Access() {
     return names.length ? tr('Usato dai tuoi mandati: {{names}}', { names: [...new Set(names)].join(', ') }) : tr('Nessun tuo mandato usa questo portale.');
   };
   const how: Array<[string, string]> = [
-    [tr('Come entra'), tr('Con il nome utente e la password che hai sul portale. Il gestionale fa l\'accesso dal server dell\'ufficio, separato dal tuo browser: ogni agente entra con il suo account.')],
-    [tr('Cosa legge'), tr('Stati delle pratiche, provvigioni, piani provvigionali, CTE e moduli. Ogni agente riceve solo quello che vede sul portale con il suo accesso.')],
-    [tr('Cosa non fa'), tr('Non inserisce contratti e non modifica nulla sul portale. Una pratica nuova la carichi tu: «Copia dati per il portale» nella scheda del cliente prepara i dati da incollare.')],
-    [tr('Dove sta la password'), tr('Se la fai ricordare resta cifrata sul server e serve per l\'aggiornamento automatico. Altrimenti viene chiesta a ogni aggiornamento. Gli accessi con codice di verifica non sono supportati.')],
-    [tr('Un altro portale o CRM'), tr('Scrivi il suo indirizzo nell\'agenzia, in Sito web: lo apri da Agenzie e stati e provvigioni si inseriscono a mano. Per leggerne i dati da soli serve un modulo fatto per quel portale.')]
+    [tr('Come entra'), tr('Con nome utente e password del portale, dal server dell\'ufficio: ogni agente usa il proprio account.')],
+    [tr('Cosa legge'), tr('Stati pratiche, provvigioni, piani, CTE e moduli visibili con il tuo accesso.')],
+    [tr('Dove sta la password'), tr('Se salvata resta cifrata sul server per l\'aggiornamento automatico. Gli accessi con codice di verifica non sono supportati.')]
   ];
   return (
-    <div className="space-y-3">
-    <p className="max-w-3xl text-xs text-muted">{tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')}</p>
-    <div className="grid lg:grid-cols-[3fr_2fr] items-start gap-4">
+    <div className="space-y-4">
+      <Breadcrumbs onlyExplicit currentLabel={tr('Accessi ai portali')} />
+      <HubHeader info={tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie per ricevere automaticamente stati, provvigioni e moduli.')} />
+      {paused && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
       <div className="space-y-4 min-w-0">
-        {paused && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
         {portals.map((p) => <PortalCard key={p.id} p={p} usedBy={usedBy(p.id)} />)}
       </div>
-      <section className={cardClass}>
-        <CardHeader title={tr('Come funziona il collegamento')} />
+      <CollapsibleNotice tone="neutral" summary={tr('Come funziona il collegamento')}>
         <dl className="p-4 space-y-3 text-xs">
           {how.map(([t, d]) => <div key={t}><dt className="font-semibold text-slate-900">{t}</dt><dd className="text-slate-700">{d}</dd></div>)}
         </dl>
-      </section>
-    </div>
+      </CollapsibleNotice>
     </div>
   );
 }

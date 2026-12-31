@@ -11,6 +11,7 @@ import { fmtDate, fmtDateTime } from '../../lib/format';
 import { MandateStatus, useMandateData, type Agency, type Mandate, type PortalOpt } from '../mandates/data';
 import { AgencyDetails, Lines } from './AgencyDetails';
 import type { AffiliationRow } from './data';
+import { FiguresRow } from './shared';
 import { isWebAddress } from '@shared/validators';
 import { tr } from '../../i18n';
 
@@ -51,7 +52,7 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
 }
 
 /** Dati dell'agenzia, il suo portale e i mandati; per i fornitori diretti solo i mandati. Gli altri agenti li vede solo chi gestisce i mandati. */
-export function AccessTab({ a, agency }: { a: AffiliationRow; agency?: Agency }) {
+export function AccessTab({ a, agency, showFigures = false }: { a: AffiliationRow; agency?: Agency; showFigures?: boolean }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { hasPortals } = usePortal();
@@ -70,8 +71,9 @@ export function AccessTab({ a, agency }: { a: AffiliationRow; agency?: Agency })
   const table = useDataTable({ rows, columns, rowKey: (m) => m.id, defaultSort: { key: canAll ? 'agent' : 'label' } });
   return (
     <div className="space-y-4 text-xs">
+      {showFigures && <FiguresRow figures={a.figures} />}
       {agency && (
-        <div className="grid items-start gap-4 lg:grid-cols-2 *:min-w-0">
+        <div className={`grid items-start gap-4 *:min-w-0 ${hasPortals ? 'lg:grid-cols-2' : ''}`}>
           <AgencyDetails agency={agency} />
           {hasPortals && <PortalCard agency={agency} portal={portals.find((x) => x.id === agency.portalId)} />}
         </div>

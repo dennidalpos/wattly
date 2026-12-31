@@ -194,7 +194,7 @@ export function PdfUniversalPage() {
     setValues(res.values || {});
     setCheckboxes(res.checkboxes || {});
     markSaved({ mode: res.mode, values: res.values || {}, checkboxes: res.checkboxes || {} });
-    toast.success(tr('Dati caricati dal database cliente.'));
+    toast.success(tr('Dati caricati dalla scheda cliente.'));
   };
 
   useEffect(() => {
@@ -412,8 +412,8 @@ export function PdfUniversalPage() {
       if (selectedClientId && saveToDb) setTargetTick((n) => n + 1);
       toast.success(
         selectedClientId && saveToDb
-          ? tr('PDF editabile v3.0 scaricato e anagrafica + forniture salvate nel database!')
-          : tr('PDF editabile v3.0 generato e scaricato!')
+          ? tr('PDF scaricato e scheda cliente aggiornata.')
+          : tr('PDF generato e scaricato.')
       );
     } catch (e) {
       retry = await handleSaveError(e);
@@ -500,13 +500,14 @@ export function PdfUniversalPage() {
   const { supply: fornPrefix, same: sameKey } = placeOf(mode);
   const sameAsMain = Boolean(checkboxes[sameKey]);
 
-  const selectedClientName = clients.find((c) => String(c.id) === selectedClientId)?.displayName;
+  const queryClientId = searchParams.get('clientId');
+  const queryClientName = queryClientId ? clients.find((c) => String(c.id) === queryClientId)?.displayName : undefined;
   return (
     <div className="space-y-5">
       <Breadcrumbs
         onlyExplicit
         currentLabel={tr('Scheda raccolta dati')}
-        fallbackBack={selectedClientId ? { path: `/clienti/${selectedClientId}`, label: selectedClientName || tr('Scheda cliente') } : null}
+        fallbackBack={queryClientId ? { path: `/clienti/${queryClientId}`, label: queryClientName || tr('Scheda cliente') } : null}
       />
       <HubHeader actions={(
         <Button onClick={() => download(`/api/pdf-forms/templates/${mode}/blank`, `modulo-${mode}-vuoto-v3.pdf`)}>
@@ -525,7 +526,7 @@ export function PdfUniversalPage() {
 
       {/* Lettura Inversa da PDF compilato offline */}
       <div className={cardClass}>
-        <CardHeader title={tr('Importa un modulo già compilato')} info={tr('Carica il PDF compilato in Adobe o Edge: campi e spunte riempiono il modulo qui sotto.')} />
+        <CardHeader title={tr('Importa un modulo già compilato')} info={tr('Carica un PDF già compilato: i campi riempiono il modulo qui sotto.')} />
         <div className="p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className={buttonClass('primary', 'md', 'shrink-0')}>
@@ -836,7 +837,7 @@ export function PdfUniversalPage() {
           <div className="space-y-4 border-t border-line pt-4">
             <h3 className={`font-semibold text-sm ${AUDIENCE[mode].title}`}>{tr('Azienda / Partita IVA')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              {vInput({ k: 'ragione_sociale', label: tr('Ragione sociale o condominio'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'ragione_sociale', label: tr('Ragione sociale'), upper: true, span: 'md:col-span-2' })}
               {vInput({ k: 'partita_iva', label: tr('Partita IVA'), mono: true, maxLength: 11 })}
               {vInput({ k: 'cf_azienda', label: tr('Codice fiscale azienda'), mono: true, upper: true })}
               {vInput({ k: 'codice_ateco', label: tr('Codice ATECO') })}
@@ -870,7 +871,6 @@ export function PdfUniversalPage() {
               {vInput({ k: 'sede_legale_prov', label: tr('Prov. della sede'), upper: true, maxLength: 2 })}
               {vInput({ k: 'iban_aziendale', label: tr('IBAN aziendale'), mono: true, upper: true, span: 'md:col-span-2' })}
               {vInput({ k: 'rea_number', label: tr('REA / CCIAA'), upper: true })}
-              {vInput({ k: 'studio_amm_nome', label: tr('Studio amm. (se condominio)'), upper: true })}
             </div>
             <div className="rounded-md border border-line bg-slate-50/60 p-3 space-y-3">
               <div className="flex flex-wrap gap-4 text-xs">
@@ -914,7 +914,6 @@ export function PdfUniversalPage() {
               {chk('referente_in_visura', tr('Referente in visura'))}
               {chk('accise_si', tr('Accise agevolate'))}
               {chk('iva_agevolata', tr('IVA agevolata al 10%'))}
-              {chk('condominio_con_amm', tr('Condominio con amministratore'))}
             </div>
           </div>
         )}
@@ -965,12 +964,12 @@ export function PdfUniversalPage() {
             </div>
             <div className={`rounded-md border px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 ${checkboxes.consenso_privacy ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-300 bg-rose-50/60'}`}>
               {chk('consenso_privacy', tr('Consenso privacy contrattuale'))}
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${checkboxes.consenso_privacy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${checkboxes.consenso_privacy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
                 {tr('Obbligatorio')}
               </span>
             </div>
             <div className="flex items-center gap-4 flex-wrap text-slate-700">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">{tr('Facoltativi:')}</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">{tr('Facoltativi:')}</span>
               {chk('consenso_marketing', tr('Consenso marketing'))}
               {chk('consenso_profilazione', tr('Consenso profilazione'))}
               {chk('consenso_terzi', tr('Consenso a terzi'))}
@@ -990,7 +989,7 @@ export function PdfUniversalPage() {
             {selectedClientId && (
               <>
                 <Checkbox checked={saveToDb} onChange={(e) => setSaveToDb(e.target.checked)} className="inline-flex gap-1.5 font-medium text-slate-700">
-                  <Save className="w-3.5 h-3.5" /> {tr('Aggiorna scheda cliente e forniture nel DB')}
+                  <Save className="w-3.5 h-3.5" /> {tr('Aggiorna scheda cliente e forniture nel gestionale')}
                 </Checkbox>
                 <Checkbox checked={attachToClient} onChange={(e) => setAttachToClient(e.target.checked)} className="inline-flex gap-1.5 font-medium text-slate-700">
                   {tr('Salva una copia negli allegati del cliente')}

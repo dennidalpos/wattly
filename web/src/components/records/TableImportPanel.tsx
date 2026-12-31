@@ -155,7 +155,7 @@ export function TableImportPanel() {
       <div className="font-semibold">
         {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} forniture · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
       </div>
-      <details open>
+      <details open={s.outcomes.length <= 10}>
         <summary className="cursor-pointer">{tr('Dettaglio per riga')}</summary>
         <ul className="mt-1 max-h-60 overflow-auto font-mono text-xs space-y-0.5">
           {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}{o.warnings?.map((w) => <span key={w} className="block pl-4 font-semibold text-amber-800">{tr('Attenzione: {{v}}', { v: w })}</span>)}</li>)}
@@ -169,23 +169,20 @@ export function TableImportPanel() {
       {resumed && <div className="p-4 text-xs">{summaryBox(resumed, true)}</div>}
       <CardHeader
         title={tr('Importa clienti e pratiche da Excel o CSV')}
-        info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
+        info={tr('Compila il foglio «Dati» del modello Excel per abbinare le colonne in automatico, oppure carica un qualsiasi file Excel o CSV. I clienti già presenti non vengono duplicati.')}
       />
       <div className="p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-slate-50 p-3 text-xs">
-          <p className="text-slate-600 max-w-2xl">
-            {tr('Compilando il foglio «Dati» del modello Excel puoi importare subito senza abbinare le colonne a mano. Puoi comunque caricare qualsiasi file Excel o CSV e abbinare le colonne manualmente.')}
-          </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className={buttonClass('primary', 'md', busy ? 'opacity-50' : '')}>
+            <Upload className="w-4 h-4" aria-hidden="true" />
+            {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
+            <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" disabled={busy} onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
           <Button variant="secondary" disabled={busy} onClick={() => void download('/api/io/import/template', 'modello_import_clienti.xlsx')}>
             <Download className="w-4 h-4" aria-hidden="true" />
             {tr('Scarica il modello Excel')}
           </Button>
         </div>
-        <label className={buttonClass('primary', 'md', busy ? 'opacity-50' : '')}>
-          <Upload className="w-4 h-4" aria-hidden="true" />
-          {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
-          <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" disabled={busy} onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
-        </label>
         {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-medium">{err}</div>}
         {!cols && unread && sheetSelect(unread, tr('Il foglio «{{sheet}}» non si può importare: sceglierne un altro.', { sheet: unread.sheet }))}
         {cols && (

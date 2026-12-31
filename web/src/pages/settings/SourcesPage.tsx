@@ -3,7 +3,6 @@ import { ExternalLink } from 'lucide-react';
 import { SOURCES, SOURCES_CHECKED_ON, SOURCE_SUBJECTS, textStatus, type SourceText } from '@shared/sources';
 import { localDay } from '@shared/local-day';
 import { CardHeader, cardClass } from '../../components/ui';
-import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { fmtDate } from '../../lib/format';
 import { useKeepInView } from '../../lib/useKeepInView';
 import { tr } from '../../i18n';
@@ -26,7 +25,6 @@ export function SourcesPage() {
 
   return (
     <div className="space-y-4 max-w-3xl page-measure">
-      <Breadcrumbs onlyExplicit currentLabel={tr('Fonti normative')} />
       <p className="text-xs text-muted">{tr('Questi riferimenti aiutano a controllare il gestionale: non sono una consulenza legale o fiscale. Ultimo controllo: {{date}}.', { date })}</p>
       {Object.entries(SOURCE_SUBJECTS).map(([subject, title]) => (
         <section key={subject} className={cardClass}>

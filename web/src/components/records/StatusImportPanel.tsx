@@ -35,10 +35,10 @@ const valueText = (field: string, v: string | number | null): string => {
 const rowText = (o: Outcome) => tr('riga {{row}}: {{name}}', { row: o.row, name: [o.name, o.contract].filter(Boolean).join(' · ') });
 
 /** Un elenco di righe dell'esito; senza righe non si mostra. */
-function RowList({ title, rows, detail }: { title: string; rows: Outcome[]; detail: (o: Outcome) => string }) {
+function RowList({ title, rows, detail, defaultOpen }: { title: string; rows: Outcome[]; detail: (o: Outcome) => string; defaultOpen?: boolean }) {
   if (rows.length === 0) return null;
   return (
-    <details open>
+    <details open={defaultOpen ?? rows.length <= 10}>
       <summary className="cursor-pointer font-semibold">{title} ({rows.length})</summary>
       <ScrollBox height="sm" className="mt-1">
         <ul className="space-y-1.5">
@@ -66,8 +66,8 @@ export function SummaryBox({ summary: s, final }: { summary: Summary; final: boo
         detail={(o) => o.changes.map((c) => `${CHANGED[c.field] || c.field}: ${valueText(c.field, c.from)} → ${valueText(c.field, c.to)}`).join(' · ')} />
       <RowList title={tr('Stato lasciato com\'è: pratica già attiva, finita o in bozza')} rows={s.outcomes.filter((o) => o.kept).map((o) => ({ ...o, warnings: [] }))}
         detail={(o) => tr('resta {{from}}, nel file è {{to}}', { from: statusLabel(o.kept!.from), to: statusLabel(o.kept!.to) })} />
-      <RowList title={tr('Righe non applicate')} rows={s.outcomes.filter((o) => o.action === 'saltata')} detail={(o) => o.reason || ''} />
-      <RowList title={tr('Già a posto, ma da controllare')} rows={s.outcomes.filter((o) => o.action === 'invariata' && o.warnings.length > 0)} detail={() => ''} />
+      <RowList title={tr('Righe non applicate')} rows={s.outcomes.filter((o) => o.action === 'saltata')} detail={(o) => o.reason || ''} defaultOpen />
+      <RowList title={tr('Già a posto, ma da controllare')} rows={s.outcomes.filter((o) => o.action === 'invariata' && o.warnings.length > 0)} detail={() => ''} defaultOpen />
     </Notice>
   );
 }
@@ -187,7 +187,6 @@ export function StatusImportPanel({ affiliation, busy, setBusy }: { affiliation:
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted">{tr('Un elenco in Excel o CSV: aggiorna solo le pratiche già presenti, non ne crea di nuove.')}</p>
       <label className={buttonClass('primary', 'md', busy ? 'opacity-50' : '')}>
         <Upload className="w-4 h-4" aria-hidden="true" />
         <span className="wrap-anywhere">{busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}</span>

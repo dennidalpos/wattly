@@ -5,7 +5,6 @@ import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { ChangePasswordForm } from '../../components/layout/ChangePasswordForm';
 import { AgentProfileFields, profileApiToForm, profileFormToApi, type AgentProfileFormValue } from '../../components/records/AgentProfileFields';
 import { AgentWarningsBanner, DISMISSED_WARNINGS_KEY } from '../../components/records/AgentWarningsBanner';
-import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { usePreference } from '../../context/PreferencesContext';
 import { Button, CardHeader, cardClass, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
 import { roleLabel, useAuth } from '../../context/AuthContext';
@@ -62,6 +61,7 @@ function ProfileForm({ onSaved }: { onSaved: () => void }) {
         errOf={(k) => (err?.field === k ? err.text : undefined)}
         focusField={focusField}
         useAddressSearch
+        hideMissingNotice
         idPrefix="me"
       />
       <div>
@@ -81,7 +81,6 @@ export function AccountPage() {
   const dismissedCount = Array.isArray(dismissedWarnings) ? dismissedWarnings.length : 0;
   return (
     <div className="space-y-4 max-w-5xl page-measure">
-      <Breadcrumbs onlyExplicit currentLabel={tr('Il mio account')} />
       <AgentWarningsBanner refreshKey={statusVersion} />
       {dismissedCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-slate-50 px-3 py-2 text-xs text-slate-700">

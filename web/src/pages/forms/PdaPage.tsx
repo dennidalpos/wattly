@@ -305,13 +305,14 @@ export function PdaPage() {
   }, [usable]);
 
   const spOptions = (commodity: 'LUCE' | 'GAS') => (ctx?.supplyPoints || []).filter((s) => s.commodity === commodity);
+  const queryClientId = searchParams.get('clientId');
 
   return (
     <div className="space-y-5">
       <Breadcrumbs
         onlyExplicit
-        currentLabel={tr('Compila PDA')}
-        fallbackBack={ctx ? { path: `/clienti/${ctx.client.id}/pratiche`, label: ctx.client.displayName } : null}
+        currentLabel={tr('PDA precompilate')}
+        fallbackBack={queryClientId && ctx && String(ctx.client.id) === queryClientId ? { path: `/clienti/${ctx.client.id}/pratiche`, label: ctx.client.displayName } : null}
       />
       <AgentWarningsBanner />
       {blockError && (
@@ -379,7 +380,7 @@ export function PdaPage() {
 
         {/* PDA */}
         <div className={`${cardClass} lg:col-span-2`}>
-          <CardHeader title={tr('2. PDA del fornitore')} count={usable.length} info={tr('L\'originale del fornitore si compila con i dati del cliente già nel gestionale.')} />
+          <CardHeader title={tr('2. PDA del fornitore')} count={usable.length} />
           <div className="p-4 space-y-3 text-xs">
             {usable.length === 0 && <p className="text-muted">{tr('Nessuna PDA disponibile.')}</p>}
             {proposed.superseded && template?.supplierSlug !== proposed.superseded.supplierSlug && (
@@ -424,7 +425,7 @@ export function PdaPage() {
             {template && (
               <div className="rounded-md border border-line bg-head px-3 py-2 space-y-1">
                 <div className="text-xs text-slate-600">
-                  <span className="font-semibold">{template.mode === 'acroform' ? tr('PDF con campi compilabili') : tr('PDF stampato: testo in sovrimpressione')}</span> {tr('· file originale «{{sourceFileName}}»', { sourceFileName: template.sourceFileName })}
+                  {tr('Modello: {{sourceFileName}}', { sourceFileName: template.sourceFileName })}
                 </div>
                 {affiliations.length > 1 && (
                   <Field label={tr('Agenzia o fornitori diretti')} className="max-w-xl py-1"

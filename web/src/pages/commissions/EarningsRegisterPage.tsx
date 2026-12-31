@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Paperclip, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, baseHeaders, can } from '../../api/client';
+import { HubHeader } from '../../components/layout/TabHub';
 import { SourceLink } from '../../components/records/SourceLink';
 import { FilePreview } from '../../components/files/FilePreview';
 import {
@@ -399,12 +400,17 @@ function StatementsSection({
       <CardHeader
         title={tr('Confronto estratti conto trimestrali')}
         count={statements.rows.length}
-        actions={statements.mandates.length > 0 && (
-          <Button size="sm" onClick={onAddNew}>
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            {tr('Inserisci estratto conto')}
-          </Button>
-        )}
+        actions={
+          <>
+            <SourceLink entry="estratto-conto-provvigioni" />
+            {statements.mandates.length > 0 && (
+              <Button size="sm" onClick={onAddNew}>
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                {tr('Inserisci estratto conto')}
+              </Button>
+            )}
+          </>
+        }
       />
       {statements.rows.length === 0 ? (
         <div className="p-4">
@@ -885,10 +891,7 @@ export function EarningsRegisterPage() {
 
   return (
     <div className="space-y-5">
-      <Notice tone="info">
-        {tr('Wattly registra i tuoi compensi senza calcolare tasse o contributi e non sostituisce il commercialista.')}{' '}
-        <SourceLink entry="estratto-conto-provvigioni" />
-      </Notice>
+      <HubHeader info={tr('Wattly registra i tuoi compensi senza calcolare tasse o contributi e non sostituisce il commercialista.')} />
 
       {data.isEmployee && (
         <Notice tone="warning">
@@ -971,11 +974,20 @@ export function EarningsRegisterPage() {
 
       <MissingChecklistSection items={data.missingChecklist} />
 
-      <Notice tone="info">
-        {tr('Riferimento informativo Enasarco {{year}} (nessun calcolo automatico): plurimandatario max € 30.478 / min € 515; monomandatario max € 45.717 / min € 1.026.', {
-          year: data.enasarcoThresholds.year
-        })}
-      </Notice>
+      {!data.isEmployee && (!data.agents || (() => {
+        const current = data.agents.find((a) => a.id === data.userId);
+        return !current?.agentFigure || current.agentFigure === 'AGENTE';
+      })()) && (
+        <Notice tone="info">
+          {tr('Riferimento informativo Enasarco {{year}} (nessun calcolo automatico): plurimandatario max {{multiMax}} / min {{multiMin}}; monomandatario max {{singleMax}} / min {{singleMin}}.', {
+            year: data.enasarcoThresholds.year,
+            multiMax: fmtEuro(data.enasarcoThresholds.multiMandate.max),
+            multiMin: fmtEuro(data.enasarcoThresholds.multiMandate.min),
+            singleMax: fmtEuro(data.enasarcoThresholds.singleMandate.max),
+            singleMin: fmtEuro(data.enasarcoThresholds.singleMandate.min)
+          })}
+        </Notice>
+      )}
 
       <SidePanel
         open={panelOpen}

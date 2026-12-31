@@ -268,7 +268,7 @@ export function ContractFields({ value, onChange, options, clientId, clientType,
         summary={tr('{{n}} di 2 consegnati', { n: [v.summarySheetDate, v.contractCopyDate].filter(Boolean).length })}>
         {date('summarySheetDate', tr('Scheda sintetica consegnata il'))}
         {date('contractCopyDate', tr('Copia del contratto consegnata il'))}
-        <p className="col-span-2 text-muted">{tr('La Scheda sintetica si consegna prima di concludere il contratto; al cliente domestico va data una copia del contratto firmato. L\'obbligo è di chi vende: Wattly registra soltanto le date.')} <SourceLink entry="scheda-sintetica" /></p>
+        <p className="col-span-2 text-muted">{tr('Wattly registra le date di consegna richieste per legge.')} <SourceLink entry="scheda-sintetica" /></p>
       </More>
 
       <More title={tr('Penali di contratto')} invalid={invalid('hasPenalties', 'penaltiesNotes')} summary={v.hasPenalties == null ? tr('Da verificare') : v.hasPenalties ? tr('Sì, presenti') : tr('No')}>
@@ -319,7 +319,7 @@ function RuleCheck({ clientId, value: v }: { clientId: number; value: ContractDr
     <div className="col-span-2 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => void run()} disabled={!v.supplierId} icon={<ShieldCheck className="w-4 h-4" aria-hidden="true" />}>{tr('Verifica regole')}</Button>
-        <span className="min-w-0 flex-1 text-muted">{v.supplierId ? tr('Dice se il fornitore accetta questa pratica, prima della firma.') : tr('Scegli prima il fornitore.')}</span>
+        {!v.supplierId && <span className="min-w-0 flex-1 text-muted">{tr('Scegli prima il fornitore.')}</span>}
       </div>
       {error && <p role="alert" className="font-medium text-rose-700">{error}</p>}
       {outcome && <RuleChecklistPanel report={outcome.report} supplierName={outcome.supplier.name} rulesOf={outcome.rulesOf} sources={outcome.sources} />}

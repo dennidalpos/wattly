@@ -336,8 +336,7 @@ export function SuspendedPlans({ plans, filter }: { plans: ManualPlan[]; filter:
   const title = tr('Piani scritti a mano, sospesi');
   return (
     <section className={cardClass}>
-      <CardHeader title={title} />
-      <p className="px-4 pt-3 text-xs text-slate-700">{tr('Questi mandati leggono i piani dal portale, quindi gli importi scritti a mano non si usano. Restano salvi e tornano a valere se il mandato smette di leggere dal portale.')}</p>
+      <CardHeader title={title} info={tr('Questi mandati leggono i piani dal portale: gli importi scritti a mano restano salvati ma sospesi.')} />
       <div className="overflow-x-auto"><DataTable table={table} caption={title} /></div>
     </section>
   );

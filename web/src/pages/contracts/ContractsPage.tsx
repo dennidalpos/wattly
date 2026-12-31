@@ -11,7 +11,7 @@ import { HubHeader } from '../../components/layout/TabHub';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useAgentView } from '../../context/AgentViewContext';
-import { Button, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../../components/ui';
+import { Button, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../../components/ui';
 import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './shared';
 import { NewContractButton } from './NewContractDialog';
 import { countContracts } from '../../lib/format';
@@ -254,8 +254,8 @@ export function ContractsPage() {
           ) : (
             <EmptyState
               title={tr('Ancora nessuna pratica')}
-              description={hasPortals ? tr('Le pratiche si aggiungono dalla scheda del cliente (scheda Pratiche), arrivano dall\'import Excel/CSV oppure dal portale dell\'agenzia, se collegato.') : tr('Le pratiche si aggiungono dalla scheda del cliente (scheda Pratiche) o con l\'import Excel/CSV.')}
-              action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>}
+              description={hasPortals ? tr('Creala con «Nuova pratica», importa un file Excel/CSV oppure collega il portale dell\'agenzia.') : tr('Creala con «Nuova pratica» oppure importa un file Excel/CSV.')}
+              action={<NewContractButton />}
             />
           )}
         />

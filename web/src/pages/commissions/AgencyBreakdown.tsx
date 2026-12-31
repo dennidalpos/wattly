@@ -5,6 +5,7 @@ import { Button, CardHeader, cardClass, DataTable, TableExport, EmptyState, Icon
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { channelLabel } from '../../components/records/StatusBadge';
 import { originDetail, originName, type ScopeChoice } from '../../context/ScopeContext';
+import { useFromHere } from '../../context/NavigationTrailContext';
 import { agencyPage } from '../../lib/affiliations';
 import { tr } from '../../i18n';
 import { useLoaded, type Figures } from '../affiliations/data';
@@ -47,6 +48,7 @@ const INDENT = ['', 'pl-6', 'pl-12'];
 /** In Provvigioni → Riepilogo: le cifre dei totali divise per agenzia, mandato e fornitore. Ogni riga è la somma di quelle che contiene. */
 export function AgencyBreakdown() {
   const { data, error, load } = useLoaded<Summary>('/api/dashboard', 'all');
+  const fromHere = useFromHere();
   // Le agenzie nascono aperte sui mandati, i mandati chiusi: si ricorda solo ciò che è stato cambiato
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const tree = useMemo(() => (data ? rowsOf(data) : []), [data]);
@@ -70,7 +72,7 @@ export function AgencyBreakdown() {
             )
             : <span className="w-7 shrink-0" />}
           <div className="min-w-0 wrap-anywhere">
-            {r.to ? <Link to={r.to} className="font-semibold text-brand hover:underline max-md:inline-block max-md:py-1">{r.name}</Link> : <span className={r.level === 1 ? 'font-medium text-slate-800' : 'text-slate-700'}>{r.name}</span>}
+            {r.to ? <Link to={r.to} state={fromHere()} className="font-semibold text-brand hover:underline max-md:inline-block max-md:py-1">{r.name}</Link> : <span className={r.level === 1 ? 'font-medium text-slate-800' : 'text-slate-700'}>{r.name}</span>}
             {r.detail && <div className="text-xs text-muted">{r.detail}</div>}
           </div>
         </div>

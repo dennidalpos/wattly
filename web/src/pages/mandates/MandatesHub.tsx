@@ -11,9 +11,9 @@ import { tr } from '../../i18n';
 
 /** Cosa si fa in ogni pagina, in parole semplici. */
 const INTRO: Record<string, string> = {
-  '/fornitori': tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Aprendone uno trovi recapiti, documenti e regole.'),
-  '/fornitori/agenzie': tr('Inserisci le agenzie con cui lavori e i fornitori che offrono: aprendone una trovi dati, cifre, mandati e regole. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
-  '/fornitori/mandati': tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.')
+  '/fornitori': tr('Inserisci i fornitori con cui lavori: basta il nome.'),
+  '/fornitori/agenzie': tr('Inserisci le agenzie con cui lavori, oppure passa ai mandati diretti.'),
+  '/fornitori/mandati': tr('Collega ogni agente alle sue agenzie o ai fornitori diretti.')
 };
 
 /** Finché manca qualcosa mostra i passi, calcolati dai dati registrati; quando è tutto fatto resta solo la spiegazione della pagina. */

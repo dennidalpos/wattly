@@ -59,7 +59,7 @@ export function OrgSettingsPage() {
           </div>
           <div>
             <Checkbox checked={s.mapsEnabled} onChange={(e) => setS({ ...s, mapsEnabled: e.target.checked })}>{tr('Mappa degli indirizzi con OpenStreetMap')}</Checkbox>
-            <p className="mt-1 text-xs text-muted">{tr('Aprendo la mappa si invia a OpenStreetMap solo l\'indirizzo, mai nomi o codici. Le posizioni trovate restano salvate qui.')}</p>
+            <p className="mt-1 text-xs text-muted">{tr('A OpenStreetMap si invia solo l\'indirizzo, mai nomi o codici.')}</p>
           </div>
           <Button type="submit" variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />}>{tr('Salva')}</Button>
         </div>

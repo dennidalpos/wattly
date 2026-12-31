@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { HubHeader } from '../../components/layout/TabHub';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
-import { Button, buttonClass, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../../components/ui';
+import { Button, buttonClass, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, cardClass } from '../../components/ui';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { statusLabel } from '../../components/records/StatusBadge';
@@ -12,6 +12,7 @@ import { statusLabel } from '../../components/records/StatusBadge';
 type PortalCol = 'cliente' | 'agenzia' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
 import { useAuth } from '../../context/AuthContext';
 import { useAgentView } from '../../context/AgentViewContext';
+import { useFromHere } from '../../context/NavigationTrailContext';
 import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../../context/PortalContext';
 import { fmtDayOf } from '../../lib/format';
 import { ReversalNotice } from '../../components/records/ReversalNotice';
@@ -131,7 +132,7 @@ function NotSetUpNotice({ portals }: { portals: NotSetUp[] }) {
         </p>
       )}
       {noAccount.length > 0 && <p className="mt-1">{tr('Senza un account collegato: {{names}}.', { names: names(noAccount) })} <Link to="/portali/accessi" className={link}>{tr('Vai agli accessi ai portali')}</Link></p>}
-      <p className="mt-1">{tr('Le righe restano salvate e contano nelle provvigioni, ma non in Oggi e nei numeri del menu.')}</p>
+      <p className="mt-1">{tr('Le righe escluse restano salvate e incluse nelle provvigioni.')}</p>
     </Notice>
   );
 }
@@ -139,6 +140,7 @@ function NotSetUpNotice({ portals }: { portals: NotSetUp[] }) {
 export function PortalContractsPage() {
   const { user } = useAuth();
   const { portals, lastFinishedAt } = usePortal();
+  const fromHere = useFromHere();
   const linked = portals.filter((p) => p.account);
   const [params, setParams] = useSearchParams();
   // Gruppo ricordato (lotto v10): un link con ?gruppo=… (es. da Oggi) vale solo per la visita
@@ -201,7 +203,7 @@ export function PortalContractsPage() {
       key: 'cliente', label: tr('Cliente'), required: true, primary: true, sortValue: (r) => r.cliente || '',
       render: (r) => (
         <>
-          {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-semibold text-brand tap-link hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
+          {r.clientId ? <Link to={`/clienti/${r.clientId}`} state={fromHere()} className="font-semibold text-brand tap-link hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
           <div className="text-xs text-muted">{[r.contractCode, r.cfPiva].filter(Boolean).join(' · ')}</div>
           {r.checkContractId != null && <CheckRow row={r} busy={answering} onAnswer={answer} />}
           {r.notCounted && <LeftOutRow row={r} />}
@@ -228,13 +230,14 @@ export function PortalContractsPage() {
       render: (r) => <>{fmtEuro(r.provvigione)}{r.dataPagamento && <div className="text-xs text-muted">{tr('pagata {{dataPagamento}}', { dataPagamento: fmtDate(r.dataPagamento) })}</div>}</>
     },
     { key: 'agente', label: tr('Agente'), defaultVisible: showAgent, className: 'text-slate-600', sortValue: (r) => r.agente || '', render: (r) => r.agente }
-  ], [showAgent, answering, answer]);
+  ], [showAgent, answering, answer, fromHere]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.id, persistKey: 'portal-contracts', defaultSort: { key: 'dataContratto', dir: 'desc' } });
 
   return (
     <div className="space-y-3">
       <HubHeader
-        actions={<Link to="/pratiche/aggiorna-da-file?da=portale" className={buttonClass('secondary')}><RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Aggiorna da file')}</Link>}
+        info={<>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}{(counts.escluse ?? 0) > 0 && ` ${tr('Una pratica conta una volta: le righe «Non contate» sono in elenco, ma non nei numeri dei gruppi.')}`}</>}
+        actions={<Link to="/pratiche/aggiorna-da-file?da=portale" state={fromHere()} className={buttonClass('secondary')}><RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Aggiorna da file')}</Link>}
       />
       <div className="flex flex-wrap items-center gap-2">
         {groups.map((g) => (
@@ -257,9 +260,8 @@ export function PortalContractsPage() {
         <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Pratiche dal portale')} />
       </FilterBar>
       {linked.length > 0 && (
-        <div className="text-xs text-muted flex items-center gap-1">
+        <div className="text-xs text-muted">
           {tr('Ultimo aggiornamento:')} {linked.map((p) => (linked.length > 1 ? `${p.name} ${fmtDateTime(p.account!.lastSyncAt)}` : fmtDateTime(p.account!.lastSyncAt))).join(' · ')}
-          <InfoTip about={tr('Pratiche dal portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}{(counts.escluse ?? 0) > 0 && ` ${tr('Una pratica conta una volta: le righe «Non contate» sono in elenco, ma non nei numeri dei gruppi.')}`}</InfoTip>
         </div>
       )}
 
@@ -270,7 +272,7 @@ export function PortalContractsPage() {
 
       {toCheck > 0 && !error && (
         <Notice tone="warning" role="status" title={toCheck === 1 ? tr('1 riga da controllare') : tr('{{n}} righe da controllare', { n: toCheck })}>
-          <p className="mt-1">{tr('Sulla stessa fornitura c\'è già una pratica con il codice di un altro agente: può essere la stessa dopo un cambio di agente. Finché non rispondi non nasce una pratica nuova e il suo importo non si conta due volte.')}</p>
+          <p className="mt-1">{tr('Sulla stessa fornitura esiste già una pratica di un altro agente: scegli se è la stessa per evitare doppioni.')}</p>
         </Notice>
       )}
 

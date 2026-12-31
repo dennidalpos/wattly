@@ -165,7 +165,7 @@ function UserPanel({ user, roles, isAdmin, onClose, onSaved }: { user: UserRow |
           </Checkbox>
           {isAdmin && (
             <Checkbox checked={f.profileUnlocked} onChange={(e) => setF({ ...f, profileUnlocked: e.target.checked })} className="items-start sm:col-span-2">
-              <span>{tr('Può creare pratiche anche con profilo incompleto')}<span className="block text-muted">{tr('Permette all\'utente di creare pratiche e PDA anche se il profilo fiscale non è ancora completo.')}</span></span>
+              {tr('Può creare pratiche anche con profilo incompleto')}
             </Checkbox>
           )}
         </fieldset>
@@ -317,7 +317,7 @@ export function RolesPage() {
   return (
     <div className="space-y-3">
       {failed}
-      <p className="text-xs text-muted">{hasPortals ? tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.') : tr('Senza permessi un ruolo vede e gestisce solo i propri clienti e mandati. L\'Amministratore li ha sempre tutti.')}</p>
+      <p className="text-xs text-muted">{hasPortals ? tr('Senza permessi un ruolo vede solo i propri clienti, mandati e accessi portale.') : tr('Senza permessi un ruolo vede solo i propri clienti e mandati.')}</p>
       {!data.canEdit && <Notice>{tr('Puoi consultare i ruoli ma non cambiarli: solo un Amministratore li crea, li modifica e li elimina.')}</Notice>}
       <RolesSection roles={data.roles} permissions={data.permissions} canEdit={data.canEdit} />
     </div>

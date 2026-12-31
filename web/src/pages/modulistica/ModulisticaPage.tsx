@@ -323,7 +323,7 @@ export function ModulisticaPage() {
             <EmptyState title={tr('Storico vuoto')} description={tr('Le CTE scadute e i documenti ritirati dal fornitore arrivano qui da soli.')} />
           ) : (
             <EmptyState
-              title={tr('Archivio CTE e modulistica vuoto')}
+              title={tr('Nessun documento o CTE in archivio')}
               description={
                 canManage
                   ? hasPortals ? tr('Caricali con «Carica documento o CTE» oppure collega il portale dell\'agenzia.') : tr('Caricali con «Carica documento o CTE».')

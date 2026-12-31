@@ -91,7 +91,10 @@ export function TransfersPage() {
             </Select>
           </div>
           <Checkbox checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} className="items-start">
-            <span>{hasPortals ? tr('Anche mandati, codici, piani provvigionali, collegamenti e dati del portale. Non quando un agente lascia il team.') : tr('Anche mandati, codici, piani provvigionali e accessi salvati. Non quando un agente lascia il team.')}</span>
+            <span>
+              {hasPortals ? tr('Includi mandati, codici, piani e collegamenti portale') : tr('Includi mandati, codici, piani e accessi salvati')}
+              <span className="block text-muted">{tr('Solo per spostare un account, non quando un agente lascia il team.')}</span>
+            </span>
           </Checkbox>
           <Button type="submit">{tr('Trasferisci')}</Button>
         </div>

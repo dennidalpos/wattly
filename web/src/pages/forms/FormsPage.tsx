@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { choiceClass, PageSkeleton, useGuardedLink } from '../../components/ui';
 import { tr } from '../../i18n';
@@ -14,6 +14,7 @@ const FORMS = [
 /** Pratiche → Moduli da compilare: quale modulo dice l'indirizzo (`modulo=scheda`, altrimenti la PDA), con il cliente e la pratica già scelti. Senza PDA installate c'è solo la scheda. */
 export function FormsPage() {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const guardLink = useGuardedLink();
   const [withPda, setWithPda] = useState<boolean | null>(null);
   useEffect(() => {
@@ -35,7 +36,7 @@ export function FormsPage() {
           const active = sheet === (f.value === 'scheda');
           const to = linkTo(f.value);
           return (
-            <Link key={f.value} to={to} onClick={(e) => { if (!active) guardLink(e, to); }} aria-current={active ? 'true' : undefined} className={choiceClass(active, undefined, 'px-4 py-2.5')}>
+            <Link key={f.value} to={to} state={location.state} onClick={(e) => { if (!active) guardLink(e, to); }} aria-current={active ? 'true' : undefined} className={choiceClass(active, undefined, 'px-4 py-2.5')}>
               <span className="block text-sm font-semibold">{f.label}</span>
               <span className="block font-normal text-slate-700">{f.text}</span>
             </Link>
