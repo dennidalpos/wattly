@@ -177,7 +177,7 @@ export function SuppliersPage() {
             {tr('I miei fornitori')}
             <span className={`rounded px-1.5 py-0.5 text-[11px] ${!isOfficialTab ? 'bg-black/20 text-white' : 'bg-slate-200 text-slate-700'}`}>{activeCount}</span>
             {openDivergencesTotal > 0 && (
-              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950" title={tr('Divergenze con elenco ufficiale')}>
+              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900" title={tr('Divergenze con elenco ufficiale')}>
                 {openDivergencesTotal}
               </span>
             )}
@@ -236,7 +236,7 @@ export function SuppliersPage() {
                 <button
                   type="button"
                   onClick={() => setOnlyDivergent((v) => !v)}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded border text-xs font-semibold cursor-pointer transition ${onlyDivergent ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'}`}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded border text-xs font-semibold cursor-pointer transition ${onlyDivergent ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'}`}
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -417,7 +417,7 @@ function SupplierDivergences({ supplierId, canManage, onChanged }: { supplierId:
   const renderCard = (d: CatalogDivergence) => (
     <Notice key={`${d.kind}:${d.fingerprint}`} tone={d.acknowledged ? 'info' : d.severity === 'HIGH' ? 'error' : 'warning'} className="space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 grow basis-60 space-y-1">
           <div className="font-semibold flex flex-wrap items-center gap-1.5">
             {d.acknowledged ? <BellOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
             <span>{d.title}</span>

@@ -430,7 +430,7 @@ export function FilePreview({
         </div>
       </div>
 
-      <div className="relative flex-1 min-h-0 flex bg-slate-100">
+      <div className="relative flex-1 min-h-0 flex max-md:flex-col bg-slate-100">
         {pdf ? (
           <PdfInteractiveViewer
             src={viewUrl}
@@ -478,7 +478,7 @@ export function FilePreview({
               )}
 
         {ocrOpen && (
-          <aside className="w-72 max-w-[45%] shrink-0 border-l border-line bg-white flex flex-col min-h-0 text-xs">
+          <aside className="w-72 max-w-[45%] max-md:w-full max-md:max-w-none max-md:h-1/2 shrink-0 border-l max-md:border-l-0 max-md:border-t border-line bg-white flex flex-col min-h-0 text-xs">
             <div className="px-3 py-2 border-b border-line bg-head flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="font-semibold text-slate-900">{tr('Testo letto (OCR)')}</div>

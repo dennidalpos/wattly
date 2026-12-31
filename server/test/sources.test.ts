@@ -8,7 +8,7 @@ import { SOURCES, SOURCES_CHECKED_ON, SOURCE_SUBJECTS, textStatus } from '../../
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WEB = path.join(ROOT, 'web', 'src');
-const HOSTS = ['normattiva.it', 'arera.it', 'enasarco.it', 'gazzettaufficiale.it', 'agenziaentrate.gov.it', 'garanteprivacy.it', 'eur-lex.europa.eu'];
+const HOSTS = ['normattiva.it', 'arera.it', 'ilportaleofferte.it', 'enasarco.it', 'gazzettaufficiale.it', 'agenziaentrate.gov.it', 'garanteprivacy.it', 'eur-lex.europa.eu'];
 const entries = Object.entries(SOURCES);
 const day = /^\d{4}-\d{2}-\d{2}$/;
 

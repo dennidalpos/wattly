@@ -29,10 +29,10 @@ export const PARTS = [
   }).flatMap(([page, panels]) => panels.map((name) => `/impostazioni/${page}#${name}`))
 ];
 
-/** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola «portale». */
+/** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola «portale». Il Portale Offerte è un sito pubblico, non quello di un'agenzia: il suo nome non conta. */
 export const PORTAL_WORDS = `(() => {
   const found = new Set();
-  const keep = (text) => { for (const m of String(text || '').replace(/\\s+/g, ' ').matchAll(/.{0,50}portal[ei].{0,30}/gi)) found.add(m[0].trim()); };
+  const keep = (text) => { for (const m of String(text || '').replace(/\\s+/g, ' ').replace(/portale ?offerte/gi, '').matchAll(/.{0,50}portal[ei].{0,30}/gi)) found.add(m[0].trim()); };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style')) keep(walk.currentNode.textContent);
   for (const e of document.querySelectorAll('*')) for (const a of ['title', 'aria-label', 'placeholder', 'alt']) keep(e.getAttribute(a));

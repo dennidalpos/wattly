@@ -17,6 +17,7 @@ import {
   X,
   ZoomIn
 } from 'lucide-react';
+import { localDay } from '@shared/local-day';
 import { api, baseHeaders, request, saveAs } from '../../api/client';
 import { Button, Checkbox, Dialog, Field, IconButton, Input, Select, useToast } from '../ui';
 import { useSupportCapture } from '../support/SupportCaptureContext';
@@ -265,7 +266,7 @@ export function PdfComposerModal({
   const [onlyPractice, setOnlyPractice] = useState(Boolean(defaultContractId));
   const [contractId, setContractId] = useState<string>(defaultContractId ? String(defaultContractId) : '');
   const [category, setCategory] = useState('ALTRO');
-  const [fileName, setFileName] = useState(`Fascicolo_${new Date().toISOString().slice(0, 10)}.pdf`);
+  const [fileName, setFileName] = useState(`Fascicolo_${localDay()}.pdf`);
   const [maximized, setMaximized] = useState(false);
   const [sizeMode, setSizeMode] = useState<PageSizeMode>('lg');
   const [selected, setSelected] = useState<SelectedItem[]>(() => {

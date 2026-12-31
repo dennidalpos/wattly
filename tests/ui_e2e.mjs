@@ -600,14 +600,14 @@ try {
       await p.eval(`__t.choose(${mandante}, 'Mandante Uno')`);
       await p.see('Offerta 2');
       check(await p.eval("!__t.text().includes('Offerta 1 ')") && p.errors.length === 0, 'piani dal portale: offerte del mandante scelto', p.errors[0]);
-      // Scelte ricordate di un mandante non più mostrato: si apre il primo con tutte le sue offerte
+      // Scelte ricordate di un mandante non più mostrato: si aprono tutti i fornitori con tutte le offerte
       // (uscendo dalla pagina si salvano le scelte in attesa: le si cambia dopo)
       await p.goto(`${srv.base}/provvigioni`);
       await p.eval(`Promise.all([['gestore', 'Mandante Sparito'], ['profilo', 'Profilo Sparito']].map(([k, value]) =>
         fetch('/api/preferences/filter.commissions.' + k, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }) })))`);
       await p.goto(`${srv.base}/provvigioni/piani`);
-      await p.until(`${mandante}?.value === 'Mandante Due'`, 'primo mandante al posto di quello sparito');
-      check(await p.eval(`document.querySelector('select[aria-label="Profilo"]').value === '' && __t.text().includes('Offerta 3')`), 'piani dal portale: mandante e profilo ricordati ma spariti non svuotano la tabella');
+      await p.until(`${mandante}?.value === ''`, 'tutti i fornitori al posto di quello sparito');
+      check(await p.eval(`document.querySelector('select[aria-label="Profilo"]').value === '' && __t.text().includes('Offerta 2') && __t.text().includes('Offerta 3')`), 'piani dal portale: mandante e profilo ricordati ma spariti non svuotano la tabella');
       // Tabelle interne: le colonne scelte restano dopo il ricaricamento
       await p.goto(`${srv.base}/provvigioni`);
       const volumes = "[...document.querySelectorAll('main table')].find((x) => x.caption?.textContent === 'Per agenzia, mandato e fornitore')";
@@ -3737,6 +3737,25 @@ try {
           check(list === 'true,false' && top > 40 && top < 400 && over.length === 0, `fornitori a 375 px, ${who}: prima l'elenco, poi il fornitore scelto, e ritorno`, JSON.stringify([list, top, over]));
           await page.size(1920, 1080);
         }
+
+        // Dati diversi dall'elenco ARERA: sul telefono il testo tiene la larghezza e i pulsanti vanno sotto; il numero si legge anche nel tema scuro
+        const db = new DatabaseSync(path.join(dir, 'wattly.db'));
+        db.exec('PRAGMA busy_timeout = 5000;');
+        db.prepare("INSERT INTO supplier_catalog (commodity, vat_number, name, address, site, contacts, source_file, source_date, loaded_at, source, first_seen_at) VALUES ('POWER', '01234567897', 'VENDITORE UFFICIALE S.R.L.', 'Via Prova 1 - Verona', 'https://ufficiale.example.com', '', 'prova.csv', '2026-12-31', '2026-12-31T10:00:00.000Z', 'ARERA', '2026-12-31T10:00:00.000Z')").run();
+        db.close();
+        const differs = await E.call('POST', '/api/suppliers', { name: 'Diverso Prova', partitaIva: '01234567897', legalName: 'ALTRO NOME SRL', website: 'https://diverso.example.com' });
+        await p.size(390, 844, 1, true);
+        await p.goto(`${empty.base}/fornitori?fornitore=${differs.body.supplier?.id}`);
+        await p.see('Applica da ARERA');
+        const card = await p.eval("(() => { const b = __t.button('Applica da ARERA'), row = b.parentElement.parentElement; return [Math.round(row.firstElementChild.getBoundingClientRect().width / row.getBoundingClientRect().width * 100), document.documentElement.scrollWidth - innerWidth <= 1]; })()");
+        check(card[0] > 90 && card[1], 'divergenza ARERA a 390 px: testo a tutta larghezza, pulsanti sotto', card.join());
+        const faint = [];
+        for (const theme of ['light', 'dark', 'contrast']) {
+          await p.eval(`document.documentElement.dataset.theme = '${theme}'; true`);
+          await p.settled();
+          faint.push(...(await p.eval('__t.lowContrast()')).map((x) => `${theme}: ${x}`));
+        }
+        check(faint.length === 0, 'divergenza ARERA: testi leggibili nei temi chiaro, scuro e alto contrasto', faint.join('; '));
 
         check(p.errors.length === 0 && q.errors.length === 0, 'da una base vuota: nessun errore JavaScript', p.errors[0] || q.errors[0]);
       } finally {
