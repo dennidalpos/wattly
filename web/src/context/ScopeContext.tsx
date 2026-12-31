@@ -57,7 +57,7 @@ export function ScopeMenu() {
   const label = current ? originName(current) : tr('Tutti i mandati');
   return (
     <Menu label={tr('Mandato mostrato: {{name}}', { name: label })} variant={current ? 'secondary' : 'ghost'}
-      trigger={<><Layers className={`w-4 h-4 ${current ? 'text-brand' : ''}`} aria-hidden="true" /> <span className="max-lg:hidden max-w-40 truncate">{label}</span></>}>
+      trigger={<><Layers className={`w-4 h-4 ${current ? 'text-brand' : ''}`} aria-hidden="true" /> <span className="max-xl:hidden max-w-28 2xl:max-w-40 truncate">{label}</span></>}>
       {[null, ...choices].map((c) => {
         const active = (c?.key || '') === scope;
         return (

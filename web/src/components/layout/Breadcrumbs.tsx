@@ -64,13 +64,14 @@ export function Breadcrumbs({
             onClick={(e) => guardLink(e, backTarget.path)}
             title={tr('Torna a {{label}}', { label: backLabel })}
             aria-label={tr('Torna a {{label}}', { label: backLabel })}
-            className="size-6 inline-flex items-center justify-center rounded text-slate-600 hover:text-brand hover:bg-slate-100 shrink-0 focus-ring"
+            className="h-6 min-w-6 px-0.5 sm:px-0 sm:w-6 inline-flex items-center justify-center gap-1 rounded text-slate-600 hover:text-brand hover:bg-slate-100 shrink-0 focus-ring max-w-full"
           >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden text-xs truncate max-w-28">{backLabel}</span>
           </Link>
         )}
         {items.length > 0 && (
-          <ol className="flex items-center gap-1 min-w-0 overflow-hidden">
+          <ol className="max-sm:hidden flex items-center gap-1 min-w-0 overflow-hidden">
             {items.map((item, idx) => {
               const isAncestor = idx < items.length - 1;
               return (

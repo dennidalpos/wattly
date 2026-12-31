@@ -104,18 +104,18 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           aria-label={tr('Cerca')}
           aria-haspopup="dialog"
           aria-keyshortcuts="Control+K"
-          className="max-md:hidden w-40 lg:w-44 xl:w-56 shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
+          className="max-md:hidden w-32 lg:w-36 xl:w-44 2xl:w-56 shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0 text-left truncate">{tr('Cerca…')}</span>
-          <kbd className="shrink-0 whitespace-nowrap font-sans text-[11px] opacity-80 max-xl:hidden" aria-hidden="true">Ctrl K</kbd>
+          <kbd className="shrink-0 whitespace-nowrap font-sans text-[11px] opacity-80 max-2xl:hidden" aria-hidden="true">Ctrl K</kbd>
         </button>
 
         <div className="flex items-center gap-1.5 max-md:gap-0.5 shrink-0 max-md:[&_[popovertarget]]:px-1.5">
           <button type="button" onClick={onSearch} className={square} aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-4 h-4" aria-hidden="true" /></button>
           <AgentViewMenu />
           <ScopeMenu />
-          <Menu label={tr('Nuovo')} variant="secondary" trigger={<><Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-lg:hidden">{tr('Nuovo')}</span></>}>
+          <Menu label={tr('Nuovo')} variant="secondary" trigger={<><Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-xl:hidden">{tr('Nuovo')}</span></>}>
             <Item to="/clienti?nuovo=1" icon={UserPlus}>{tr('Cliente')}</Item>
             <Item to="/clienti/nuovo-da-documento" icon={FileUp}>{tr('Cliente da bolletta')}</Item>
             <Item to="/pratiche?nuova=1" icon={ClipboardPlus}>{tr('Pratica')}</Item>
@@ -133,7 +133,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           </button>
           <LookMenu />
           <AlertsMenu />
-          <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="max-xl:hidden max-w-28 2xl:max-w-36 truncate">{user.name}</span></>}>
+          <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="max-2xl:hidden max-w-36 truncate">{user.name}</span></>}>
             <div className="px-3 py-2 mb-1 border-b border-line text-xs">
               <div className="font-medium text-slate-900 truncate">{user.name}</div>
               {user.role !== user.name && <div className="text-muted truncate">{user.role}</div>}

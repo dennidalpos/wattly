@@ -71,7 +71,7 @@ export function AgentViewMenu() {
   const mine = String(user.id);
   return (
     <Menu label={tr('Dati mostrati: {{name}}', { name: label })} variant={view === mine ? 'ghost' : 'secondary'}
-      trigger={<><Users className={`w-4 h-4 ${view === mine ? '' : 'text-brand'}`} aria-hidden="true" /> <span className="max-lg:hidden max-w-40 truncate">{label}</span></>}>
+      trigger={<><Users className={`w-4 h-4 ${view === mine ? '' : 'text-brand'}`} aria-hidden="true" /> <span className="max-xl:hidden max-w-28 2xl:max-w-40 truncate">{label}</span></>}>
       {[{ key: mine, name: tr('Solo i miei') }, { key: 'all', name: tr('Tutti gli agenti') }, ...choices.map((c) => ({ key: String(c.id), name: c.fullName }))].map((c) => (
         <button key={c.key} type="button" aria-pressed={c.key === view} className={menuItemClass}
           onClick={(e) => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); void choose(c.key); }}>

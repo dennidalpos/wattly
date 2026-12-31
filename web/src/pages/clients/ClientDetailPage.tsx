@@ -238,7 +238,7 @@ export function ClientDetailPage() {
       {topBar?.title ? createPortal(
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="min-w-0 text-base md:text-lg font-semibold leading-tight text-slate-900 truncate" title={data.client.displayName}>{data.client.displayName}</h1>
-          <span className="max-xl:hidden text-xs text-muted truncate max-w-[34%]">
+          <span className="max-2xl:hidden text-xs text-muted truncate max-w-[34%]">
             <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
           </span>
         </div>,
@@ -258,7 +258,7 @@ export function ClientDetailPage() {
       {topBar?.tabs ? createPortal(tabBarEl, topBar.tabs) : tabBarEl}
 
       <div className="text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="xl:hidden text-muted">
+        <span className="2xl:hidden text-muted">
           <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
         </span>
         {shownPhone && <span><PhoneLinks value={shownPhone} client={{ clientId, name: data.client.displayName, consent: data.client, onLogged: () => void reload() }} /></span>}
