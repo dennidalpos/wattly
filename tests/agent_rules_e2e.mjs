@@ -175,8 +175,9 @@ try {
   const Proc = session(srv.base, UA);
   await Proc.login('proc_e2e', 'Provvisoria1', 'ProcRules2028');
   const procCl = (await Proc.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Proc', nome: 'Test' })).body.client;
-  for (const [m, amt] of [['01', 2000], ['02', 2000], ['03', 1500]]) {
-    await Proc.call('POST', '/api/contracts', { clientId: procCl.id, supplierId: s1.id, commodity: 'LUCE', status: 'PAGATO', signDate: `${year}-${m}-10`, commissionPaid: amt, paymentDate: `${year}-${m}-20` });
+  // Firme in tre mesi diversi già passati, qualunque sia il giorno della prova; i pagamenti sono dell'anno in corso
+  for (const [days, amt] of [[-5, 2000], [-40, 2000], [-75, 1500]]) {
+    await Proc.call('POST', '/api/contracts', { clientId: procCl.id, supplierId: s1.id, commodity: 'LUCE', status: 'PAGATO', signDate: localDay(days), commissionPaid: amt, paymentDate: `${year}-01-01` });
   }
   const procSt = (await Proc.call('GET', '/api/users/me/status')).body;
   check(procSt.warnings.some((w) => w.code === 'PROCACCIATORE_OVER_5000' && /INPS gestione separata/.test(w.message)) && procSt.warnings.some((w) => w.code === 'PROCACCIATORE_CONTINUOUS'), 'procacciatore senza P.IVA: avvisi INPS e continuità', JSON.stringify(procSt.warnings));

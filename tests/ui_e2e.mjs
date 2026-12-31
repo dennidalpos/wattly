@@ -1369,7 +1369,7 @@ try {
       // Fine del termine di 14 o 30 giorni dalla firma (20 giorni fa): può spostarsi al giorno lavorativo successivo
       const { withdrawalPeriod } = await import(pathToFileURL(path.join(APP, 'server', 'dist', 'shared', 'src', 'withdrawal.js')).href);
       const ends = (contactType, signDate = localDay(-20)) => withdrawalPeriod({ clientType: 'PRIVATE', contactType, signDate, status: 'ATTIVO' }).lastDay.split('-').reverse().join('/');
-      const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x)).map((x) => x.replace(/\\s*Diritto di ripensamento \\(Cod\\. consumo art\\. 52\\)$/, '').trim()).filter(Boolean).join(' ')`);
+      const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x) && !/per i privati il ripensamento è di|non si applica il diritto di ripensamento/.test(x)).map((x) => x.replace(/\\s*Diritto di ripensamento \\(Cod\\. consumo art\\. 52\\)$/, '').trim()).filter(Boolean).join(' ')`);
       const sheet = await p.eval("[...document.querySelectorAll('.app-topbar a, main a')].find((x) => x.textContent.includes('Scheda raccolta dati'))?.getAttribute('href')");
       check(sheet === `/pratiche/moduli?modulo=scheda&clientId=${id}&pratica=${(await card()).contracts[0].id}`, 'pratica in bozza: la Scheda raccolta dati si apre con i suoi valori', sheet);
       const notes = [await note()];
@@ -1380,6 +1380,7 @@ try {
       await p.choose('Stato', 'ATTIVO');
       notes.push(await note());
       await p.choose('Tipo di contatto', 'VISITA_RICHIESTA');
+      check(await p.eval(`${panel}.textContent.includes('per i privati il ripensamento è di 14 giorni')`), 'pratica: spiegazione sotto il tipo di contatto scelto');
       notes.push(await note());
       await p.choose('Tipo di contatto', 'UFFICIO');
       notes.push(await note());
