@@ -12,6 +12,7 @@ import {
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { clientCallbacks, finishCallback, recordContact } from '../services/clients/callbacks.js';
 import { contactWarnings } from '../services/clients/shared-contacts.js';
 import { contractOrigin, viewerOf } from '../services/clients/data-scope.js';
 import { moveClient, reassignClient } from '../services/clients/portfolio.js';
@@ -252,6 +253,7 @@ clientsRouter.get('/:id', async (req, res, next) => {
       supplyPoints: spRows,
       contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id)?.origin, fromPortal: Boolean(origins.get(c.id)?.fromPortal), portalName: origins.get(c.id)?.portalName ?? null })),
       timeline: tlRows,
+      callbacks: clientCallbacks(id),
       media: mdRows,
       expiryWarningDays: getSettings().expiryWarningDays,
       pdaAvailable: anyPdaUsable()
@@ -319,6 +321,14 @@ function timelineFields(b: Record<string, unknown>, previous: typeof timelineEve
   return { title, eventDate, description: text('description'), supplierName: text('supplierName'), offerCte: text('offerCte'), documentRef: text('documentRef') };
 }
 
+/** Id del cliente nell'indirizzo, solo se chi chiede può aprirlo. */
+async function clientIdOf(req: Request): Promise<number> {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) throw new HttpError(400, 'ID non valido');
+  if (!(await assertClientAccess(id, req.user!))) throw new HttpError(404, 'Cliente non trovato o accesso negato');
+  return id;
+}
+
 async function timelineEventOf(req: Request) {
   const [id, eventId] = [Number(req.params.id), Number(req.params.eventId)];
   if (!Number.isInteger(id) || !Number.isInteger(eventId)) throw new HttpError(400, 'ID non valido');
@@ -372,6 +382,24 @@ clientsRouter.post('/:id/timeline', async (req, res, next) => {
       .returning();
 
     res.status(201).json({ event: inserted[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Contatto dopo una telefonata o un messaggio: esito, nota e, se serve, il giorno in cui richiamare. */
+clientsRouter.post('/:id/contacts', async (req, res, next) => {
+  try {
+    res.status(201).json(recordContact(await clientIdOf(req), req.user!.id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.post('/:id/callbacks/:callbackId/done', async (req, res, next) => {
+  try {
+    finishCallback(await clientIdOf(req), Number(req.params.callbackId) || 0, req.user!.id);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

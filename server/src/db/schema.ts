@@ -353,8 +353,22 @@ export const timelineEvents = sqliteTable('timeline_events', {
   title: text('title').notNull(),
   description: text('description'),
   documentRef: text('document_ref'),
+  outcome: text('outcome'), // esito di un contatto: codici in shared/src/callbacks.ts
   createdByUserId: integer('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull()
+});
+
+/** Richiami di un cliente (versions.ts, versione 35): `eventId` è il contatto da cui nasce, `doneAt` vuoto = ancora da fare. */
+export const callbacks = sqliteTable('callbacks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  contractId: integer('contract_id').references(() => contracts.id, { onDelete: 'set null' }),
+  eventId: integer('event_id').references(() => timelineEvents.id, { onDelete: 'set null' }),
+  dueDate: text('due_date').notNull(),
+  createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: text('created_at').notNull(),
+  doneAt: text('done_at'),
+  doneBy: integer('done_by').references(() => users.id, { onDelete: 'set null' })
 });
 
 export const mediaFiles = sqliteTable('media_files', {

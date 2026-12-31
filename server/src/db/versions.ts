@@ -556,6 +556,33 @@ const MIGRATIONS: Migration[] = [
       const have = (sqlite.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).some((c) => c.name === 'locked_at');
       if (!have) sqlite.exec('ALTER TABLE sessions ADD COLUMN locked_at TEXT');
     }
+  },
+  {
+    version: 35,
+    name: 'Contact outcomes and callbacks',
+    up: () => {
+      const newCols: Array<[table: string, column: string, type: string]> = [
+        ['timeline_events', 'outcome', 'TEXT']
+      ];
+      for (const [table, column, type] of newCols) {
+        const have = (sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === column);
+        if (!have) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+      // L'indice unico tiene un solo richiamo aperto per cliente, e trova quelli aperti
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS callbacks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+        contract_id INTEGER REFERENCES contracts(id) ON DELETE SET NULL,
+        event_id INTEGER REFERENCES timeline_events(id) ON DELETE SET NULL,
+        due_date TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        done_at TEXT,
+        done_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_callbacks_open ON callbacks(client_id) WHERE done_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_callbacks_client ON callbacks(client_id)`);
+    }
   }
 ];
 

@@ -41,7 +41,7 @@ function AlertsMenu() {
       </>}
     >
       {n === 0 && <p className="px-3 py-2 text-xs text-muted">{tr('Nessun avviso.')}</p>}
-      {!!counts?.expiring && <Item to="/pratiche/scadenze?filter=due" icon={CalendarClock} tone="text-amber-700">{tr('Forniture da ricontattare')} <strong className="tabular-nums">{counts.expiring}</strong></Item>}
+      {!!counts?.expiring && <Item to="/pratiche/scadenze?filter=contact" icon={CalendarClock} tone="text-amber-700">{tr('Forniture da ricontattare')} <strong className="tabular-nums">{counts.expiring}</strong></Item>}
       {!!counts?.ko && <Item to={koLink(counts.koOnPortal)} icon={CircleX} tone="text-rose-700">{tr('Pratiche KO')} <strong className="tabular-nums">{counts.ko}</strong></Item>}
       {failed.map((p) => (
         <Item key={p.id} to="/portali/accessi" icon={AlertTriangle} tone="text-amber-700">

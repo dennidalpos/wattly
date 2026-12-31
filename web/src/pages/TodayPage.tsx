@@ -8,6 +8,7 @@ import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { useFromHere } from '../context/NavigationTrailContext';
 import { consentOf, ContactBar } from '../components/records/ContactLinks';
+import { finishCallback, outcomeLabel } from '../components/records/ContactOutcome';
 import type { FirstStep } from '@shared/first-steps';
 import { portalGroup } from '@shared/portal-rows';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
@@ -25,6 +26,9 @@ interface TodayData extends EndingRecordsData {
   koCount: number;
   koOnPortal: boolean;
   expiringCount: number;
+  /** Come `expiringCount`, senza le forniture rimandate da un richiamo. */
+  contactCount: number;
+  callbacks: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number; dueDate: string; contractId: number | null; commodity: string | null; fornitore: string | null; podPdr: string | null; outcome: string | null; note: string | null }>;
   changes: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; da: string; a: string; quando: string; origin: string }>;
   expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null; origin: string }>;
   expiredCount: number;
@@ -33,18 +37,19 @@ interface TodayData extends EndingRecordsData {
   cteExpiring: number;
 }
 
-function Section({ title, count, empty, children, link }: { title: string; count: number; empty: string; children: React.ReactNode; link?: { to: string; label: string } }) {
+function Section({ title, extra, count, empty, children, link }: { title: string; /** Sotto l'elenco, anche se è vuoto */ extra?: string | false; count: number; empty: string; children: React.ReactNode; link?: { to: string; label: string } }) {
   return (
     <section className={`${cardClass} overflow-hidden`}>
       <CardHeader title={title} count={count || undefined}
         actions={link && count > 0 && <Link to={link.to} className="text-xs font-medium text-brand tap-link hover:underline">{link.label}</Link>} />
       {count === 0 ? <p className="px-4 py-3 text-xs text-muted">{empty}</p> : <ScrollBox className="divide-y divide-line">{children}</ScrollBox>}
+      {extra && <p className="border-t border-line px-4 py-2 text-xs text-muted">{extra}</p>}
     </section>
   );
 }
 
-/** Riga di un elenco, cliccabile per intero. Se è stretta i contatti vanno sotto, così il nome si legge. */
-function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number }; to?: string | null; title: string; meta?: React.ReactNode; note?: string; tone?: string }) {
+/** Riga di un elenco, cliccabile per intero. Se è stretta i contatti vanno sotto, così il nome si legge; con un'`action` hanno una riga loro. */
+function Row({ to, title, meta, note, tone = 'text-muted', contact, action, onLogged }: { action?: React.ReactNode; onLogged?: () => void; contact?: { clientId: number; contractId?: number | null; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number }; to?: string | null; title: string; meta?: React.ReactNode; note?: string; tone?: string }) {
   const fromHere = useFromHere();
   const rows = meta ? '' : 'xl:row-span-2';
   return (
@@ -54,7 +59,7 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
         : <div className={`${rows} truncate font-medium text-slate-900`}>{title}</div>}
       {note && <span className={`justify-self-end tabular-nums xl:row-span-2 ${contact ? '' : 'xl:col-span-2'} ${tone}`}>{note}</span>}
       {meta && <div className="truncate text-muted xl:col-start-1 xl:row-start-2">{meta}</div>}
-      {contact && <span className="relative justify-self-end -mr-2 max-xl:col-start-2 max-xl:-mb-1 xl:col-start-3 xl:row-start-1 xl:row-span-2"><ContactBar clientId={contact.clientId} name={title} consent={consentOf(contact)} phone={contact.contactPhone} landline={contact.contactLandline} email={contact.contactEmail} /></span>}
+      {contact && <span className={`relative justify-self-end ${action ? '' : '-mr-2'} ${action ? 'max-xl:col-span-2 max-xl:row-start-3' : 'max-xl:col-start-2'} max-xl:-mb-1 xl:col-start-3 xl:row-start-1 xl:row-span-2 inline-flex items-center gap-x-2`}><ContactBar clientId={contact.clientId} contractId={contact.contractId} onLogged={onLogged} name={title} consent={consentOf(contact)} phone={contact.contactPhone} landline={contact.contactLandline} email={contact.contactEmail} />{action}</span>}
     </div>
   );
 }
@@ -114,6 +119,15 @@ export function TodayPage() {
     } catch (e) { toast.error((e as Error).message); }
   };
 
+  const finish = async (r: TodayData['callbacks'][number]) => {
+    try {
+      await finishCallback(r.clientId, r.id);
+      toast.success(tr('Richiamo segnato come fatto.'));
+      load();
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  const putOff = data ? data.expiringCount - data.contactCount : 0;
+
   const news = portals.flatMap((p) => {
     const r = p.job && p.job.status !== 'running' ? p.job.result.pratiche : undefined;
     return r && (r.statusChanges > 0 || r.createdContracts > 0) ? [{ id: p.id, name: p.name, finishedAt: p.job!.finishedAt, ...r }] : [];
@@ -156,14 +170,27 @@ export function TodayPage() {
           </StatRow>
 
           <div className="grid lg:grid-cols-2 items-start gap-4 *:min-w-0">
-            <Section title={tr('Da ricontattare')} count={data.expiringCount} empty={tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Apri Scadenze') }}>
-              {data.expiring.map((e) => (
-                <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} contact={e}
-                  meta={[`${tr(e.commodity)} ${e.fornitore}`, e.offerta, originName(e.origin)].filter(Boolean).join(' · ')}
-                  note={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
-                  tone={e.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
-              ))}
-            </Section>
+            <div className="space-y-4">
+              <Section title={tr('Richiami')} count={data.callbacks.length} empty={tr('Nessun richiamo da fare oggi.')}>
+                {data.callbacks.map((r) => (
+                  <Row key={r.id} to={`/clienti/${r.clientId}/cronologia`} title={r.cliente} contact={r} onLogged={load}
+                    action={<Button variant="link" className="max-md:p-2" aria-label={tr('Fatto: {{name}}', { name: r.cliente })} onClick={() => void finish(r)}>{tr('Fatto')}</Button>}
+                    meta={[r.fornitore && `${tr(r.commodity ?? '')} ${r.fornitore}`, outcomeLabel(r.outcome), r.note].filter(Boolean).join(' · ')}
+                    note={r.dueDate < data.today ? tr('arretrato dal {{date}}', { date: fmtDate(r.dueDate) }) : tr('oggi')}
+                    tone={r.dueDate < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
+                ))}
+              </Section>
+
+              <Section title={tr('Da ricontattare')} count={data.contactCount} empty={putOff ? tr('Nessuna fornitura da ricontattare adesso.') : tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=contact', label: tr('Apri Scadenze') }}
+                extra={putOff > 0 && (putOff === 1 ? tr('1 fornitura rimandata a un richiamo: è in Scadenze.') : tr('{{n}} forniture rimandate a un richiamo: sono in Scadenze.', { n: putOff }))}>
+                {data.expiring.map((e) => (
+                  <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} contact={{ ...e, contractId: e.id }} onLogged={load}
+                    meta={[`${tr(e.commodity)} ${e.fornitore}`, e.offerta, originName(e.origin)].filter(Boolean).join(' · ')}
+                    note={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
+                    tone={e.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
+                ))}
+              </Section>
+            </div>
 
             <div className="space-y-4">
               <Section title={tr('Pratiche KO')} count={data.koCount} empty={tr('Nessuna pratica KO.')} link={{ to: koLink(data.koOnPortal), label: tr('Vedi tutte') }}>
@@ -177,7 +204,7 @@ export function TodayPage() {
 
               <Section title={tr('Documenti d\'identità in scadenza')} count={data.docs.length} empty={tr('Nessun documento in scadenza.')}>
                 {data.docs.map((d) => (
-                  <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente} contact={d}
+                  <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente} contact={d} onLogged={load}
                     note={d.scadenza < data.today ? tr('scaduto {{scadenza}}', { scadenza: fmtDate(d.scadenza) }) : fmtDate(d.scadenza)} tone={d.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
                 ))}
               </Section>

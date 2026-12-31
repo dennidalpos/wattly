@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { isContactOutcome } from '../../../../shared/src/callbacks.js';
 import { issueKeyParts } from '../../../../shared/src/issues.js';
 import { DATA_DIR, PORTAL_FILES_DIR, sqlite, UPLOADS_DIR } from '../../db/connection.js';
 import { LATEST_VERSION } from '../../db/versions.js';
@@ -73,7 +74,9 @@ export const payloadSchema = z.object({
     ref, marketingSupplierSlug: some, data: row,
     supplyPoints: z.array(z.object({ ref, data: row })),
     contracts: z.array(z.object({ ref, spRef: refOrNone, supplierSlug: some, mandateRef: refOrNone, data: row })),
-    timelineEvents: z.array(z.object({ spRef: refOrNone, contractRef: refOrNone, eventDate: text, eventType: text, supplierName: some, offerCte: some, title: text, description: some, documentRef: some, createdAt: text })),
+    timelineEvents: z.array(z.object({ spRef: refOrNone, contractRef: refOrNone, eventDate: text, eventType: text, supplierName: some, offerCte: some, title: text, description: some, documentRef: some, outcome: some.transform((v) => (isContactOutcome(v) ? v : null)), createdAt: text })),
+    /** `eventRef`: posto del contatto in `timelineEvents`, da 1. Manca nei file delle prime versioni */
+    callbacks: z.array(z.object({ contractRef: refOrNone, eventRef: refOrNone, dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), createdAt: text, doneAt: some })).default([]),
     /** `ref`: la fornitura o la pratica di cui parla la chiave, che nel nome ha l'id di prima. Manca nei file delle prime versioni */
     acceptedIssues: z.array(z.object({ issueKey: text, acceptedAt: text, ref: refOrNone })),
     media: z.array(z.object({ spRef: refOrNone, contractRef: refOrNone, category: text, originalName: text, sizeBytes: size, issueDate: some, expiryDate: some, notes: some, createdAt: text, file }))
@@ -176,10 +179,14 @@ function profileOf(userId: number, withPortalPasswords: boolean, adminView: bool
       return { ref: j + 1, spRef: supplyRefs.get(Number(k.supply_point_id)), supplierSlug: supplier(k.supplier_id), mandateRef: mandateRefs.get(Number(k.mandate_id)), data: pick(k, contractCols) };
     });
     const about = (r: Row) => ({ spRef: supplyRefs.get(Number(r.supply_point_id)), contractRef: contractRefs.get(Number(r.contract_id))?.contract });
+    const events = of('timeline_events');
     return {
       ref: clientRef, marketingSupplierSlug: supplier(c.consenso_marketing_fornitore_id), data: pick(c, clientCols), supplyPoints, contracts,
-      timelineEvents: of('timeline_events').map((e) => ({
-        ...about(e), eventDate: e.event_date, eventType: e.event_type, supplierName: e.supplier_name, offerCte: e.offer_cte, title: e.title, description: e.description, documentRef: e.document_ref, createdAt: e.created_at
+      timelineEvents: events.map((e) => ({
+        ...about(e), eventDate: e.event_date, eventType: e.event_type, supplierName: e.supplier_name, offerCte: e.offer_cte, title: e.title, description: e.description, documentRef: e.document_ref, outcome: e.outcome, createdAt: e.created_at
+      })),
+      callbacks: of('callbacks').map((r) => ({
+        contractRef: about(r).contractRef, eventRef: events.findIndex((e) => e.id === r.event_id) + 1 || null, dueDate: r.due_date, createdAt: r.created_at, doneAt: r.done_at
       })),
       acceptedIssues: all('SELECT issue_key, accepted_at FROM accepted_issues WHERE client_id = ?', c.id).map((a) => {
         const k = issueKeyParts(String(a.issue_key));

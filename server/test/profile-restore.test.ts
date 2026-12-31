@@ -301,3 +301,48 @@ test('file di profilo di una versione precedente: senza dbVersion/ref, con colon
   const r26 = await restore(v26, { ...CREATE, newUsername: 'vecchia26' });
   assert.deepEqual(count(r26.targetUserId), FULL);
 });
+
+/** I richiami di Rossi, con il contatto e la pratica a cui portano. */
+const callbacksOf = (id: number) => rows(`SELECT r.due_date AS due, r.done_at IS NULL AS open, k.supplier_name AS contract, e.outcome, e.event_type AS type FROM callbacks r JOIN clients c ON c.id = r.client_id
+  LEFT JOIN contracts k ON k.id = r.contract_id LEFT JOIN timeline_events e ON e.id = r.event_id WHERE c.assigned_agent_id = ? ORDER BY r.due_date`, id).map((r) => Object.values(r));
+/** Un contatto con esito e un richiamo aperto per Rossi, più uno già fatto. */
+function withCallbacks(): number {
+  const rossi = Number(one("SELECT id FROM clients WHERE display_name = 'ROSSI ANNA'"));
+  const k1 = Number(one("SELECT id FROM contracts WHERE supplier_name = 'DI ROSSI'"));
+  const contact = add('timeline_events', { client_id: rossi, contract_id: k1, supply_point_id: null, event_date: '2026-02-01', event_type: 'CONTATTO', title: 'Telefonata', outcome: 'INTERESSATO', created_by_user_id: anna, created_at: '2026-02-01T09:00:00.000Z' });
+  add('callbacks', { client_id: rossi, contract_id: null, event_id: null, due_date: '2026-02-01', created_by: anna, created_at: '2026-01-20T09:00:00.000Z', done_at: '2026-02-01T09:00:00.000Z', done_by: anna });
+  add('callbacks', { client_id: rossi, contract_id: k1, event_id: contact, due_date: '2026-03-01', created_by: anna, created_at: '2026-02-01T09:00:00.000Z' });
+  return rossi;
+}
+const CALLBACKS = [['2026-02-01', 0, null, null, null], ['2026-03-01', 1, 'DI ROSSI', 'INTERESSATO', 'CONTATTO']];
+
+test('esiti e richiami: su un utente nuovo ritrovano contatto e pratica, unire due volte non li ripete', async () => {
+  withCallbacks();
+  const file = await exported(anna);
+  for (let i = 0; i < 2; i++) await restore(file);
+  assert.deepEqual(callbacksOf(anna), CALLBACKS);
+  // Fatto dopo l'esportazione: il file non lo riapre
+  sqlite.exec("UPDATE callbacks SET done_at = '2026-03-01T10:00:00.000Z'");
+  await restore(file);
+  assert.deepEqual(callbacksOf(anna).map((r) => r[1]), [0, 0]);
+  clear();
+  uno = portal('uno');
+  assert.deepEqual(callbacksOf((await restore(file, CREATE)).targetUserId), CALLBACKS);
+});
+
+test('unire un cliente che ha già un richiamo aperto: resta quello, l\'altro si tiene come fatto', async () => {
+  const rossi = withCallbacks();
+  const file = await exported(anna);
+  sqlite.exec('DELETE FROM callbacks');
+  add('callbacks', { client_id: rossi, contract_id: null, event_id: null, due_date: '2026-04-01', created_by: anna, created_at: '2026-02-20T09:00:00.000Z' });
+  await restore(file);
+  assert.deepEqual(callbacksOf(anna).map((r) => r.slice(0, 2)), [['2026-02-01', 0], ['2026-03-01', 0], ['2026-04-01', 1]]);
+});
+
+test('richiami: un file di prima non ne ha, un esito sconosciuto non entra', async () => {
+  withCallbacks();
+  const file = await exported(anna);
+  sqlite.exec('DELETE FROM callbacks; DELETE FROM timeline_events');
+  await restore(await forged(file, (p) => { for (const c of p.clients) { delete c.callbacks; for (const e of c.timelineEvents) if (e.outcome) e.outcome = 'ALTRO'; } }));
+  assert.deepEqual([callbacksOf(anna), one("SELECT outcome FROM timeline_events WHERE event_type = 'CONTATTO'")], [[], null]);
+});

@@ -20,6 +20,7 @@ import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './ClientC
 import { ClientMediaTab } from './ClientMediaTab';
 import { ClientSupplyTab } from './ClientSupplyTab';
 import { ClientTimelineTab } from './ClientTimelineTab';
+import type { ClientCallback } from '../../components/records/ContactOutcome';
 import { ClientIssues } from './ClientIssues';
 import { PageNotFound } from '../../components/layout/PageNotFound';
 import { useFromHere, useNavigationTrail } from '../../context/NavigationTrailContext';
@@ -37,6 +38,7 @@ interface ClientDetailResponse {
   supplyPoints: Array<Record<string, any>>;
   contracts: Array<Record<string, any>>;
   timeline: Array<Record<string, any>>;
+  callbacks: ClientCallback[];
   media: Array<Record<string, any>>;
   expiryWarningDays?: number;
   /** Falso senza moduli PDA installati: «Compila PDA» non c'è */
@@ -292,7 +294,7 @@ export function ClientDetailPage() {
         <ClientContractsTab key={clientId} clientId={clientId} client={data.client} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} warnDays={data.expiryWarningDays} withPda={data.pdaAvailable !== false} onChanged={reload} />
       </div>
       <div hidden={tab !== 'cronologia'}>
-        <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={reload} />
+        <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} callbacks={data.callbacks} supplyPoints={data.supplyPoints} onChanged={reload} />
       </div>
       {tab === 'allegati' && <ClientMediaTab clientId={clientId} media={data.media} supplyPoints={data.supplyPoints} contracts={data.contracts} suppliers={suppliers} onChanged={reload} />}
     </div>

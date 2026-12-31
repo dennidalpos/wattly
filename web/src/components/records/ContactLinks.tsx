@@ -34,7 +34,8 @@ export function EmailLink({ value, area = 'md:tap-link' }: { value?: string | nu
   return value.includes('@') ? <a href={`mailto:${value}`} title={value} className={`${LINK} ${area} max-w-full truncate align-bottom`}>{value}</a> : <>{value}</>;
 }
 
-export interface ContactTarget { clientId: number; name: string; consent: ConsentHolder; phone?: string | null; landline?: string | null; email?: string | null; onLogged?: () => void }
+/** `contractId`: la fornitura da cui si parte (Scadenze, Oggi), già scelta quando si registra il contatto. */
+export interface ContactTarget { clientId: number; contractId?: number | null; name: string; consent: ConsentHolder; phone?: string | null; landline?: string | null; email?: string | null; onLogged?: () => void }
 
 /** Telefonata da confermare perché manca il consenso: `log` chiede poi la nota in cronologia. */
 export interface PendingCall { href: string; log: boolean }

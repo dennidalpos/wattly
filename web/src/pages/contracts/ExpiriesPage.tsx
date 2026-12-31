@@ -6,16 +6,19 @@ import { useAuth } from '../../context/AuthContext';
 import { useAgentView } from '../../context/AgentViewContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { consentOf, ContactBar } from '../../components/records/ContactLinks';
+import { LastContact } from '../../components/records/ContactOutcome';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { EndingRecords, type EndingRecordsData } from '../../components/records/EndingRecords';
 import { OWN_FILTERS } from '../../components/layout/TabHub';
-import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../../components/ui';
+import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type DataColumn, type FilterDef, cardClass } from '../../components/ui';
 import { hasSource, sourceFilter } from '../../lib/contract-source';
 import { usePortal } from '../../context/PortalContext';
 import { daysUntil } from '../../lib/format';
 import { contractColumns, ContractEditPanel, type ContractRow } from './shared';
 import { BulkMandate } from './BulkMandate';
 import { tr } from '../../i18n';
+import { isPutOff } from '@shared/callbacks';
+import { localDay } from '@shared/local-day';
 
 /**
  * Ordine delle scadenze: da oggi in avanti la più vicina in alto; quelle già passate in fondo,
@@ -26,8 +29,11 @@ const expiryOrder = (c: ContractRow) => {
   return days >= 0 ? days : 100000 - days;
 };
 const columnsFor = (warnDays: number) => {
-  const all = contractColumns(warnDays);
-  return ['expiryDate', 'clientName', 'commodity', 'supplierName', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
+  const all: Array<DataColumn<ContractRow, ReturnType<typeof contractColumns>[number]['key'] | 'lastContact'>> = [...contractColumns(warnDays), {
+    key: 'lastContact', label: tr('Ultimo contatto'), className: 'whitespace-nowrap', sortValue: (c) => c.lastContactDate || '',
+    render: (c) => <LastContact date={c.lastContactDate} outcome={c.lastContactOutcome} callbackDate={c.callbackDate} />
+  }];
+  return ['expiryDate', 'clientName', 'commodity', 'supplierName', 'lastContact', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
     const col = all.find((c) => c.key === k)!;
     if (k === 'expiryDate') return { ...col, className: 'whitespace-nowrap', sortValue: expiryOrder };
     // Qui ci sono solo forniture attive o scadute: lo dice già la data
@@ -35,14 +41,15 @@ const columnsFor = (warnDays: number) => {
   });
 };
 
-type Range = '' | 'due' | '30' | '90' | 'expired';
+/** `contact`: da ricontattare adesso, gli stessi di Oggi e del menu; `due`: tutte quelle entro il preavviso, comprese le rimandate da un richiamo. */
+type Range = '' | 'contact' | 'due' | '30' | '90' | 'expired';
 
 /** Pratiche → Scadenze: solo le forniture attive o scadute con una data di scadenza. Il resto sta in Elenco. */
 export function ExpiriesPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('filter') || '';
-  const range = (['due', '30', '90', 'expired'].includes(asked) ? asked : '') as Range;
+  const range = (['contact', 'due', '30', '90', 'expired'].includes(asked) ? asked : '') as Range;
   const setRange = (r: Range) => setSearchParams(r ? { filter: r } : {}, { replace: true, state: OWN_FILTERS });
 
   const [contracts, setContracts] = useState<ContractRow[]>([]);
@@ -96,12 +103,13 @@ export function ExpiriesPage() {
 
   const inRange = useCallback((c: ContractRow, r: Range) => {
     const d = daysUntil(c.expiryDate) ?? 0;
-    return r === '' ? true : r === 'expired' ? d < 0 : r === 'due' ? d <= warnDays : d >= 0 && d <= Number(r);
+    return r === '' ? true : r === 'expired' ? d < 0 : r === 'due' ? d <= warnDays : r === 'contact' ? d <= warnDays && !isPutOff(c.expiryDate, c.callbackDate, localDay()) : d >= 0 && d <= Number(r);
   }, [warnDays]);
   const rows = useMemo(() => found.filter((c) => inRange(c, range)), [found, range, inRange]);
   const ranges: Array<{ key: Range; label: string }> = [
     { key: '', label: tr('Tutte') },
-    { key: 'due', label: tr('Da ricontattare') },
+    { key: 'contact', label: tr('Da ricontattare') },
+    { key: 'due', label: tr('Scadute o entro {{n}} giorni', { n: warnDays }) },
     { key: '30', label: tr('Entro 30 giorni') },
     { key: '90', label: tr('Entro 90 giorni') },
     { key: 'expired', label: tr('Già scadute') }
@@ -119,7 +127,7 @@ export function ExpiriesPage() {
             key={r.key || 'all'}
             type="button"
             aria-pressed={range === r.key}
-            title={r.key === 'due' ? tr('Già scadute o in scadenza entro {{n}} giorni', { n: warnDays }) : undefined}
+            title={r.key === 'contact' ? tr('Già scadute o in scadenza entro {{n}} giorni, senza quelle rimandate a un richiamo', { n: warnDays }) : undefined}
             onClick={() => setRange(r.key)}
             className={choiceClass(range === r.key)}
           >
@@ -148,7 +156,7 @@ export function ExpiriesPage() {
           bulkActions={(chosen, clear) => <BulkMandate ids={chosen.map((c) => c.id)} onDone={load} clear={clear} />}
           rowActions={(c) => (
             <span className="inline-flex max-md:flex-wrap items-center justify-end gap-x-2">
-              <ContactBar clientId={c.clientId} name={c.clientName} consent={consentOf(c)} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
+              <ContactBar clientId={c.clientId} contractId={c.id} onLogged={() => void load()} name={c.clientName} consent={consentOf(c)} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
               <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>
             </span>
           )}

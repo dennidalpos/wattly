@@ -84,8 +84,17 @@ export async function createDemoData(admin) {
   return { clients, suppliers, agency, viaAgency, direct };
 }
 
-/** Piani scritti a mano e qualche documento, uno già scaduto: solo per guardare le pagine, le prove non ne hanno bisogno. */
-export async function createDemoOffers(admin, { suppliers, viaAgency, direct }) {
+/** Piani scritti a mano, qualche documento, uno già scaduto, e tre contatti con i loro richiami: solo per guardare le pagine, le prove non ne hanno bisogno. */
+export async function createDemoOffers(admin, { clients, suppliers, viaAgency, direct }) {
+  const contacts = [
+    [clients[0], { outcome: 'INTERESSATO', description: 'Vuole confrontare il prezzo fisso', callbackDate: localDay() }],
+    [clients[2], { outcome: 'DA_RICHIAMARE', description: 'In ferie', callbackDate: localDay(6) }],
+    [clients[4], { outcome: 'NON_RISPONDE' }]
+  ];
+  for (const [client, body] of contacts) {
+    const r = await admin.call('POST', `/api/clients/${client.id}/contacts`, { title: 'Telefonata', ...body });
+    if (r.status >= 300) throw new Error(`contatto: ${r.status} ${JSON.stringify(r.body)}`);
+  }
   const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
   const plans = [
     [viaAgency, suppliers[0], { offerName: OFFERS[0], clientType: 'PRIVATE', commodity: 'LUCE', amount: 70 }],

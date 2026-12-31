@@ -348,8 +348,17 @@ function addProfile(payload: ProfilePayload, userId: number, warnings: Set<strin
     const about = (x: { spRef: number | null; contractRef: number | null }) => ({ supply_point_id: supplyIds.get(x.spRef!), contract_id: contractAt(c.ref, x.contractRef) });
 
     addMissing('timeline_events', parent, c.timelineEvents.map((e) => ({ e, row: {
-      event_date: e.eventDate, event_type: e.eventType, supplier_name: e.supplierName, offer_cte: e.offerCte, title: e.title, description: e.description, document_ref: e.documentRef, created_at: e.createdAt
+      event_date: e.eventDate, event_type: e.eventType, supplier_name: e.supplierName, offer_cte: e.offerCte, title: e.title, description: e.description, document_ref: e.documentRef, outcome: e.outcome, created_at: e.createdAt
     } as Row })), [by('created_at', 'event_type', 'event_date', 'title')], ({ e }) => ({ ...about(e), created_by_user_id: userId }));
+    // Al massimo un richiamo aperto per cliente: se qui ce n'è già uno resta quello, e quello del file entra come fatto
+    const contactOf = (n: number | null) => {
+      const e = n ? c.timelineEvents[n - 1] : undefined;
+      return e ? all('SELECT id FROM timeline_events WHERE client_id = ? AND created_at = ? AND event_type = ? AND event_date = ? AND title = ? LIMIT 1', id, e.createdAt, e.eventType, e.eventDate, e.title)[0]?.id : null;
+    };
+    addMissing('callbacks', parent, c.callbacks.map((r) => ({ r, row: { due_date: r.dueDate, created_at: r.createdAt } as Row })), [by('created_at', 'due_date')], ({ r }) => {
+      const open = !r.doneAt && !all('SELECT 1 FROM callbacks WHERE client_id = ? AND done_at IS NULL', id).length;
+      return { contract_id: contractAt(c.ref, r.contractRef), event_id: contactOf(r.eventRef), created_by: userId, done_at: open ? null : r.doneAt ?? now, done_by: open ? null : userId };
+    });
     added.mediaFiles += addMissing('media_files', parent, c.media.filter((m) => m.file).map((m) => ({ m, row: { ...document(m), issue_date: m.issueDate } as Row })), SAME_FILE,
       ({ m }) => ({ ...about(m), stored_path: place(UPLOADS_DIR, m.file, [String(id)], cleanFileName(m.originalName)), uploaded_by_user_id: userId }));
 

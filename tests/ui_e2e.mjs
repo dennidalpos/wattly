@@ -546,7 +546,7 @@ try {
       const inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
       const shown = [await badge('/pratiche/scadenze'), await badge('/pratiche')];
       check(shown.join() === inMenu, 'menu: la voce Pratiche porta i numeri delle sue linguette', `${inMenu} | ${shown.join()}`);
-      check(shown[0] === `Forniture da ricontattare: ${today.expiringCount}` && shown[1] === `Pratiche KO: ${today.koCount}`, 'menu: contatori uguali a Oggi', shown.join(', '));
+      check(shown[0] === `Forniture da ricontattare: ${today.contactCount}` && shown[1] === `Pratiche KO: ${today.koCount}`, 'menu: contatori uguali a Oggi', shown.join(', '));
       // Ctrl+K, parole in ordine inverso, Invio sul primo risultato
       const target = clients.find((x) => x.clientType === 'PRIVATE');
       await p.press('k', { ctrl: true });
@@ -2333,11 +2333,11 @@ try {
       await p.settled();
       check(await due() === '?filter=90,GAS,zzz', 'scadenze: cambiare periodo lascia gli altri filtri', await due());
       await alert(p, 'Forniture da ricontattare');
-      check(await due() === '?filter=due,,', 'scadenze: l\'avviso mostra tutto ciò che promette', await due());
+      check(await due() === '?filter=contact,,', 'scadenze: l\'avviso mostra tutto ciò che promette', await due());
       await p.eval("__t.choose(document.querySelector('main select[aria-label=\"Fornitura\"]'), 'LUCE')");
       await p.settled();
       await alert(p, 'Forniture da ricontattare');
-      check(await due() === '?filter=due,,', 'scadenze: stesso avviso una seconda volta', await due());
+      check(await due() === '?filter=contact,,', 'scadenze: stesso avviso una seconda volta', await due());
       check(a.errors.length === 0 && p.errors.length === 0, 'link con filtri: nessun errore JavaScript', a.errors[0] || p.errors[0]);
     }),
 
@@ -2654,7 +2654,7 @@ try {
       // Cronologia: tutti i tipi che il programma scrive e una riga quando non c'è nulla da mostrare
       await p.goto(`${srv.base}/clienti/${firm.id}/cronologia`);
       const types = await p.eval("[...__t.field('Tipo di evento').options].map((o) => o.value).filter(Boolean).sort().join()");
-      check(types === 'AGGIORNAMENTO_PORTALE,ATTIVAZIONE,KO,NOTA,PAGAMENTO,PDF_GENERATO,PDF_IMPORTATO,SUBENTRO,SWITCH_FIRMATO,VOLTURA', 'cronologia: nel filtro tutti i tipi di evento', types);
+      check(types === 'AGGIORNAMENTO_PORTALE,ATTIVAZIONE,CONTATTO,KO,NOTA,PAGAMENTO,PDF_GENERATO,PDF_IMPORTATO,SUBENTRO,SWITCH_FIRMATO,VOLTURA', 'cronologia: nel filtro tutti i tipi di evento', types);
       const says = (text) => p.until(`__t.text().includes('${text}')`, text, 4000).then(() => true, () => false);
       await p.choose('Tipo di evento', 'NOTA');
       await p.choose('Tipo di evento', 'PDF_GENERATO');
@@ -4208,7 +4208,7 @@ try {
       await p.signIn(srv.base, 'portali', PASSWORD);
       check(await p.eval("!document.querySelector('.app-topbar').textContent.includes('Portale') && !!document.querySelector('.app-topbar [aria-keyshortcuts]') && !document.querySelector('.app-sidebar select')"), 'barra: ricerca al posto del portale, lingua fuori dal menu laterale');
       const today = (await own.call('GET', '/api/dashboard/today')).body;
-      const lines = (today.expiringCount ? 1 : 0) + (today.koCount ? 1 : 0) + 1;
+      const lines = (today.contactCount ? 1 : 0) + (today.koCount ? 1 : 0) + 1;
       await p.click('button', `Avvisi: ${lines}`);
       await p.until("document.querySelector('.app-topbar [popover]:popover-open')?.textContent.includes('Portale Beta')", 'avvisi aperti');
       const alerts = await p.eval("document.querySelector('.app-topbar [popover]:popover-open').textContent");
@@ -4550,7 +4550,7 @@ try {
       await p.fill('Nota (facoltativa)', 'Richiamare lunedì');
       await p.click('button', 'Registra in cronologia');
       await p.until("!document.querySelector('dialog[open]')", 'nota registrata');
-      check((await events())[0]?.description === 'Richiamare lunedì', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
+      check((await events())[0]?.description === 'Richiamare lunedì' && (await events())[0]?.eventType === 'CONTATTO', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
       // Portali e mandati: la scelta filtra le pagine, si vede e si toglie; il server rifiuta una scelta scritta male
       // «Senza mandato» si può scegliere solo se c'è una pratica senza mandato
       const loose = (await A.call('POST', '/api/contracts', { clientId: person.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'CHIUSO' })).body.contract;
@@ -4796,6 +4796,61 @@ try {
     await p.goto(`${srv.base}/clienti`);
     await p.until("!!document.querySelector('main tbody tr') || __t.text().includes('Nessun cliente con questa ricerca')", 'Clienti: elenco filtrato');
     check(await p.eval("__t.text().includes('≤ 100gg') && !!document.querySelector('main tbody')?.textContent.includes('PREAVVISO LUNGO')"), 'Clienti: filtro delle scadenze ed etichetta seguono il preavviso');
+
+    // Una telefonata da Scadenze con un richiamo: la fornitura esce da Da ricontattare, resta in Scadenze con la data, e torna in Oggi quel giorno
+    const caller = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'RICHIAMO', nome: 'IDA', cellulare: '333 5554443', consensoMarketing: true })).body.client;
+    await S.call('POST', '/api/contracts', { clientId: caller.id, supplierName: 'BETA GAS', commodity: 'GAS', operationType: 'SWITCH', status: 'ATTIVO', expiryDate: localDay(50) });
+    const noDial = () => p.eval("document.addEventListener('click', (e) => { if (e.target.closest('a[href^=\"tel:\"]')) e.preventDefault(); }, true); true");
+    const section = (title) => `[...document.querySelectorAll('main section')].find((s) => s.querySelector('h2')?.textContent.trim() === '${title}')`;
+    const chips = () => p.eval("[...document.querySelectorAll('main [role=group][aria-label=\"Periodo di scadenza\"] button')].slice(0, 3).map((b) => b.textContent.trim().split(' ').at(-1)).join()");
+    const fits = () => p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1');
+    const callOn = (day) => p.eval(`(() => { const e = __t.field('Richiamare il (facoltativo)'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '${day}'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const shut = "!document.querySelector('dialog[open]')";
+    await p.goto(`${srv.base}/pratiche/scadenze?filter=contact`);
+    await p.until("document.querySelectorAll('main tbody tr').length === 2", 'due da ricontattare');
+    check(await chips() === '2,2,2', 'richiami: prima, tutte da ricontattare', await chips());
+    await noDial();
+    await p.click('link', 'Chiama: RICHIAMO');
+    await p.until("!!__t.field('Fornitura (facoltativa)')?.value", 'fornitura già scelta');
+    check(await p.eval("__t.field('Fornitura (facoltativa)').selectedOptions[0].textContent.includes('BETA GAS')"), 'richiami: da Scadenze la fornitura è già scelta');
+    await p.click('button', 'Registra in cronologia');
+    await p.see('Scegli com\'è andata la telefonata.');
+    await p.click('button', 'Da richiamare');
+    await p.fill('Nota (facoltativa)', 'Decide il marito');
+    await callOn(localDay(7));
+    await p.click('button', 'Registra in cronologia');
+    await p.until(shut, 'contatto registrato');
+    await p.until("document.querySelectorAll('main tbody tr').length === 1", 'una sola da ricontattare');
+    check(await chips() === '2,1,2', 'richiami: esce da Da ricontattare e resta tra le scadenze', await chips());
+    await p.click('button', 'Scadute o entro 100 giorni');
+    const itDay = (d) => d.split('-').reverse().join('/');
+    await p.until(`[...document.querySelectorAll('main tbody tr')].some((r) => r.textContent.includes('RICHIAMO IDA') && r.textContent.includes('Da richiamare') && r.textContent.includes('richiamo il ${itDay(localDay(7))}'))`, 'ultimo contatto e richiamo in Scadenze');
+    check(await fits(), 'richiami: Scadenze sta nello schermo');
+    await p.goto(`${srv.base}/`);
+    await p.until(`!!${section('Da ricontattare')}`, 'Oggi');
+    check(await p.eval(`!${section('Da ricontattare')}.textContent.includes('RICHIAMO IDA') && ${section('Da ricontattare')}.textContent.includes('1 fornitura rimandata a un richiamo') && !${section('Richiami')}.textContent.includes('RICHIAMO IDA')`), 'richiami: Oggi dice che una fornitura è rimandata e non la elenca');
+    // Di nuovo al telefono, dalla scheda: il richiamo aperto si vede, e uno per oggi lo sostituisce
+    await p.goto(`${srv.base}/clienti/${caller.id}/cronologia`);
+    await p.see(`Da richiamare il ${itDay(localDay(7))}`);
+    await noDial();
+    await p.click('link', 'Chiama: RICHIAMO');
+    await p.see(`Segna come fatto il richiamo del ${itDay(localDay(7))}`);
+    check(await p.eval("!document.querySelector('dialog[open] input[type=checkbox]').checked"), 'richiami: uno futuro non è già segnato come fatto');
+    await p.click('button', 'Interessato');
+    await callOn(localDay());
+    await p.see(`Sostituisce il richiamo del ${itDay(localDay(7))}.`);
+    await p.click('button', 'Registra in cronologia');
+    await p.until(shut, 'secondo contatto registrato');
+    await p.see(`Da richiamare il ${itDay(localDay())}`);
+    for (const [width, height] of [[390, 844], [1920, 1080]]) {
+      await p.size(width, height, 1, width === 390);
+      await p.goto(`${srv.base}/`);
+      await p.until(`${section('Richiami')}?.textContent.includes('RICHIAMO IDA')`, 'richiamo di oggi');
+      check(await fits() && await p.eval(`${section('Richiami')}.textContent.includes('Interessato') && ${section('Da ricontattare')}.textContent.includes('RICHIAMO IDA')`), `richiami a ${width} px: in Oggi con l'ultimo esito, e di nuovo tra quelli da ricontattare`);
+    }
+    await p.click('button', 'Fatto: RICHIAMO');
+    await p.until(`!${section('Richiami')}.textContent.includes('RICHIAMO IDA')`, 'richiamo tolto da Oggi');
+    check((await S.call('GET', `/api/clients/${caller.id}`)).body.callbacks.every((r) => r.doneAt), 'richiami: segnato come fatto');
     await A.call('PUT', '/api/settings', { expiryWarningDays: days });
     check(p.errors.length === 0, 'preavviso: nessun errore JavaScript', p.errors[0]);
   });

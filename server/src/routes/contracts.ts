@@ -18,6 +18,7 @@ import { getMandate, resolveContractMandate } from '../services/suppliers/mandat
 import { endingMandates, endingRecordFiles, ruleSourcesInfo, territorialSources } from '../services/suppliers/supplier-info.js';
 import { contractPortalName, reversedContracts } from '../services/contracts/commissions.js';
 import { findPlan } from '../services/contracts/mandate-plans.js';
+import { lastContactId } from '../services/clients/callbacks.js';
 import { NOT_RENEWED, renewedIds } from '../services/contracts/renewals.js';
 import { getSettings } from '../services/system/settings.js';
 import { latestBillDate } from '../services/documents/bill-date.js';
@@ -84,14 +85,14 @@ contractsRouter.get('/', (req, res) => {
   if (commodity) { where.push('c.commodity = ?'); params.push(commodity); }
   if (priceType) { where.push('c.price_type = ?'); params.push(priceType); }
   if (onlyExpiring) { where.push('c.expiry_date IS NOT NULL'); }
-  // Stesso criterio di "Clienti da ricontattare" in Oggi: scadute o in scadenza entro i giorni di preavviso
+  // Stesso criterio di «Scadenze entro N giorni» in Oggi, comprese quelle rimandate da un richiamo: scadute o in scadenza entro i giorni di preavviso
   if (onlyDue) {
     where.push("c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')");
     params.push(localDay(getSettings().expiryWarningDays));
   }
   // Scadenze: solo forniture in corso o scadute con una data di scadenza
   if (onlySchedule) where.push("c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')");
-  // Da ricontattare e Scadenze non mostrano le forniture già rinnovate; l'elenco normale sì
+  // Scadenze entro N giorni e Scadenze non mostrano le forniture già rinnovate; l'elenco normale sì
   if (onlyDue || onlySchedule) { where.push(NOT_RENEWED); params.push(JSON.stringify(renewedIds())); }
   if (onlyPending) { where.push("c.expiry_date IS NULL AND c.is_indefinite = 0 AND c.status NOT IN ('KO','CHIUSO','SUPERATO')"); }
   if (q) {
@@ -116,11 +117,12 @@ contractsRouter.get('/', (req, res) => {
               c.commission_expected as commissionExpected, c.commission_paid as commissionPaid,
               c.payment_date as paymentDate, c.commission_reversed as commissionReversed, c.reversal_date as reversalDate, c.contact_type as contactType, c.early_execution as earlyExecution, c.summary_sheet_date as summarySheetDate, c.contract_copy_date as contractCopyDate, c.notes,
               cl.display_name as clientName, cl.client_type as clientType, ${CONTACT_COLUMNS},
-              sp.code as podPdr, u.full_name as agentName, ${SUPPLY_ADDRESS_COLUMNS}
+              sp.code as podPdr, u.full_name as agentName, ${SUPPLY_ADDRESS_COLUMNS}${onlySchedule ? ', lc.event_date as lastContactDate, lc.outcome as lastContactOutcome, r.due_date as callbackDate' : ''}
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id
        LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
        LEFT JOIN users u ON c.assigned_agent_id = u.id
+       ${onlySchedule ? `LEFT JOIN callbacks r ON r.client_id = c.client_id AND r.done_at IS NULL LEFT JOIN timeline_events lc ON lc.id = ${lastContactId('c.client_id')}` : ''}
        WHERE ${where.join(' AND ')}
        ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC, c.sign_date DESC, c.id DESC`
     )

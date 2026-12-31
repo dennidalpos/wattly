@@ -2,8 +2,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
-import { fmtDate } from '../../lib/format';
-import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox, EmptyState } from '../../components/ui';
+import { finishCallback, OutcomeBadge, type ClientCallback } from '../../components/records/ContactOutcome';
+import { fmtDate, fmtDayOf } from '../../lib/format';
+import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox, EmptyState, Notice } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
@@ -14,11 +15,11 @@ type Row = Record<string, any>;
 const EVENT_TYPES: Array<[string, string]> = [
   ['SWITCH_FIRMATO', tr('Switch firmato')], ['VOLTURA', tr('Voltura')], ['SUBENTRO', tr('Subentro')], ['ATTIVAZIONE', tr('Attivazione')],
   ['PAGAMENTO', tr('Pagamento')], ['KO', tr('KO')], ['AGGIORNAMENTO_PORTALE', tr('Aggiornamento dal portale')],
-  ['PDF_GENERATO', tr('PDF generato')], ['PDF_IMPORTATO', tr('PDF importato')], ['NOTA', tr('Nota')]
+  ['PDF_GENERATO', tr('PDF generato')], ['PDF_IMPORTATO', tr('PDF importato')], ['CONTATTO', tr('Contatto')], ['NOTA', tr('Nota')]
 ];
 
 /** Scheda cliente → Cronologia: eventi filtrabili e nota manuale. */
-export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged }: { clientId: number; timeline: Row[]; supplyPoints: Row[]; onChanged: () => Promise<void> | void }) {
+export function ClientTimelineTab({ clientId, timeline, callbacks, supplyPoints, onChanged }: { clientId: number; timeline: Row[]; callbacks: ClientCallback[]; supplyPoints: Row[]; onChanged: () => Promise<void> | void }) {
   const [tlFilterSp, setTlFilterSp] = useState('');
   const [tlSearch, setTlSearch] = useState('');
   const [tlType, setTlType] = useState('');
@@ -73,6 +74,15 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
     } catch (ex) { toast.error((ex as Error).message); }
   };
 
+  const planned = callbacks.find((c) => !c.doneAt);
+  const finish = async (id: number) => {
+    try {
+      await finishCallback(clientId, id);
+      toast.success(tr('Richiamo segnato come fatto.'));
+      await onChanged();
+    } catch (ex) { toast.error((ex as Error).message); }
+  };
+
   const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true); setErr(null);
@@ -115,10 +125,19 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
             </>
           }
         />
+        {planned && (
+          <Notice tone={planned.dueDate <= localDay() ? 'warning' : 'info'} className="m-4 mb-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{tr('Da richiamare il {{date}}', { date: fmtDate(planned.dueDate) })}</span>
+              <Button variant="link" onClick={() => void finish(planned.id)}>{tr('Segna come fatto')}</Button>
+            </div>
+          </Notice>
+        )}
         {filteredTimeline.length === 0 ? <EmptyState title={timeline.length === 0 ? tr('Ancora nessun evento in cronologia') : tr('Nessun evento con questi filtri')} /> : <ScrollBox height="lg" className="p-5">
           <div className="relative pl-6 border-l-2 border-line space-y-5">
-            {filteredTimeline.map((ev) => (
-              <div key={ev.id} className="relative">
+            {filteredTimeline.map((ev) => {
+              const callback = callbacks.find((c) => c.eventId === ev.id);
+              return <div key={ev.id} className="relative">
                 <span className={`absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-white ${
                   ev.eventType === 'KO' ? 'bg-rose-500' :
                   ev.eventType === 'PAGAMENTO' || ev.eventType === 'ATTIVAZIONE' ? 'bg-emerald-500' :
@@ -127,6 +146,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{fmtDate(ev.eventDate)}</span>
                   <span className="font-semibold text-slate-900">{titleOf(ev)}</span>
+                  <OutcomeBadge code={ev.outcome} />
                   {ev.offerCte && <span className="px-2 py-0.5 rounded bg-sky-50 text-brand font-medium">{tr('CTE:')} {ev.offerCte}</span>}
                   <span className="ml-auto">
                     <IconButton onClick={() => void startEdit(ev)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: titleOf(ev) })}><Pencil className="w-3.5 h-3.5" /></IconButton>
@@ -135,8 +155,9 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                 </div>
                 {ev.description && <p className="text-xs text-slate-600 mt-1">{ev.description}</p>}
                 {ev.documentRef && <div className="text-xs text-muted mt-0.5">{tr('Rif. documento:')} {ev.documentRef}</div>}
-              </div>
-            ))}
+                {callback && <div className="text-xs text-muted mt-0.5">{callback.doneAt ? tr('Richiamo del {{date}}, chiuso il {{done}}', { date: fmtDate(callback.dueDate), done: fmtDayOf(callback.doneAt) }) : tr('Richiamo il {{date}}', { date: fmtDate(callback.dueDate) })}</div>}
+              </div>;
+            })}
           </div>
         </ScrollBox>}
       </div>

@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, ExternalLink } from 'lucide-react';
 import { channelHref, clientMessage, needsConsentWarning, type Channel, type MessageKind } from '@shared/contact';
-import { api } from '../../api/client';
+import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { copyText } from '../../lib/clipboard';
+import { fmtDate } from '../../lib/format';
 import { categoryLabel } from '../files/Attachments';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { CHANNEL_NAME, channelMissing, ContactContext, type ContactTarget, type PendingCall } from './ContactLinks';
-import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, SidePanel, Textarea, usePanelClose, useToast } from '../ui';
+import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, Select, SidePanel, Textarea, usePanelClose, useToast } from '../ui';
 import { useDownload } from '../files/useDownload';
+import { OUTCOMES, type ClientCallback } from './ContactOutcome';
 import { SourceLink } from './SourceLink';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
@@ -60,34 +62,85 @@ function FilePicker({ media, chosen, toggle }: { media: Row[]; chosen: FileChoic
   );
 }
 
-/** Dopo aver aperto il canale: la nota in cronologia si scrive solo se l'utente lo vuole. */
+/** Pratiche che si possono indicare: non quelle già finite. */
+const OVER = ['KO', 'CHIUSO', 'SUPERATO'];
+
+/** Dopo aver aperto il canale: il contatto si registra in cronologia solo se l'utente lo vuole. L'esito è obbligatorio dopo una telefonata, non dopo un messaggio appena scritto. */
 function LogStep({ target, channel, about, files, onEdited, onSkip, onClose }: { target: ContactTarget; channel: Channel | 'call'; about: string; files: string[]; onEdited: (edited: boolean) => void; onSkip: () => void; onClose: () => void }) {
   const toast = useToast();
-  const [note, setNote] = useState('');
+  const call = channel === 'call';
+  const today = localDay();
+  const [form, setForm] = useState({ note: '', outcome: '', callbackDate: '' });
+  const [contractId, setContractId] = useState(target.contractId ? String(target.contractId) : '');
+  const [data, setData] = useState<(ClientData & { callbacks: ClientCallback[] }) | null>(null);
+  const [finish, setFinish] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<FieldError | null>(null);
+  const planned = data?.callbacks.find((c) => !c.doneAt);
+  useEffect(() => {
+    // Senza questi dati il contatto si registra lo stesso: restano fuori la fornitura e il richiamo già aperto
+    api<ClientData & { callbacks: ClientCallback[] }>(`/api/clients/${target.clientId}`).then((d) => {
+      setData(d);
+      setFinish(d.callbacks.some((c) => !c.doneAt && c.dueDate <= localDay()));
+    }).catch(() => {});
+  }, [target.clientId]);
   // Detto mentre si scrive, non dopo: un Esc subito dopo l'ultima lettera deve già chiedere
-  const write = (text: string) => { setNote(text); onEdited(text.trim() !== ''); };
+  const write = (change: Partial<typeof form>) => {
+    const next = { ...form, ...change };
+    setForm(next);
+    onEdited(Object.values(next).some((v) => v.trim() !== ''));
+  };
   useEffect(() => () => onEdited(false), [onEdited]);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    if (call && !form.outcome) { setErr({ field: 'outcome', text: tr('Scegli com\'è andata la telefonata.') }); return; }
+    setBusy(true); setErr(null);
     try {
-      const title = channel === 'call' ? tr('Telefonata') : `${CHANNEL_NAME[channel]}: ${about}`;
-      const description = [note.trim(), files.length > 0 && tr('File: {{files}}', { files: files.join(', ') })].filter(Boolean).join('\n');
-      await api(`/api/clients/${target.clientId}/timeline`, { method: 'POST', body: JSON.stringify({ title, description, eventDate: localDay() }) });
-      toast.success(tr('Nota registrata in cronologia.'));
+      const title = call ? tr('Telefonata') : `${CHANNEL_NAME[channel]}: ${about}`;
+      const description = [form.note.trim(), files.length > 0 && tr('File: {{files}}', { files: files.join(', ') })].filter(Boolean).join('\n');
+      await api(`/api/clients/${target.clientId}/contacts`, {
+        method: 'POST',
+        body: JSON.stringify({ title, description, outcome: form.outcome, contractId, callbackDate: form.callbackDate, finishCallbackId: finish && !form.callbackDate ? planned?.id : undefined })
+      });
+      toast.success(tr('Contatto registrato in cronologia.'));
       target.onLogged?.();
       onClose();
     } catch (ex) {
-      toast.error(tr('Nota non registrata: {{message}}', { message: (ex as Error).message }));
+      setErr(fieldErrorOf(ex));
+      toast.error(tr('Contatto non registrato: {{message}}', { message: (ex as Error).message }));
       setBusy(false);
     }
   };
+  const errOf = (field: string) => err?.field === field && err.text;
+  const contracts = (data?.contracts ?? []).filter((c) => !OVER.includes(c.status) || String(c.id) === contractId);
+  const codeOf = (c: Row) => data?.supplyPoints.find((sp) => sp.id === c.supplyPointId)?.code;
   return (
     <form onSubmit={save} className="space-y-4">
       {files.length > 0 && <Notice tone="info">{tr('I file scelti sono tra i download: allegali a mano nel messaggio e poi invia.')}</Notice>}
       <p className="text-sm text-slate-900">{tr('Vuoi registrare il contatto in cronologia?')}</p>
-      <Field label={tr('Nota (facoltativa)')}><Textarea rows={3} value={note} onChange={(e) => write(e.target.value)} placeholder={tr('Es. Richiamare la prossima settimana')} /></Field>
+      <Field label={call ? tr('Esito *') : tr('Esito (facoltativo)')} error={errOf('outcome')}>
+        <div className="flex flex-wrap gap-2">
+          {OUTCOMES.map(({ code, label }) => (
+            <button key={code} type="button" aria-pressed={form.outcome === code} onClick={() => write({ outcome: form.outcome === code ? '' : code })} className={choiceClass(form.outcome === code)}>{label}</button>
+          ))}
+        </div>
+      </Field>
+      <Field label={tr('Nota (facoltativa)')}><Textarea rows={3} value={form.note} onChange={(e) => write({ note: e.target.value })} placeholder={tr('Es. Vuole un preventivo anche per il gas')} /></Field>
+      {contracts.length > 0 && (
+        <Field label={tr('Fornitura (facoltativa)')}>
+          <Select value={contractId} onChange={(e) => setContractId(e.target.value)}>
+            <option value="">{tr('Nessuna in particolare')}</option>
+            {contracts.map((c) => <option key={c.id} value={String(c.id)}>{[`${tr(c.commodity)} ${c.supplierName}`, codeOf(c), c.expiryDate && tr('scade il {{date}}', { date: fmtDate(c.expiryDate) })].filter(Boolean).join(' · ')}</option>)}
+          </Select>
+        </Field>
+      )}
+      <Field label={tr('Richiamare il (facoltativo)')} error={errOf('callbackDate')}
+        hint={form.callbackDate && planned ? tr('Sostituisce il richiamo del {{date}}.', { date: fmtDate(planned.dueDate) }) : tr('Fino a quel giorno il cliente non compare tra quelli da ricontattare in Oggi; una fornitura che scade prima torna dal giorno della scadenza.')}>
+        <Input type="date" min={today} value={form.callbackDate} onChange={(e) => write({ callbackDate: e.target.value })} />
+      </Field>
+      {planned && !form.callbackDate && (
+        <Checkbox checked={finish} onChange={(e) => setFinish(e.target.checked)}>{tr('Segna come fatto il richiamo del {{date}}', { date: fmtDate(planned.dueDate) })}</Checkbox>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onSkip}>{tr('Non registrare')}</Button>
         <Button type="submit" variant="primary" loading={busy}>{tr('Registra in cronologia')}</Button>

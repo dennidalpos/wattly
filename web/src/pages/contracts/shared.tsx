@@ -65,6 +65,10 @@ export interface ContractRow {
   portalName?: string | null;
   notes: string | null;
   supplyAddress: string;
+  /** Solo in Scadenze: ultimo contatto e richiamo aperto del cliente. */
+  lastContactDate?: string | null;
+  lastContactOutcome?: string | null;
+  callbackDate?: string | null;
 }
 
 type ContractCol = 'expiryDate' | 'signDate' | 'clientName' | 'commodity' | 'supplyAddress' | 'supplierName' | 'operationType' | 'status' | 'commission' | 'mandateChannel' | 'agentName' | 'notes';
