@@ -39,7 +39,7 @@ export function PageHeader({ title, info, beside, subtitle, actions, inline = fa
       <>
         {topBar.title && createPortal(
           <div className="flex items-center gap-1.5 min-w-0">
-            <h1 className="text-base md:text-lg font-semibold leading-tight text-slate-900 truncate">{title}</h1>
+            <h1 className="min-w-0 text-base md:text-lg font-semibold leading-tight text-slate-900 truncate">{title}</h1>
             {info && <InfoTip about={typeof title === 'string' ? title : ''}>{info}</InfoTip>}
             {beside}
           </div>,

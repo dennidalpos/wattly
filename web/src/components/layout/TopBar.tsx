@@ -91,8 +91,8 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
   return (
     <header ref={slots?.setHeaderEl} className="app-topbar sticky top-0 z-30 bg-white border-b border-line shadow-[0_1px_0_0_var(--color-line)]">
       {/* Riga 1: navigazione/titolo a sinistra + ricerca e menu globali a destra */}
-      <div className="px-3 md:px-4 py-1.5 flex items-center gap-2 min-h-[48px]">
-        <button type="button" onClick={onMenu} className={square} aria-label={tr('Apri menu')}><MenuIcon className="w-5 h-5" aria-hidden="true" /></button>
+      <div className="px-2 md:px-4 py-1.5 flex items-center gap-1 md:gap-2 min-h-[48px]">
+        <button type="button" onClick={onMenu} className={square} aria-label={tr('Apri menu')}><MenuIcon className="w-4 h-4" aria-hidden="true" /></button>
 
         <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
           <div ref={slots?.setBreadcrumb} className={hasCrumb ? 'min-w-0 flex items-center' : 'hidden'} />
@@ -105,15 +105,15 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           aria-label={tr('Cerca')}
           aria-haspopup="dialog"
           aria-keyshortcuts="Control+K"
-          className="max-md:hidden w-40 lg:w-52 xl:w-64 shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
+          className="max-md:hidden w-40 lg:w-44 xl:w-60 shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0 text-left truncate">{tr('Cerca…')}</span>
-          <kbd className="shrink-0 whitespace-nowrap font-sans text-[11px] opacity-80 max-lg:hidden" aria-hidden="true">Ctrl K</kbd>
+          <kbd className="shrink-0 whitespace-nowrap font-sans text-[11px] opacity-80 max-xl:hidden" aria-hidden="true">Ctrl K</kbd>
         </button>
 
-        <div className="flex items-center gap-1.5 max-md:gap-1 shrink-0 max-md:[&_[popovertarget]]:px-2">
-          <button type="button" onClick={onSearch} className={square} aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-5 h-5" aria-hidden="true" /></button>
+        <div className="flex items-center gap-1.5 max-md:gap-0.5 shrink-0 max-md:[&_[popovertarget]]:px-1.5">
+          <button type="button" onClick={onSearch} className={square} aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-4 h-4" aria-hidden="true" /></button>
           <AgentViewMenu />
           <ScopeMenu />
           <Menu label={tr('Nuovo')} variant="secondary" trigger={<><Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-lg:hidden">{tr('Nuovo')}</span></>}>
@@ -127,7 +127,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             onClick={support.openDraft}
             title={tr('Segnala problema / Screenshot')}
             aria-label={support.shotCount ? tr('Segnala problema ({{n}} screenshot in bozza)', { n: support.shotCount }) : tr('Segnala problema / Screenshot')}
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-field bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer focus-ring"
+            className="max-md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-field bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer focus-ring"
           >
             <Camera className="w-4 h-4" aria-hidden="true" />
             {support.shotCount > 0 && <span aria-hidden="true" className="rounded px-1 bg-sky-100 text-brand-strong tabular-nums font-semibold">{support.shotCount}</span>}
@@ -142,6 +142,19 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             <Item to="/primi-passi" icon={ListChecks}>{tr('Primi passi')}</Item>
             <Item to="/impostazioni/profilo#account" icon={UserRound}>{tr('Il mio account')}</Item>
             <Item to="/impostazioni/profilo#preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
+            <div className="md:hidden">
+              <button
+                type="button"
+                onClick={(e) => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); support.openDraft(); }}
+                className={menuItemClass}
+              >
+                <Camera className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" />
+                <span className="min-w-0 flex-1 flex items-center justify-between gap-2">
+                  {tr('Segnala problema / Screenshot')}
+                  {support.shotCount > 0 && <strong className="tabular-nums">{support.shotCount}</strong>}
+                </span>
+              </button>
+            </div>
             <LanguageSelect onPick={saveLanguage} className="px-3 py-1.5 text-slate-700" />
             <button type="button" onClick={onLogout} className={`${menuItemClass} mt-1`}><LogOut className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Esci')}</button>
           </Menu>
