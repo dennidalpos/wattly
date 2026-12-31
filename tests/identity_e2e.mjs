@@ -153,8 +153,9 @@ try {
   // 12b. Oggi: pratiche KO inserite a mano e scadenze, con gli stessi conteggi degli elenchi che si aprono
   const own = { clientId: gialli, supplierName: 'Fornitore Prova', commodity: 'LUCE' };
   await ag2.call('POST', '/api/contracts', { ...own, status: 'KO', koReason: 'Dati errati' });
-  await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: localDay(10) });
+  // La più recente è quella in scadenza: inserita dopo, l'altra la rinnoverebbe (stessa fornitura)
   await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: localDay(400) });
+  await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: localDay(10) });
   r = await ag2.call('GET', '/api/dashboard/today');
   chk.check(r.body.koCount === 1 && r.body.ko[0]?.source === 'gestionale' && r.body.ko[0]?.esito === 'Dati errati', 'Oggi: pratica KO inserita a mano', JSON.stringify(r.body.ko));
   const due = await ag2.call('GET', '/api/contracts?onlyDue=1');

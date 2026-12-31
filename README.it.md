@@ -182,7 +182,7 @@ i propri mandati e i documenti che scadono entro 120, 60 o 30 giorni; ogni scade
 clienti e codici delle forniture. La password della casella è cifrata e va riscritta se cambiano il server o l'utente.
 
 Il preavviso di *Oggi* e di *Da ricontattare*, usato anche dal filtro delle scadenze CE in *Clienti* e dal colore ambra delle scadenze delle forniture, è a parte (**Impostazioni → Azienda**): 120 giorni nelle installazioni nuove, per arrivare prima delle proposte di rinnovo;
-quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già entro 120 giorni non partono tutte insieme per email: seguono i passi a 60 e a 30.
+quelle già in uso tengono il valore che avevano. Una fornitura già rinnovata da una pratica più recente, dalla firma in poi, non compare più tra quelle da ricontattare (né in *Scadenze* e negli avvisi email); la pratica vecchia tiene stato e provvigioni. Aggiornando, le scadenze già entro 120 giorni non partono tutte insieme per email: seguono i passi a 60 e a 30.
 
 ### Diagnostica
 

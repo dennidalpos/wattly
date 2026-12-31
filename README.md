@@ -193,7 +193,7 @@ their own mandates and the documents expiring within 120, 60 or 30 days; each ex
 supply codes. The mailbox password is stored encrypted and must be entered again when the server or the user changes.
 
 The notice period of *Today* and of *To contact again*, also used by the offer expiry filter in *Clients* and by the amber colour of supply expiries, is separate (**Settings → Company**): 120 days on new installations, to get there before the renewal offers;
-installations already in use keep the value they had. On update, the expiries already within 120 days are not all emailed at once: they follow the steps at 60 and 30.
+installations already in use keep the value they had. A supply already renewed by a newer signed contract no longer appears among those to contact again (nor in *Expiries* or the email notices); the old contract keeps its status and commissions. On update, the expiries already within 120 days are not all emailed at once: they follow the steps at 60 and 30.
 
 ### Diagnostics
 

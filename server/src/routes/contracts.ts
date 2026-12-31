@@ -18,6 +18,7 @@ import { getMandate, resolveContractMandate } from '../services/suppliers/mandat
 import { endingMandates, endingRecordFiles, ruleSourcesInfo, territorialSources } from '../services/suppliers/supplier-info.js';
 import { contractPortalName, reversedContracts } from '../services/contracts/commissions.js';
 import { findPlan } from '../services/contracts/mandate-plans.js';
+import { NOT_RENEWED, renewedIds } from '../services/contracts/renewals.js';
 import { getSettings } from '../services/system/settings.js';
 import { latestBillDate } from '../services/documents/bill-date.js';
 import { toPriceType } from '../services/contracts/price-type.js';
@@ -90,6 +91,8 @@ contractsRouter.get('/', (req, res) => {
   }
   // Scadenze: solo forniture in corso o scadute con una data di scadenza
   if (onlySchedule) where.push("c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')");
+  // Da ricontattare e Scadenze non mostrano le forniture già rinnovate; l'elenco normale sì
+  if (onlyDue || onlySchedule) { where.push(NOT_RENEWED); params.push(JSON.stringify(renewedIds())); }
   if (onlyPending) { where.push("c.expiry_date IS NULL AND c.is_indefinite = 0 AND c.status NOT IN ('KO','CHIUSO','SUPERATO')"); }
   if (q) {
     const like = likeContains(q);

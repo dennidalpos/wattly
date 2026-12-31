@@ -9,6 +9,7 @@ import { affiliationChoices, contractFilter, contractOrigin, documentFilter, lis
 import { availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
 import { affiliationFigures, heldRows, koToHandle } from '../services/contracts/commissions.js';
+import { NOT_RENEWED, renewedIds } from '../services/contracts/renewals.js';
 import { localDay } from '../../../shared/src/local-day.js';
 import { portalGroup } from '../../../shared/src/portal-rows.js';
 
@@ -79,16 +80,18 @@ export function toHandle(user: AuthUser, scope: Scope) {
        ORDER BY COALESCE(c.sign_date, c.updated_at) DESC`
     )
     .all(...args) as Array<{ contractId: number }>).filter((k) => !listed.has(k.contractId));
+  // Una fornitura già rinnovata non si ricontatta
+  const renewed = JSON.stringify(renewedIds());
   const expiringCount = (sqlite
-    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
-    .get(horizon, ...args) as { n: number }).n;
+    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO') AND ${NOT_RENEWED}${cScope}`)
+    .get(horizon, renewed, ...args) as { n: number }).n;
   const expiredCount = (sqlite
-    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
-    .get(localDay(), ...args) as { n: number }).n;
+    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO') AND ${NOT_RENEWED}${cScope}`)
+    .get(localDay(), renewed, ...args) as { n: number }).n;
   // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Pratiche dal portale e non in Contratti
   // Gli storni non stanno nel gruppo KO del portale né in Contratti: le pagine dicono quanti sono e dove vederli
   const koReversals = portalKo.filter((k) => portalGroup(k.stato) === 'storno').length;
-  return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, koReversals, expiringCount, expiredCount, horizon };
+  return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, koReversals, expiringCount, expiredCount, horizon, renewed };
 }
 
 /** Contatori del menu: gli stessi numeri di Oggi. */
@@ -113,7 +116,7 @@ dashboardRouter.get('/today', (req, res) => {
   const args = all ? [] : [user.id];
 
   // 1. Pratiche KO e quante forniture da ricontattare
-  const { ko, koOnPortal, expiringCount, expiredCount, horizon } = toHandle(user, scope);
+  const { ko, koOnPortal, expiringCount, expiredCount, horizon, renewed } = toHandle(user, scope);
 
   // 2. Cambi di stato degli ultimi 7 giorni: lo stesso cambiamento letto nei portali di due agenti è uno solo
   const changes = sqlite
@@ -132,10 +135,10 @@ dashboardRouter.get('/today', (req, res) => {
       `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, ${CONTACT_COLUMNS}, c.supplier_name as fornitore, c.offer_name as offerta,
               c.commodity, c.expiry_date as scadenza, sp.code as podPdr, ${contractOrigin('c')} as origin
        FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
-       WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}${contractFilter(scope)}
+       WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO') AND ${NOT_RENEWED}${cScope}${contractFilter(scope)}
        ORDER BY c.expiry_date ASC LIMIT 60`
     )
-    .all(horizon, ...args) as Array<{ scadenza: string }>;
+    .all(horizon, renewed, ...args) as Array<{ scadenza: string }>;
 
   // 4. Documenti d'identità in scadenza
   const docs = sqlite

@@ -7,6 +7,7 @@ import { formatAddress, supplyAddressParts } from './address.js';
 import { contractFilter, type Scope } from './data-scope.js';
 import { placeOf, storedPosition } from './geocoding.js';
 import { getSettings } from '../system/settings.js';
+import { renewedIds } from '../contracts/renewals.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
 type Row = Record<string, any>;
@@ -100,8 +101,10 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
     const pos = place && storedPosition(place);
     if (pos && (pos.lat == null || pos.precision)) add(c.id, mapIssues(Number(sp.id), address, pos.lat == null ? null : pos.precision), label);
   }
+  const renewed = new Set(renewedIds());
   for (const ct of rows(`SELECT c.*, ${hasFile(['PDA_FIRMATA'], 'm.contract_id = c.id')} AS signed_form FROM contracts c JOIN clients cl ON cl.id = c.client_id WHERE 1=1${mine}${contractFilter(scope)}`)) {
-    add(Number(ct.clientId), contractIssues(ct, today), ct.supplierName);
+    // Scaduta ma già rinnovata: non c'è da rinnovarla né da chiuderla; il resto della pratica si segnala ancora
+    add(Number(ct.clientId), contractIssues(ct, today).filter((i) => i.code !== 'praticaScaduta' || !renewed.has(ct.id)), ct.supplierName);
   }
 
   // Doppioni: stesso codice fiscale o partita IVA su due schede dello stesso tipo, stesso POD/PDR su due clienti

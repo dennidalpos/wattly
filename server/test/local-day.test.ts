@@ -104,7 +104,8 @@ test('nuova pratica e Oggi, con l\'orologio poco dopo mezzanotte', async (t) => 
     const unsigned = (await call('/contracts', { commodity: 'LUCE', signDate: '' })).contract;
     assert.equal(sqlite.prepare('SELECT event_date AS d FROM timeline_events WHERE contract_id = ?').get(unsigned.id)!.d, today, 'cronologia');
     await call('/contracts', { commodity: 'GAS', status: 'ATTIVO', expiryDate: yesterday });
-    await call('/contracts', { commodity: 'GAS', status: 'ATTIVO', expiryDate: today });
+    // Luce e gas: due pratiche sulla stessa fornitura sarebbero un rinnovo
+    await call('/contracts', { commodity: 'LUCE', status: 'ATTIVO', expiryDate: today });
     const board = await call('/dashboard/today');
     assert.deepEqual([board.today, board.expiredCount, board.expiringCount], [today, 1, 2], 'scaduta ieri, in scadenza oggi');
   }

@@ -189,7 +189,8 @@ try {
   check(docs.length >= 2 && docs.every((d, i) => i === 0 || docs[i - 1] <= d), 'documenti d\'identità in ordine di scadenza', docs.join(' '));
 
   // Oggi: le scadute si contano tutte, anche oltre le 60 in elenco
-  for (let i = 0; i < 65; i++) await contract({ supplyPointId: pod, commodity: 'LUCE', status: 'ATTIVO', activationDate: '2025-01-01', durationMonths: 12 });
+  // Un POD per pratica: sulla stessa fornitura l'ultima rinnoverebbe le altre
+  for (let i = 0; i < 65; i++) await contract({ supplyPointId: await sp('LUCE', `IT001E700000${String(i).padStart(2, '0')}`), commodity: 'LUCE', status: 'ATTIVO', activationDate: '2025-01-01', durationMonths: 12 });
   const t = (await A.call('GET', '/api/dashboard/today')).body;
   check(t.expiredCount === 65 && t.expiringCount >= 65, 'forniture scadute contate tutte', `${t.expiredCount}/${t.expiringCount}`);
 

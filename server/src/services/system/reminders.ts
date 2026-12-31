@@ -11,6 +11,7 @@ import { sqlite } from '../../db/connection.js';
 import { decryptSecret, encryptSecret } from './secrets.js';
 import { endingMandates, endingRecordFiles } from '../suppliers/supplier-info.js';
 import { automaticsPaused } from './restore-outcome.js';
+import { NOT_RENEWED, renewedIds } from '../contracts/renewals.js';
 import { getSettings } from './settings.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
 
@@ -112,7 +113,7 @@ const RECORD_PAGE = {
 };
 
 /** Scadenze di un agente ancora da segnalare. */
-function pendingItems(agentId: number): Item[] {
+function pendingItems(agentId: number, renewed: string): Item[] {
   const today = localDay();
   const in30 = localDay(30);
   const in60 = localDay(60);
@@ -121,13 +122,13 @@ function pendingItems(agentId: number): Item[] {
     .prepare(
       `SELECT 'CONTRACT' as kind, c.id, cl.id as clientId, cl.display_name as client, c.expiry_date as expiry, c.commodity, c.supplier_name as supplier, sp.code
          FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
-        WHERE cl.assigned_agent_id = ? AND c.status IN ('ATTIVO','SCADUTO') AND c.expiry_date BETWEEN ? AND ?
+        WHERE cl.assigned_agent_id = ? AND c.status IN ('ATTIVO','SCADUTO') AND c.expiry_date BETWEEN ? AND ? AND ${NOT_RENEWED}
        UNION ALL
        SELECT 'DOC', cl.id, cl.id, cl.display_name, CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END, NULL, NULL, NULL
          FROM clients cl WHERE cl.assigned_agent_id = ? AND CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END BETWEEN ? AND ?
        ORDER BY expiry, client`
     )
-    .all(agentId, today, until, agentId, today, until) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
+    .all(agentId, today, until, renewed, agentId, today, until) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
   const told = sqlite.prepare('SELECT 1 FROM deadline_notices WHERE user_id = ? AND kind = ? AND ref_id = ? AND expiry_date = ? AND stage = ?');
   const stage = (expiry: string) => (expiry <= in30 ? 30 : expiry <= in60 ? 60 : 120) as Item['stage'];
   // Solo mandati e documenti dell'agente: chi li gestisce per tutti li vede in Oggi
@@ -147,7 +148,8 @@ function pendingItems(agentId: number): Item[] {
 
 function agentsWithItems(): Array<{ agent: Agent; items: Item[] }> {
   const agents = sqlite.prepare("SELECT id, full_name as name, COALESCE(email, '') as email FROM users WHERE active = 1 ORDER BY full_name").all() as unknown as Agent[];
-  return agents.map((agent) => ({ agent, items: pendingItems(agent.id) })).filter((x) => x.items.length > 0);
+  const renewed = JSON.stringify(renewedIds());
+  return agents.map((agent) => ({ agent, items: pendingItems(agent.id, renewed) })).filter((x) => x.items.length > 0);
 }
 
 /** Quante scadenze riceverebbe ora ogni agente. */
