@@ -1,21 +1,30 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+export interface OcrWordBox {
+  text: string;
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct: number;
+}
+
 const NONE = { width: 0, height: 0 };
 
 /**
  * Immagine scorrevole nel proprio riquadro:
  * - la rotella del mouse scorre sempre la vista;
  * - Ctrl+rotella (o Cmd+rotella / pinch trackpad) applica zoom centrato sul puntatore;
- * - trascinamento (pan) quando l'immagine è più grande del riquadro.
- * A 100% sta intera nel riquadro, anche ruotata, senza superare la sua risoluzione naturale.
+ * - trascinamento (pan) quando l'immagine è più grande del riquadro;
+ * - se presenti `ocrWords`, mostra un layer di testo trasparente e selezionabile sopra l'immagine.
  */
-export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onState }: {
+export function ImageView({ ref, src, name, zoom, rotation, ocrWords, onZoomChange, onState }: {
   ref?: React.Ref<HTMLImageElement>;
   src: string;
   name: string;
   zoom: number;
   rotation: number;
+  ocrWords?: OcrWordBox[];
   onZoomChange?: (nextZoom: number) => void;
   onState: (state: 'ready' | 'failed') => void;
 }) {
@@ -75,12 +84,14 @@ export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onStat
   const width = Math.floor(natural.width * fit * (zoom / 100));
   const height = Math.floor(natural.height * fit * (zoom / 100));
   const canPan = zoom > 100 || width > room.width + 2 || height > room.height + 2;
+  const hasOcrLayer = Boolean(ocrWords && ocrWords.length > 0 && rotation % 360 === 0 && width > 0 && height > 0);
 
   return (
     <div
       ref={box}
       onPointerDown={(e) => {
         if (!canPan || e.button !== 0) return;
+        if ((e.target as HTMLElement).closest('[data-ocr-layer]')) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         pan.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop };
         setPanning(true);
@@ -105,6 +116,32 @@ export function ImageView({ ref, src, name, zoom, rotation, onZoomChange, onStat
           style={{ width, height, transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
           className="keep-colors absolute left-1/2 top-1/2 max-w-none rounded shadow"
         />
+        {hasOcrLayer && (
+          <div
+            data-ocr-layer
+            aria-label="Testo selezionabile OCR"
+            className="absolute inset-0 select-text cursor-text overflow-hidden"
+            style={{ width, height }}
+          >
+            {ocrWords!.map((w, i) => (
+              <span
+                key={i}
+                style={{
+                  position: 'absolute',
+                  left: `${w.xPct * 100}%`,
+                  top: `${w.yPct * 100}%`,
+                  width: `${Math.max(0.004, w.wPct) * 100}%`,
+                  height: `${Math.max(0.008, w.hPct) * 100}%`,
+                  fontSize: `${Math.max(7, w.hPct * height * 0.9)}px`,
+                  lineHeight: 1
+                }}
+                className="text-transparent selection:bg-sky-500/35 whitespace-pre overflow-visible"
+              >
+                {`${w.text} `}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

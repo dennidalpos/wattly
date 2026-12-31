@@ -251,7 +251,7 @@ export function PdaPage() {
     if (!(await confirmMissing(essentialMissing, { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.'), once: `${clientId} ${templateId}` }))) return;
     setBusy(true); setWarnings([]); setBlockError(null);
     try {
-      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save' });
+      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save', preview: action === 'preview' });
       if (action === 'save') {
         const r = await api<{ fileName: string; warnings: string[]; missingFields: string[]; filled: number }>('/api/pda/fill', { method: 'POST', body });
         markSaved(overrides);
@@ -537,22 +537,34 @@ export function PdaPage() {
           downloadUrl={preview.url}
           pdf
           editable
-          onSaveEdits={async (edits) => {
-            const res = await api<{ fileName: string; filled: number }>('/api/pda/fill', {
-              method: 'POST',
-              body: JSON.stringify({
-                clientId,
-                templateId,
-                luceSpId,
-                gasSpId,
-                contractId: source?.id,
-                affiliation: chosenAffiliation,
-                overrides,
-                flatten,
-                save: true,
-                edits
-              })
+          allowDownloadEdits
+          onSaveEdits={async (edits, mode) => {
+            const body = JSON.stringify({
+              clientId,
+              templateId,
+              luceSpId,
+              gasSpId,
+              contractId: source?.id,
+              affiliation: chosenAffiliation,
+              overrides,
+              flatten,
+              save: mode !== 'download',
+              edits
             });
+            if (mode === 'download') {
+              const r = await request('/api/pda/fill', { method: 'POST', credentials: 'include', headers: baseHeaders(), body });
+              if (!r.ok) {
+                const errData = await r.json().catch(() => ({})) as { error?: string };
+                throw new Error(errData.error || tr('Errore {{status}}', { status: r.status }));
+              }
+              const blob = await r.blob();
+              const url = URL.createObjectURL(blob);
+              saveAs(url, preview.name);
+              setTimeout(() => URL.revokeObjectURL(url), 60_000);
+              toast.success(tr('PDF modificato scaricato.'));
+              return;
+            }
+            const res = await api<{ fileName: string; filled: number }>('/api/pda/fill', { method: 'POST', body });
             markSaved(overrides);
             toast.success(tr('PDA modificata salvata nel fascicolo cliente: {{fileName}}.', { fileName: res.fileName }));
           }}

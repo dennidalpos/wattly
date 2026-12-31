@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
-import { extractCustomSuffix, formatStandardMediaName, MEDIA_CATEGORIES } from '@shared/media-naming';
+import { extractCustomSuffix, formatStandardMediaName, MEDIA_CATEGORIES, PENDING_CATEGORY_FOR_SIGNED } from '@shared/media-naming';
 import { api } from '../../api/client';
 import { fieldToneClass, ValidationBadge } from '../records/ValidationBadge';
-import { Button, Dialog, Field, IconButton, Input, Select, useToast } from '../ui';
+import { Button, Checkbox, Dialog, Field, IconButton, Input, Select, useToast } from '../ui';
 import { tr } from '../../i18n';
 
 const PLACEHOLDER_BY_CATEGORY: Record<string, string> = {
@@ -35,6 +35,10 @@ export function DocumentClassifyFields({
   onCategoryChange,
   customLabel,
   onCustomLabelChange,
+  issueDate,
+  onIssueDateChange,
+  expiryDate,
+  onExpiryDateChange,
   allowedCategories,
   sampleFilename = 'documento.pdf',
   fileCount = 1,
@@ -45,6 +49,10 @@ export function DocumentClassifyFields({
   onCategoryChange: (v: string) => void;
   customLabel: string;
   onCustomLabelChange: (v: string) => void;
+  issueDate?: string;
+  onIssueDateChange?: (v: string) => void;
+  expiryDate?: string;
+  onExpiryDateChange?: (v: string) => void;
   allowedCategories?: readonly string[];
   sampleFilename?: string;
   fileCount?: number;
@@ -102,6 +110,16 @@ export function DocumentClassifyFields({
           disabled={!category}
         />
       </Field>
+      {onIssueDateChange && onExpiryDateChange && (
+        <div className={`${compact ? 'md:col-span-2' : ''} grid grid-cols-1 sm:grid-cols-2 gap-3`}>
+          <Field label={tr('Data rilascio (facoltativa)')}>
+            <Input type="date" value={issueDate || ''} onChange={(e) => onIssueDateChange(e.target.value)} />
+          </Field>
+          <Field label={tr('Data scadenza (facoltativa)')}>
+            <Input type="date" value={expiryDate || ''} onChange={(e) => onExpiryDateChange(e.target.value)} />
+          </Field>
+        </div>
+      )}
       {category && (
         <div className={`${compact ? 'md:col-span-2' : ''} rounded border border-line bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700`}>
           <span className="inline-flex flex-wrap items-center gap-1">
@@ -148,8 +166,12 @@ export function ClassifyUploadModal({
   const [customLabel, setCustomLabel] = useState(
     mode === 'rename' && item ? extractCustomSuffix(String(item.originalName || ''), String(item.category || '')) : ''
   );
+  const [issueDate, setIssueDate] = useState(mode === 'rename' && item ? String(item.issueDate || '') : '');
+  const [expiryDate, setExpiryDate] = useState(mode === 'rename' && item ? String(item.expiryDate || '') : '');
+  const [autoReplace, setAutoReplace] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const canAutoReplace = mode === 'upload' && Boolean(PENDING_CATEGORY_FOR_SIGNED[category]?.length);
 
   const sampleFilename = mode === 'rename' && item
     ? String(item.originalName || 'documento.pdf')
@@ -172,7 +194,9 @@ export function ClassifyUploadModal({
           body: JSON.stringify({
             category,
             customLabel,
-            renameStandard: true
+            renameStandard: true,
+            issueDate: issueDate || null,
+            expiryDate: expiryDate || null
           })
         });
         toast.success(tr('Allegato riclassificato e rinominato.'));
@@ -182,11 +206,19 @@ export function ClassifyUploadModal({
         fd.append('category', category);
         fd.append('customLabel', customLabel);
         fd.append('renameStandard', '1');
+        if (issueDate) fd.append('issueDate', issueDate);
+        if (expiryDate) fd.append('expiryDate', expiryDate);
         if (supplyPointId) fd.append('supplyPointId', String(supplyPointId));
         if (contractId) fd.append('contractId', String(contractId));
+        if (canAutoReplace && autoReplace) fd.append('autoReplacePending', '1');
         files.forEach((f) => fd.append('files', f));
-        await api('/api/media/upload', { method: 'POST', body: fd });
-        toast.success(files.length === 1 ? tr('Allegato classificato e caricato.') : tr('{{n}} allegati classificati e caricati.', { n: files.length }));
+        const res = await api<{ replaced?: string[] }>('/api/media/upload', { method: 'POST', body: fd });
+        const rep = res.replaced?.length || 0;
+        toast.success(
+          rep > 0
+            ? tr('Documento firmato caricato (sostituito {{n}} in attesa di firma).', { n: rep })
+            : files.length === 1 ? tr('Allegato classificato e caricato.') : tr('{{n}} allegati classificati e caricati.', { n: files.length })
+        );
       }
       await onDone();
       onClose();
@@ -217,10 +249,20 @@ export function ClassifyUploadModal({
           onCategoryChange={setCategory}
           customLabel={customLabel}
           onCustomLabelChange={setCustomLabel}
+          issueDate={issueDate}
+          onIssueDateChange={setIssueDate}
+          expiryDate={expiryDate}
+          onExpiryDateChange={setExpiryDate}
           allowedCategories={allowedCategories}
           sampleFilename={sampleFilename}
           fileCount={mode === 'upload' ? Math.max(1, files.length) : 1}
         />
+
+        {canAutoReplace && (
+          <Checkbox checked={autoReplace} onChange={(e) => setAutoReplace(e.target.checked)}>
+            {tr('Sostituisci automaticamente il documento in attesa di firma della stessa pratica')}
+          </Checkbox>
+        )}
 
         {mode === 'upload' && (
           <div className="space-y-2">

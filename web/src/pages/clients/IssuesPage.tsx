@@ -86,7 +86,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   };
   const id = `sanare-${level.key}`;
   return (
-    <section className={`${cardClass} overflow-hidden`}>
+    <section className={`${cardClass} overflow-clip`}>
       <h2>
         <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer hover:bg-slate-50 focus-ring-inset">
           <ChevronDown className={`w-4 h-4 shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />

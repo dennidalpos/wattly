@@ -148,7 +148,7 @@ export function ExpiriesPage() {
 
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />
 
-      {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-hidden`}>
+      {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-clip`}>
         <DataTable
           table={table}
           loading={loading}

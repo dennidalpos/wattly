@@ -129,6 +129,7 @@ export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }
           pdf={isPdfName(preview.originalName)}
           viewUrl={`/api/record-files/${preview.id}/view`}
           downloadUrl={`/api/record-files/${preview.id}/download`}
+          ocrUrl={isPdfName(preview.originalName) || /\.(jpe?g|png|webp|bmp)$/i.test(preview.originalName) ? `/api/record-files/${preview.id}/ocr` : undefined}
           onPrev={hasList && previewIdx > 0 ? () => setPreview(files![previewIdx - 1]) : undefined}
           onNext={hasList && previewIdx < files!.length - 1 ? () => setPreview(files![previewIdx + 1]) : undefined}
           positionLabel={hasList ? `${previewIdx + 1} / ${files!.length}` : undefined}

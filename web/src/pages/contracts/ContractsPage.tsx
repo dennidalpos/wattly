@@ -239,7 +239,7 @@ export function ContractsPage() {
         </div>
       )}
 
-      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-hidden`}>
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-clip`}>
         <DataTable
           table={table}
           loading={loading}

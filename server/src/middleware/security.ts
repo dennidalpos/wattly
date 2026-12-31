@@ -24,7 +24,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
       // Unico sito esterno ammesso: le immagini della mappa (Impostazioni → Azienda la spegne)
       "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self' data:",
-      "connect-src 'self'",
+      "connect-src 'self' blob:",
       "frame-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",

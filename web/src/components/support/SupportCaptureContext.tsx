@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Camera, FileEdit } from 'lucide-react';
 import { tr } from '../../i18n';
-import { useToast } from '../ui';
+import { useTopDialog, useToast } from '../ui';
 import { captureViewport, cropDataUrl, fileToImage, inspectArea, type ViewportCapture } from './capture';
 import { ScreenshotAnnotator } from './ScreenshotAnnotator';
 import { ScreenshotCropOverlay } from './ScreenshotCropOverlay';
@@ -44,6 +45,7 @@ const defaultSubject = (kind: SupportKind) => {
 /** Provider persistente in `Frame`: mantiene la bozza e gli screenshot anche cambiando pagina tra uno screen e l'altro. */
 export function SupportCaptureProvider({ children }: { children: React.ReactNode }) {
   const toast = useToast();
+  const topDialog = useTopDialog();
   const [shots, setShots] = useState<CapturedShot[]>([]);
   const [kind, setKind] = useState<SupportKind>('bug');
   const [subject, setSubject] = useState(() => defaultSubject('bug'));
@@ -212,8 +214,8 @@ export function SupportCaptureProvider({ children }: { children: React.ReactNode
       {children}
 
       {/* Pillola discreta quando l'utente naviga verso un'altra pagina per catturare uno screen in più */}
-      {shots.length > 0 && !draftOpen && !cropCapture && !annotating && (
-        <div data-support-overlay className="fixed bottom-4 right-4 z-40 flex items-center gap-1.5 rounded-full border border-brand bg-white shadow-lg px-2 py-1.5 text-xs">
+      {shots.length > 0 && !draftOpen && !cropCapture && !annotating && createPortal(
+        <div data-support-overlay className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-full border border-brand bg-white shadow-lg px-2 py-1.5 text-xs">
           <button
             type="button"
             onClick={startCapture}
@@ -230,7 +232,8 @@ export function SupportCaptureProvider({ children }: { children: React.ReactNode
             <FileEdit className="w-3.5 h-3.5" aria-hidden="true" />
             {tr('Bozza ({{n}})', { n: shots.length })}
           </button>
-        </div>
+        </div>,
+        topDialog ?? document.body
       )}
 
       {cropCapture && (

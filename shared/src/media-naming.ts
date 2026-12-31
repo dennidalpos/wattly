@@ -59,6 +59,38 @@ export function isValidMediaCategory(v: string): v is MediaCategoryValue {
   return VALID_CATEGORIES.has(String(v || '').trim());
 }
 
+/** Categorie che rappresentano un documento generato/caricato in attesa di firma. */
+export const PENDING_SIGNATURE_CATEGORIES: readonly MediaCategoryValue[] = [
+  'PDA_PRECOMPILATA',
+  'CTE_PRECOMPILATA',
+  'MODULO_UNIVERSALE_PDF'
+] as const;
+
+/** Categoria di destinazione quando si importa la versione firmata di un documento in attesa. */
+export const SIGNED_CATEGORY_FOR: Record<string, MediaCategoryValue> = {
+  PDA_PRECOMPILATA: 'PDA_FIRMATA',
+  CTE_PRECOMPILATA: 'CTE_FIRMATA',
+  MODULO_UNIVERSALE_PDF: 'MODULO_UNIVERSALE_PDF'
+};
+
+/** Quali documenti in attesa di firma vengono sostituiti caricando una copia firmata di una data categoria. */
+export const PENDING_CATEGORY_FOR_SIGNED: Record<string, readonly string[]> = {
+  PDA_FIRMATA: ['PDA_PRECOMPILATA'],
+  CTE_FIRMATA: ['CTE_PRECOMPILATA'],
+  PRIVACY_FIRMATA: ['MODULO_UNIVERSALE_PDF']
+};
+
+/** Vero se l'allegato è ancora in attesa di firma (per categoria o descrizione generata). */
+export function isPendingSignatureMedia(m: { category?: string | null; originalName?: string | null; notes?: string | null }): boolean {
+  const cat = String(m.category || '');
+  if (cat === 'PDA_PRECOMPILATA' || cat === 'CTE_PRECOMPILATA') return true;
+  if (cat === 'MODULO_UNIVERSALE_PDF') {
+    const meta = `${m.originalName || ''} ${m.notes || ''}`.toLowerCase();
+    return !/firmat[ao]/.test(meta);
+  }
+  return false;
+}
+
 /** Ripulisce il testo opzionale lasciando lettere accentate italiane, cifre, spazi, trattini e parentesi. */
 export function sanitizeCustomSuffix(raw?: string | null): string {
   return String(raw ?? '')

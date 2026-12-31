@@ -305,7 +305,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         <Button onClick={() => setShowCtForm(true)} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova pratica')}</Button>
       </FilterBar>
 
-      <div className={`${cardClass} overflow-hidden`}>
+      <div className={`${cardClass} overflow-clip`}>
         <DataTable table={ctTable} rowActions={(c) => <Button variant="link" className="max-md:p-2" onClick={() => openEdit(c)}>{tr('Modifica')}</Button>} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
       </div>
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={() => onChanged()} />

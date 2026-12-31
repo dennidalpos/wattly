@@ -113,7 +113,13 @@ pdaRouter.post('/fill', async (req, res, next) => {
     const ctx = loadPdaContext(clientId);
     const base = buildPdaData(ctx, pdaOptions(b, clientId, template), req.user!);
     const data = applyOverrides(base, b.overrides);
-    const result = await fillPdaTemplate(template, fs.readFileSync(file), data, { flatten: Boolean(b.flatten) });
+    const isPreview = !b.save && b.preview === true;
+    const hasEdits = Boolean(b.edits);
+    const useEditableOverlay = Boolean(isPreview || hasEdits);
+    const result = await fillPdaTemplate(template, fs.readFileSync(file), data, {
+      flatten: useEditableOverlay ? false : Boolean(b.flatten),
+      editableOverlay: useEditableOverlay
+    });
 
     const safeName = String(client.displayName || 'cliente').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
     const fileName = `PDA_${template.id}_${safeName}_${localDay()}.pdf`;
@@ -127,8 +133,9 @@ pdaRouter.post('/fill', async (req, res, next) => {
     const validContractId = reqContractId && ctx.contracts.some((c) => Number(c.id) === reqContractId) ? reqContractId : null;
     const validSpId = reqSupplyPointId && ctx.supplyPoints.some((s) => Number(s.id) === reqSupplyPointId) ? reqSupplyPointId : null;
 
-    if (b.edits) {
-      result.bytes = await applyPdfEdits(result.bytes, b.edits);
+    if (hasEdits) {
+      const shouldFlatten = Boolean(b.flatten) || (template.mode !== 'acroform');
+      result.bytes = await applyPdfEdits(result.bytes, { ...b.edits, flatten: shouldFlatten });
     }
 
     if (b.save) {

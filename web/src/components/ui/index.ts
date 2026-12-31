@@ -9,7 +9,7 @@ export { CollapsibleNotice, EmptyState, LoadError, Notice, type NoticeTone, Page
 export { DateText } from './DateText';
 export { DataTable, useDataTable, type DataColumn, type DataTableState, type DataTableSelection } from './DataTable';
 export { TableExport } from './TableExport';
-export { Dialog } from './Dialog';
+export { Dialog, useTopDialog } from './Dialog';
 export { SearchInput } from './SearchInput';
 export { TabBar, choiceClass, tabClass } from './Tabs';
 export { SidePanel } from './SidePanel';

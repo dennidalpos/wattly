@@ -209,8 +209,9 @@ export function DataTable<T, K extends string>({
   const showNumbers = numbered && rowNumbers;
   const chosen = internal ? allRows.filter((r) => table.selected.has(rowKey(r))) : [];
   const clearChosen = () => table.setSelected(new Set());
+  const boxClass = maxHeightClass || (scroll && scrollBoxes ? SCROLL_BOX_TABLE : '');
   const selectionBar = () => chosen.length > 0 && (
-    <div className="sticky top-under-bar z-20 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-brand bg-white text-xs" role="region" aria-label={tr('Righe selezionate')}>
+    <div className={`${boxClass ? 'relative' : 'sticky top-under-bar'} z-20 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-brand bg-sky-50/90 text-xs`} role="region" aria-label={tr('Righe selezionate')}>
       <span className="font-semibold text-brand-strong" role="status">{chosen.length === 1 ? tr('1 riga selezionata') : tr('{{n}} righe selezionate', { n: chosen.length })}</span>
       <TableExport table={table} name={exportName || caption || tr('Elenco')} only={chosen} label={tr('Esporta selezionati')} />
       {bulkActions?.(chosen, clearChosen)}
@@ -257,7 +258,6 @@ export function DataTable<T, K extends string>({
     }
   } : {});
 
-  const boxClass = maxHeightClass || (scroll && scrollBoxes ? SCROLL_BOX_TABLE : '');
   const tableView = () => (
     // `relative`: i testi nascosti (sr-only) restano dentro la tabella e non allargano la pagina
     <div ref={boxRef} className={`relative ${boxClass ? `overflow-auto scroll-box ${boxClass}` : 'overflow-x-auto'}`}>

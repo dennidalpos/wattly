@@ -142,7 +142,12 @@ export function ClientDetailPage() {
       c.partitaIva ? tr('P.IVA: {{partitaIva}} | ATECO: {{ateco}} | SDI: {{sdi}}', { partitaIva: c.partitaIva, ateco: c.ateco || '', sdi: c.sdi || '' }) : '',
       tr('CELL: {{cellulare}} | EMAIL: {{email}} | PEC: {{pec}}', { cellulare: c.cellulare || c.rappCellulare || '', email: c.email || c.emailAmm || '', pec: c.pec || '' }),
       tel ? tr('TEL: {{tel}}', { tel }) : '',
-      tr('DOC: {{docTipo}} {{docNumero}} (SCAD: {{v}})', { docTipo: c.docTipo || c.rappDocTipo || '', docNumero: c.docNumero || c.rappDocNumero || '', v: fmtDate(c.docScadenza || c.rappDocScadenza) === '—' ? '' : fmtDate(c.docScadenza || c.rappDocScadenza) }),
+      (() => {
+        const ril = fmtDate(c.docRilascio || c.rappDocRilascio);
+        const scad = fmtDate(c.docScadenza || c.rappDocScadenza);
+        const dates = [ril !== '—' ? tr('RIL: {{v}}', { v: ril }) : '', scad !== '—' ? tr('SCAD: {{v}}', { v: scad }) : ''].filter(Boolean).join(' · ');
+        return tr('DOC: {{docTipo}} {{docNumero}}{{dates}}', { docTipo: c.docTipo || c.rappDocTipo || '', docNumero: c.docNumero || c.rappDocNumero || '', dates: dates ? ` (${dates})` : '' });
+      })(),
       tr('INDIRIZZO: {{residenzaVia}} {{residenzaCiv}}, {{residenzaCap}} {{residenzaComune}} ({{residenzaProv}})', { residenzaVia: c.residenzaVia || '', residenzaCiv: c.residenzaCiv || '', residenzaCap: c.residenzaCap || '', residenzaComune: c.residenzaComune || '', residenzaProv: c.residenzaProv || '' }),
       tr('IBAN: {{iban}}', { iban: c.iban || '' }),
       ...data.supplyPoints.map((sp) => tr('{{commodity}}: {{code}} | Uscente: {{fornitoreAttuale}} | Consumo: {{consumoAnnuo}} | Potenza: {{potenzaImpegnataKw}}', { commodity: sp.commodity, code: sp.code || 'N/D', fornitoreAttuale: sp.fornitoreAttuale || '', consumoAnnuo: sp.consumoAnnuo || '', potenzaImpegnataKw: sp.potenzaImpegnataKw || '' }))

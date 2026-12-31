@@ -115,14 +115,15 @@ export async function fillPdaTemplate(
   template: PdaTemplate,
   templateBytes: Uint8Array,
   data: PdaData,
-  opts: { flatten?: boolean } = {}
+  opts: { flatten?: boolean; editableOverlay?: boolean } = {}
 ): Promise<PdaFillResult> {
   const pdf = await PDFDocument.load(templateBytes, { updateMetadata: false });
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();
   const result: PdaFillResult = { bytes: new Uint8Array(), filled: 0, skippedEmpty: 0, missingFields: [], warnings: [] };
   const hasForm = template.mode === 'acroform';
-  const form = hasForm ? pdf.getForm() : undefined;
+  const form = opts.editableOverlay ? pdf.getForm() : (hasForm ? pdf.getForm() : undefined);
+  let overlayIdx = 0;
 
   const overlayPages = (page: number): number[] => {
     return [page, ...(template.pageCopies?.[page] || [])];
@@ -200,15 +201,82 @@ export async function fillPdaTemplate(
       if (!page) { result.warnings.push(`Pagina ${pageNo} inesistente`); continue; }
       for (const dx of [0, ...(template.pageOffsetsX?.[pageNo] || [])]) {
         if (spec.kind === 'mark') {
-          if (!asBool(resolvePdaSource(spec.when, data))) { result.skippedEmpty++; continue; }
+          const on = asBool(resolvePdaSource(spec.when, data));
+          if (opts.editableOverlay && form) {
+            const size = spec.size ?? 9;
+            const p = visualToUser(page, spec.x + dx, spec.y);
+            const boxSize = Math.max(9, size + 2);
+            const chk = form.createCheckBox(`__ovchk_${overlayIdx++}`);
+            if (on) chk.check();
+            chk.addToPage(page, {
+              x: p.x - 1,
+              y: p.y - 1.5,
+              width: boxSize,
+              height: boxSize,
+              borderWidth: 0
+            });
+            if (on) result.filled++;
+            else result.skippedEmpty++;
+            continue;
+          }
+          if (!on) { result.skippedEmpty++; continue; }
           const size = spec.size ?? 9;
           drawVisualText(page, 'X', spec.x + dx, spec.y, size, font);
           result.filled++;
           continue;
         }
         const raw = sanitizeForFont(asText(resolvePdaSource(spec.value, data)), font);
-        if (!raw) { result.skippedEmpty++; continue; }
+        if (!raw) {
+          if (opts.editableOverlay && form && !spec.vertical && typeof spec.value === 'string' && !spec.cellPitch) {
+            const size = spec.size ?? 8.5;
+            const p = visualToUser(page, spec.x + dx, spec.y);
+            const tf = form.createTextField(`__ov_${overlayIdx++}`);
+            tf.setText('');
+            tf.addToPage(page, {
+              x: p.x,
+              y: p.y - 2.5,
+              width: Math.max(24, spec.maxWidth ?? 90),
+              height: Math.max(11, size + 4),
+              borderWidth: 0
+            });
+            tf.setFontSize(size);
+          }
+          result.skippedEmpty++;
+          continue;
+        }
         const size = spec.size ?? 8.5;
+        if (opts.editableOverlay && form && !spec.vertical) {
+          const width = spec.cellPitch && spec.combCells
+            ? spec.cellPitch * spec.combCells
+            : spec.cellPitch
+              ? spec.cellPitch * Math.max(raw.length, 6)
+              : Math.max(24, spec.maxWidth ?? Math.max(60, font.widthOfTextAtSize(raw, size) + 12));
+          const s = spec.cellPitch && raw.length <= (spec.combCells ?? Infinity)
+            ? size
+            : fitSize(font, raw, size, spec.cellPitch ? spec.cellPitch * (spec.combCells ?? Math.max(raw.length, 1)) : spec.maxWidth);
+          if (spec.minSize && s < spec.minSize) {
+            const cited = spec.warnText ? asText(resolvePdaSource(spec.warnText, data)) : raw;
+            const warning = `Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "${cited}". Abbreviarlo o controllare la pagina`;
+            if (!result.warnings.includes(warning)) result.warnings.push(warning);
+          }
+          const p = visualToUser(page, spec.x + dx, spec.y);
+          const tf = form.createTextField(`__ov_${overlayIdx++}`);
+          if (spec.cellPitch && raw.length <= (spec.combCells ?? Infinity)) {
+            tf.setMaxLength(Math.max(raw.length, spec.combCells ?? raw.length));
+            tf.enableCombing();
+          }
+          tf.setText(raw);
+          tf.addToPage(page, {
+            x: p.x,
+            y: p.y - 2.5,
+            width,
+            height: Math.max(11, size + 4),
+            borderWidth: 0
+          });
+          setFieldFontSize(tf, s);
+          result.filled++;
+          continue;
+        }
         if (spec.cellPitch && raw.length <= (spec.combCells ?? Infinity)) {
           Array.from(raw).forEach((ch, i) => {
             const w = font.widthOfTextAtSize(ch, size);
@@ -230,7 +298,7 @@ export async function fillPdaTemplate(
   }
 
   if (form) {
-    form.updateFieldAppearances(font);
+    try { form.updateFieldAppearances(font); } catch { /* alcune PDA esterne hanno campi con font parziali */ }
     if (opts.flatten) form.flatten();
   }
   result.bytes = await pdf.save({ updateFieldAppearances: false });

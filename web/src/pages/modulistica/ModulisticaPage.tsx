@@ -306,7 +306,7 @@ export function ModulisticaPage() {
       })()}
 
       {/* Tabella */}
-      {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-hidden`}>
+      {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-clip`}>
         <DataTable
           table={table}
           loading={!data}

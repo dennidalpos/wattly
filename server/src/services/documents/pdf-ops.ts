@@ -16,6 +16,7 @@ import {
   PDFRadioGroup,
   PDFTextField,
   StandardFonts,
+  degrees,
   rgb
 } from 'pdf-lib';
 import { db, MODULISTICA_DIR, sqlite, UPLOADS_DIR } from '../../db/connection.js';
@@ -30,9 +31,11 @@ export interface PdfAnnotation {
   pageIndex: number;
   xPct: number; // 0..1 dal bordo sinistro
   yPct: number; // 0..1 dal bordo superiore
+  wPct?: number; // larghezza riquadro (usata per 'cover')
+  hPct?: number; // altezza riquadro (usata per 'cover')
   text: string;
   fontSize?: number;
-  kind?: 'text' | 'check' | 'date';
+  kind?: 'text' | 'check' | 'date' | 'cover';
   color?: string;
 }
 
@@ -89,12 +92,35 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
     const page = pages[ann.pageIndex];
     if (!page) continue;
     const text = String(ann.text ?? '').trim();
-    if (!text && ann.kind !== 'check') continue;
+    if (!text && ann.kind !== 'check' && ann.kind !== 'cover') continue;
     const { width, height } = page.getSize();
     const xPct = Math.max(0, Math.min(0.98, Number(ann.xPct) || 0));
     const yPct = Math.max(0, Math.min(0.98, Number(ann.yPct) || 0));
     const size = Math.max(6, Math.min(36, Number(ann.fontSize) || (ann.kind === 'check' ? 14 : 10)));
     const x = xPct * width;
+    if (ann.kind === 'cover') {
+      const boxW = Math.max(24, Math.min(width - x, (Number(ann.wPct) || 0.2) * width));
+      const boxH = Math.max(size + 6, Math.min(height, (Number(ann.hPct) || 0.028) * height));
+      const topY = height - yPct * height;
+      const rectY = Math.max(0, topY - boxH);
+      page.drawRectangle({
+        x,
+        y: rectY,
+        width: boxW,
+        height: boxH,
+        color: rgb(1, 1, 1)
+      });
+      if (text) {
+        page.drawText(text, {
+          x: x + 2,
+          y: Math.max(2, rectY + (boxH - size) / 2 + 1),
+          size,
+          font,
+          color: rgb(0.07, 0.09, 0.12)
+        });
+      }
+      continue;
+    }
     const y = height - yPct * height - size;
     const drawText = ann.kind === 'check' ? 'X' : text;
     page.drawText(drawText, {
@@ -136,6 +162,16 @@ export async function autoPrefillGenericPdf(
   const fullAddr = [addr, client.residenza_cap, client.residenza_comune, client.residenza_prov].filter(Boolean).join(', ');
   const spAddr = sp ? [sp.via, sp.civico].filter(Boolean).join(' ') : '';
 
+  const fmtIt = (v: unknown): string => {
+    const s = String(v ?? '').trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+  };
+  const docNum = isPriv ? client.doc_numero : (client.rapp_doc_numero || client.doc_numero);
+  const docEmesso = isPriv ? client.doc_emesso_da : (client.rapp_doc_emesso_da || client.doc_emesso_da);
+  const docRil = fmtIt(isPriv ? client.doc_rilascio : (client.rapp_doc_rilascio || client.doc_rilascio));
+  const docScad = fmtIt(isPriv ? client.doc_scadenza : (client.rapp_doc_scadenza || client.doc_scadenza));
+
   const matchValue = (rawName: string): string | null => {
     const n = rawName.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!n) return null;
@@ -146,6 +182,10 @@ export async function autoPrefillGenericPdf(
     if (/^nome$|nomecliente|nomeintestatario/.test(n)) return String(isPriv ? client.nome || '' : client.rapp_nome || '');
     if (/(partitaiva|piva)/.test(n)) return String(client.partita_iva || '');
     if (/(codicefiscale|^cf$|cfcliente|cfintestatario)/.test(n)) return String(isPriv ? client.codice_fiscale || '' : client.cf_azienda || client.rapp_cf || '');
+    if (/(scad.*doc|doc.*scad|valid.*doc|datascadenza)/.test(n)) return docScad;
+    if (/(rilasc.*doc|doc.*rilasc|datarilascio|dataemissione|emessoil)/.test(n)) return docRil;
+    if (/(emessoda|rilasciatoda|enteemittente)/.test(n)) return String(docEmesso || '');
+    if (/(numerodoc|ndoc|docnumero|docidentita|numdoc)/.test(n)) return String(docNum || '');
     if (/\bpod\b|codicepod|podcode/.test(n)) return sp?.commodity === 'LUCE' ? String(sp.code || '') : '';
     if (/\bpdr\b|codicepdr|pdrcode/.test(n)) return sp?.commodity === 'GAS' ? String(sp.code || '') : '';
     if (/iban/.test(n)) return String(client.iban || '');
@@ -159,6 +199,35 @@ export async function autoPrefillGenericPdf(
     if (/comune|citta/.test(n)) return String(client.residenza_comune || '');
     if (/^prov|provincia/.test(n)) return String(client.residenza_prov || '');
     if (/^data$|datafirma|datacomp/.test(n)) return today.split('-').reverse().join('/');
+    return null;
+  };
+
+  const matchBool = (rawName: string): boolean | null => {
+    const n = rawName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!n) return null;
+    const isWeb = (client.bolletta_modalita || 'WEB') === 'WEB';
+    const isSdd = client.modalita_pagamento !== 'BOLLETTINO' && Boolean(String(client.iban || '').trim());
+    const docTipo = String(isPriv ? client.doc_tipo || '' : client.rapp_doc_tipo || '').toUpperCase();
+    const sesso = String(isPriv ? client.sesso || '' : client.rapp_sesso || '').toUpperCase();
+    const negate = /non|no$/.test(n) && !/bollettino/.test(n);
+    if (/bolletta(web|digitale|online|elettronica)|invioweb|fatturadigitale/.test(n)) return negate ? !isWeb : isWeb;
+    if (/bollettacartacea|invioposta|postaordinaria/.test(n)) return !isWeb;
+    if (/sdd|addebito(diretto|ricorrente|cc)|rid\b|sepa/.test(n)) return isSdd;
+    if (/bollettino/.test(n)) return client.modalita_pagamento === 'BOLLETTINO';
+    if (/marketing|promozion/.test(n)) return negate ? !client.consenso_marketing : Boolean(client.consenso_marketing);
+    if (/profilaz/.test(n)) return negate ? !client.consenso_profilazione : Boolean(client.consenso_profilazione);
+    if (/terzi/.test(n)) return negate ? !client.consenso_terzi : Boolean(client.consenso_terzi);
+    if (/ripensamento|esecuzioneanticipata/.test(n)) return negate ? !client.rinuncia_ripensamento : Boolean(client.rinuncia_ripensamento);
+    if (/penale|oner.*recess|recess.*oner/.test(n)) return false;
+    if (/nonresidente/.test(n)) return sp?.tipologia_cliente === 'non_res';
+    if (/residente/.test(n)) return sp?.tipologia_cliente === 'dom_res';
+    if (/^luce$|fornituraluce|energiaelettrica/.test(n)) return sp?.commodity === 'LUCE';
+    if (/^gas$|fornituragas|gasnaturale/.test(n)) return sp?.commodity === 'GAS';
+    if (/sessom|checkmale|^maschio$/.test(n)) return sesso === 'M';
+    if (/sessof|checkfemale|^femmina$/.test(n)) return sesso === 'F';
+    if (/cartadidentita|docci\b/.test(n)) return docTipo === 'CI';
+    if (/patente/.test(n)) return docTipo === 'PATENTE';
+    if (/passaporto/.test(n)) return docTipo === 'PASSAPORTO';
     return null;
   };
 
@@ -179,6 +248,29 @@ export async function autoPrefillGenericPdf(
 
   let filledCount = 0;
   for (const field of fields) {
+    if (field instanceof PDFCheckBox) {
+      const bVal = matchBool(field.getName());
+      if (bVal === true) {
+        try { field.check(); filledCount++; } catch { /* campo non modificabile */ }
+      }
+      continue;
+    }
+    if (field instanceof PDFRadioGroup) {
+      const name = field.getName();
+      const opts = field.getOptions();
+      const pickOpt = (rx: RegExp) => opts.find((o) => rx.test(o.toLowerCase()));
+      const n = name.toLowerCase();
+      let chosen: string | undefined;
+      if (/marketing|promozion/.test(n)) chosen = pickOpt(client.consenso_marketing ? /^s[iì]$/i : /^no$/i);
+      else if (/profilaz|ricerche/.test(n)) chosen = pickOpt(client.consenso_profilazione ? /^s[iì]$/i : /^no$/i);
+      else if (/terzi/.test(n)) chosen = pickOpt(client.consenso_terzi ? /^s[iì]$/i : /^no$/i);
+      else if (/fattur|invio/.test(n)) chosen = pickOpt((client.bolletta_modalita || 'WEB') === 'WEB' ? /(web|mail|digital|online|elettron)/i : /(posta|cartac)/i);
+      else if (/pagament/.test(n)) chosen = pickOpt(client.modalita_pagamento === 'BOLLETTINO' ? /bollettino/i : /(sdd|addebito|rid|cc)/i);
+      if (chosen) {
+        try { field.select(chosen); filledCount++; } catch { /* opzione non valida */ }
+      }
+      continue;
+    }
     if (!(field instanceof PDFTextField)) continue;
     const current = field.getText();
     if (current && current.trim()) continue;
@@ -224,7 +316,7 @@ async function imageToEmbeddable(absPath: string, originalName: string): Promise
  * Unisce PDF e immagini nell'ordine fornito, copiando solo le pagine richieste (indici 0-based).
  */
 export async function mergeMediaToSinglePdf(
-  items: Array<{ absPath: string; mimeType: string; originalName: string; pages?: number[] }>
+  items: Array<{ absPath: string; mimeType: string; originalName: string; pages?: number[]; rotations?: Record<number, number> }>
 ): Promise<{ bytes: Uint8Array; pageCount: number }> {
   if (items.length === 0) throw new HttpError(400, 'Seleziona almeno un file da unire.');
   const merged = await PDFDocument.create();
@@ -243,12 +335,33 @@ export async function mergeMediaToSinglePdf(
         : Array.from({ length: total }, (_, i) => i);
       if (wanted.length === 0) continue;
       const copied = await merged.copyPages(src, wanted);
-      for (const page of copied) merged.addPage(page);
+      copied.forEach((page, idx) => {
+        const srcIdx = wanted[idx]!;
+        const extraRot = ((Number(item.rotations?.[srcIdx]) || 0) % 360 + 360) % 360;
+        if (extraRot) {
+          page.setRotation(degrees((page.getRotation().angle + extraRot) % 360));
+        }
+        merged.addPage(page);
+      });
     } else if (/\.(jpe?g|png|webp|heic|bmp)$/i.test(item.originalName)) {
       const embedded = await imageToEmbeddable(item.absPath, item.originalName);
-      const img = embedded.kind === 'jpg'
-        ? await merged.embedJpg(embedded.bytes)
-        : await merged.embedPng(embedded.bytes);
+      const rot = ((Number(item.rotations?.[0]) || 0) % 360 + 360) % 360;
+      let imgBytes = embedded.bytes;
+      let imgKind = embedded.kind;
+      if (rot) {
+        const loaded = await loadImage(Buffer.from(embedded.bytes));
+        const sideways = rot % 180 !== 0;
+        const canvas = createCanvas(sideways ? loaded.height : loaded.width, sideways ? loaded.width : loaded.height);
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((rot * Math.PI) / 180);
+        ctx.drawImage(loaded, -loaded.width / 2, -loaded.height / 2);
+        imgBytes = canvas.toBuffer('image/png');
+        imgKind = 'png';
+      }
+      const img = imgKind === 'jpg'
+        ? await merged.embedJpg(imgBytes)
+        : await merged.embedPng(imgBytes);
       const landscape = img.width > img.height * 1.15;
       const pageW = landscape ? A4_H : A4_W;
       const pageH = landscape ? A4_W : A4_H;

@@ -462,7 +462,7 @@ export function ClientsPage() {
         <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Clienti')} />
       </FilterBar>
 
-      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-hidden`}>
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-clip`}>
         <DataTable
           table={table}
           loading={loading}

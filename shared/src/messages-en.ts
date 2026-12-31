@@ -3,6 +3,7 @@
  * Le chiavi sono i testi italiani del codice; {0}, {1}… sono le parti variabili. Un testo non in elenco resta com'è.
  */
 const MESSAGES: Record<string, string> = {
+  'Seleziona il file firmato da importare.': 'Select the signed file to import.',
   'Etichetta troppo lunga (massimo {0} caratteri)': 'Label too long (at most {0} characters)',
   'Troppe etichette: massimo {0} per cliente': 'Too many labels: at most {0} per client',
   'Cliente «{0}»: {1}': 'Client “{0}”: {1}',

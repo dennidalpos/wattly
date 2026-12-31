@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { CheckCircle2, Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
-import { MEDIA_CATEGORIES as RAW_MEDIA_CATEGORIES } from '@shared/media-naming';
+import { Download, Eye, FileSignature, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
+import { isPendingSignatureMedia, MEDIA_CATEGORIES as RAW_MEDIA_CATEGORIES } from '@shared/media-naming';
 import { api } from '../../api/client';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { FilePreview, isImageName, isPdfName } from './FilePreview';
 import { ClassifyUploadModal } from './ClassifyUploadModal';
+import { ReplaceSignedModal } from './ReplaceSignedModal';
 import { AttachmentValidationBadge } from '../records/ValidationBadge';
 import { Button, IconButton, useToast } from '../ui';
 import { useDownload } from './useDownload';
@@ -45,6 +46,7 @@ export function MediaPreview({ item, items, onSelect, onChanged, onClose }: {
       allowCopySave={isPdfDoc}
       viewUrl={`/api/media/${item.id}/view${rev ? `?v=${rev}` : ''}`}
       downloadUrl={`/api/media/${item.id}/download`}
+      ocrUrl={isPdfDoc || isImage(item) || isHeic(item) ? `/api/media/${item.id}/ocr` : undefined}
       heicPreviewUrl={isHeic(item) ? `/api/media/${item.id}/preview` : undefined}
       onPrev={hasList && idx > 0 ? () => onSelect(items[idx - 1]) : undefined}
       onNext={hasList && idx < items.length - 1 ? () => onSelect(items[idx + 1]) : undefined}
@@ -127,11 +129,11 @@ export function AttachmentBox({
   /** Override per considerare soddisfatto l'obbligo (es. privacy soddisfatta anche da contratto firmato) */
   satisfied?: boolean;
 }) {
-  const toast = useToast();
   const download = useDownload();
   const removeMedia = useRemoveMedia(onChanged);
   const [preview, setPreview] = useState<Row | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [replacing, setReplacing] = useState<Row | null>(null);
   const sorted = [...items].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   const present = satisfied !== undefined ? satisfied : sorted.length > 0;
   const missingRequired = required && !present;
@@ -143,16 +145,7 @@ export function AttachmentBox({
     ...(m.contractId && !contractId ? [tr('una pratica')] : [])
   ]);
 
-  const markSigned = async (m: Row) => {
-    try {
-      await api(`/api/media/${m.id}/mark-signed`, { method: 'POST', body: JSON.stringify({ keepCopy: true }) });
-      toast.success(tr('Versione firmata creata (copia precompilata conservata in storico).'));
-      await onChanged();
-    } catch (e) {
-      toast.error(tr('Operazione non riuscita: {{message}}', { message: (e as Error).message }));
-    }
-  };
-  const canMarkSigned = (m: Row) => m.category === 'PDA_PRECOMPILATA' || m.category === 'CTE_PRECOMPILATA';
+  const canMarkSigned = (m: Row) => isPendingSignatureMedia(m);
 
   if (compact) {
     return (
@@ -164,9 +157,9 @@ export function AttachmentBox({
               <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {categoryLabel(m.category)}
             </button>
             {canMarkSigned(m) && (
-              <button type="button" onClick={() => void markSigned(m)} title={tr('Marca come firmata (conserva copia precompilata)')} aria-label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })}
+              <button type="button" onClick={() => setReplacing(m)} title={tr('Importa firmato (sostituisce la bozza non firmata)')} aria-label={tr('Importa firmato per {{originalName}}', { originalName: m.originalName })}
                 className="inline-flex items-center px-1 border-l border-field text-emerald-700 hover:bg-emerald-50 cursor-pointer">
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <FileSignature className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
             <button type="button" onClick={() => void remove(m)} title={tr('Elimina')} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })}
@@ -200,6 +193,7 @@ export function AttachmentBox({
           />
         )}
         {preview && <MediaPreview item={preview} items={sorted} onSelect={setPreview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+        {replacing && <ReplaceSignedModal item={replacing} onDone={onChanged} onClose={() => setReplacing(null)} />}
       </span>
     );
   }
@@ -240,7 +234,12 @@ export function AttachmentBox({
                 {m.originalName}
               </button>
               {canMarkSigned(m) && (
-                <IconButton onClick={() => void markSigned(m)} label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })} title={tr('Marca firmata')}><CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /></IconButton>
+                <>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold shrink-0">{tr('Da firmare')}</span>
+                  <Button size="xs" variant="secondary" onClick={() => setReplacing(m)} icon={<FileSignature className="w-3.5 h-3.5 text-emerald-700" />}>
+                    {tr('Importa firmato')}
+                  </Button>
+                </>
               )}
               <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
               <IconButton onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
@@ -263,6 +262,7 @@ export function AttachmentBox({
         />
       )}
       {preview && <MediaPreview item={preview} items={sorted} onSelect={setPreview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+      {replacing && <ReplaceSignedModal item={replacing} onDone={onChanged} onClose={() => setReplacing(null)} />}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { setAsideFiles } from '../services/files/removed-files.js';
 import { resolveStoredFile, sendStoredFile } from '../services/files/stored-files.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
+import { ocrSinglePage } from '../services/documents/win-ocr.js';
 
 export const recordFilesRouter = Router();
 recordFilesRouter.use(requireAuth);
@@ -145,4 +146,16 @@ recordFilesRouter.delete('/:id', (req, res) => {
   sqlite.prepare('DELETE FROM record_files WHERE id = ?').run(f.id);
   setAsideFiles([f.stored_path]);
   res.json({ ok: true });
+});
+
+recordFilesRouter.post('/:id/ocr', async (req, res, next) => {
+  try {
+    const f = fileOf(req, false);
+    const file = resolveStoredFile({ storedPath: f.stored_path });
+    if (!file) throw new HttpError(404, 'File allegato non trovato nell\'archivio interno');
+    const result = await ocrSinglePage(file, f.original_name, Number(req.body?.page) || 1);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
 });

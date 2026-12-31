@@ -503,7 +503,7 @@ export function UsersAdminPage() {
 
       {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
 
-          <div className={`${cardClass} overflow-hidden`}>
+          <div className={`${cardClass} overflow-clip`}>
             <CardHeader level={3}
               title={tr('Utenti del gestionale')}
               info={hasPortals ? tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati; il portale lo collega ciascun agente.') : tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati.')}

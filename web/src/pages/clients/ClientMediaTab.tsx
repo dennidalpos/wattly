@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Download, Eye, FileArchive, FileStack, FileText, Pencil, Trash2, Upload } from 'lucide-react';
+import { Download, Eye, FileArchive, FileSignature, FileStack, FileText, Pencil, Trash2, Upload } from 'lucide-react';
 import { localDayOf } from '@shared/local-day';
+import { isPendingSignatureMedia } from '@shared/media-naming';
 import { api } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/files/Attachments';
 import { ClassifyUploadModal, DocumentClassifyFields } from '../../components/files/ClassifyUploadModal';
+import { ReplaceSignedModal } from '../../components/files/ReplaceSignedModal';
 import { PdfComposerModal } from '../../components/files/PdfComposerModal';
 import { AttachCteModal } from '../../components/files/AttachCteModal';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
@@ -33,22 +35,15 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
   const download = useDownload();
   const [category, setCategory] = useState('');
   const [customLabel, setCustomLabel] = useState('');
+  const [issueDate, setIssueDate] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
   const [renaming, setRenaming] = useState<Row | null>(null);
+  const [replacing, setReplacing] = useState<Row | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [showAttachCte, setShowAttachCte] = useState(false);
-
-  const markSigned = async (m: Row) => {
-    try {
-      await api(`/api/media/${m.id}/mark-signed`, { method: 'POST', body: JSON.stringify({ keepCopy: true }) });
-      toast.success(tr('Versione firmata creata (copia precompilata conservata in storico).'));
-      await onChanged();
-    } catch (e) {
-      toast.error(tr('Operazione non riuscita: {{message}}', { message: (e as Error).message }));
-    }
-  };
 
   const upload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -64,10 +59,20 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
       fd.append('category', category);
       fd.append('customLabel', customLabel);
       fd.append('renameStandard', '1');
+      fd.append('autoReplacePending', '1');
+      if (issueDate) fd.append('issueDate', issueDate);
+      if (expiryDate) fd.append('expiryDate', expiryDate);
       Array.from(fileList).forEach((f) => fd.append('files', f));
-      await api('/api/media/upload', { method: 'POST', body: fd });
+      const res = await api<{ replaced?: string[] }>('/api/media/upload', { method: 'POST', body: fd });
       setCustomLabel('');
-      toast.success(count === 1 ? tr('Allegato classificato e caricato.') : tr('{{n}} allegati classificati e caricati.', { n: count }));
+      setIssueDate('');
+      setExpiryDate('');
+      const replacedCount = res.replaced?.length || 0;
+      toast.success(
+        replacedCount > 0
+          ? tr('Documento firmato caricato (sostituito {{n}} in attesa di firma).', { n: replacedCount })
+          : count === 1 ? tr('Allegato classificato e caricato.') : tr('{{n}} allegati classificati e caricati.', { n: count })
+      );
       await onChanged();
     } catch (e) {
       toast.error(tr('Allegato non caricato: {{message}}', { message: (e as Error).message }));
@@ -110,8 +115,18 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
   const linkValue = (m: Row) => (m.supplyPointId ? `sp:${m.supplyPointId}` : m.contractId ? `ct:${m.contractId}` : '');
 
   const rows = useMemo(() => media.filter((m) => !catFilter || m.category === catFilter), [media, catFilter]);
-  const columns: DataColumn<Row, 'category' | 'originalName' | 'link' | 'createdAt'>[] = [
-    { key: 'category', label: tr('Tipo'), className: 'font-semibold text-slate-700 whitespace-nowrap', sortValue: (m) => categoryLabel(m.category), render: (m) => categoryLabel(m.category) },
+  const columns: DataColumn<Row, 'category' | 'originalName' | 'link' | 'issueDate' | 'expiryDate' | 'createdAt'>[] = [
+    {
+      key: 'category', label: tr('Tipo'), className: 'font-semibold text-slate-700 whitespace-nowrap', sortValue: (m) => categoryLabel(m.category),
+      render: (m) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span>{categoryLabel(m.category)}</span>
+          {isPendingSignatureMedia(m) && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold">{tr('Da firmare')}</span>
+          )}
+        </span>
+      )
+    },
     {
       key: 'originalName', label: tr('File'), required: true, primary: true, sortValue: (m) => m.originalName || '',
       render: (m) => <button type="button" onClick={() => setPreview(m)} className="text-left font-medium text-slate-900 hover:text-brand break-all cursor-pointer">{m.originalName}</button>
@@ -126,6 +141,8 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
         </Select>
       )
     },
+    { key: 'issueDate', label: tr('Rilasciato il'), className: 'whitespace-nowrap', sortValue: (m) => m.issueDate || '', render: (m) => <DateText value={m.issueDate} /> },
+    { key: 'expiryDate', label: tr('Scade il'), className: 'whitespace-nowrap', sortValue: (m) => m.expiryDate || '', render: (m) => <DateText value={m.expiryDate} relative warnDays={30} /> },
     { key: 'createdAt', label: tr('Caricato'), className: 'whitespace-nowrap', sortValue: (m) => m.createdAt || '', render: (m) => <DateText value={localDayOf(String(m.createdAt || ''))} /> }
   ];
   const table = useDataTable({ rows, columns, rowKey: (m) => m.id, persistKey: 'client-media-v2', defaultSort: { key: 'createdAt', dir: 'desc' } });
@@ -138,6 +155,10 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
           onCategoryChange={setCategory}
           customLabel={customLabel}
           onCustomLabelChange={setCustomLabel}
+          issueDate={issueDate}
+          onIssueDateChange={setIssueDate}
+          expiryDate={expiryDate}
+          onExpiryDateChange={setExpiryDate}
           compact
         />
         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -173,7 +194,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
         </div>
       </div>
 
-      <div className={`${cardClass} overflow-hidden`}>
+      <div className={`${cardClass} overflow-clip`}>
         <DataTable
           table={table}
           caption={tr('Allegati del cliente')}
@@ -184,8 +205,11 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
             <span className="space-x-1 whitespace-nowrap">
               <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima / Modifica')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               <Button onClick={() => setRenaming(m)} aria-label={tr('Rinomina {{originalName}}', { originalName: m.originalName })} title={tr('Rinomina / Riclassifica')} size="xs"><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></Button>
-              {(m.category === 'PDA_PRECOMPILATA' || m.category === 'CTE_PRECOMPILATA') && (
-                <Button onClick={() => void markSigned(m)} aria-label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })} title={tr('Marca firmata')} size="xs"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" /></Button>
+              {isPendingSignatureMedia(m) && (
+                <Button onClick={() => setReplacing(m)} aria-label={tr('Importa firmato per {{originalName}}', { originalName: m.originalName })} title={tr('Importa firmato (sostituisce bozza)')} size="xs">
+                  <FileSignature className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                  <span className="max-xl:hidden">{tr('Importa firmato')}</span>
+                </Button>
               )}
               <Button onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} aria-label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')} size="xs"><Download className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               <Button onClick={() => void remove(m)} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')} variant="dangerOutline" size="xs"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></Button>
@@ -204,6 +228,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
           onClose={() => setRenaming(null)}
         />
       )}
+      {replacing && <ReplaceSignedModal item={replacing} onDone={onChanged} onClose={() => setReplacing(null)} />}
       {showComposer && <PdfComposerModal clientId={clientId} media={media} contracts={contracts} onSaved={onChanged} onClose={() => setShowComposer(false)} />}
       {showAttachCte && <AttachCteModal clientId={clientId} suppliers={suppliers} onDone={onChanged} onClose={() => setShowAttachCte(false)} />}
     </div>

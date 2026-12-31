@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Crop, Maximize2, X } from 'lucide-react';
 import { tr } from '../../i18n';
-import { Button } from '../ui';
+import { Button, Dialog } from '../ui';
 import type { ViewportCapture } from './capture';
 
 interface CropRect { x: number; y: number; width: number; height: number }
@@ -65,12 +65,17 @@ export function ScreenshotCropOverlay({
   const hasBox = Boolean(rect && rect.width >= 6 && rect.height >= 6);
 
   return (
+    <Dialog
+      onClose={onCancel}
+      aria-label={tr('Acquisizione schermata')}
+      className="fixed inset-0 m-0 p-0 w-screen h-dvh max-w-none max-h-none border-0 bg-slate-950 overflow-hidden backdrop:bg-transparent"
+    >
     <div
       data-support-overlay
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      className="fixed inset-0 z-50 cursor-crosshair select-none overflow-hidden bg-slate-950"
+      className="w-full h-full cursor-crosshair select-none overflow-hidden bg-slate-950 relative"
     >
       <img
         src={capture.dataUrl}
@@ -113,5 +118,6 @@ export function ScreenshotCropOverlay({
         </Button>
       </div>
     </div>
+    </Dialog>
   );
 }

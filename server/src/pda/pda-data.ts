@@ -389,7 +389,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     sepaDocTipo: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_doc_tipo) : '',
     sepaDocNum: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_doc_num) : '',
     sepaDocEmessoDa: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_doc_emesso_da) : '',
-    sepaDocScadenza: ccTipo === 'DIVERSO' ? raw(c.cc_intestatario_doc_scadenza) : '',
+    sepaDocScadenza: ccTipo === 'DIVERSO' ? fmtDate(c.cc_intestatario_doc_scadenza) : '',
     sepaCointNome: c.cc_intestatario_tipo === 'COINTESTATO' ? up(c.cc_secondo_intestatario_nome) : '',
     sepaCointCf: c.cc_intestatario_tipo === 'COINTESTATO' ? up(c.cc_secondo_intestatario_cf) : '',
     bollettaWeb: (c.bolletta_modalita || 'WEB') === 'WEB',
@@ -456,7 +456,11 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     consProfilazione: Boolean(c.consenso_profilazione),
     consTerzi: Boolean(c.consenso_terzi),
     // Richiesta di esecuzione anticipata: della pratica che si stampa o, se lì non è indicata, del cliente
-    rinunciaRipensamento: Boolean(source?.early_execution ?? c.rinuncia_ripensamento)
+    rinunciaRipensamento: Boolean(source?.early_execution ?? c.rinuncia_ripensamento),
+    // Presa visione e accettazione onere di recesso anticipato (default non spuntata, attivabile in revisione PDA)
+    onereRecesso: false,
+    // Tipo operazione della pratica di origine (SWITCH, VOLTURA, SUBENTRO, PRIMA_ATTIVAZIONE, RINNOVO)
+    operazione: up(source?.operation_type || 'SWITCH')
   });
 }
 
@@ -480,6 +484,7 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'docNumero', label: 'Numero documento', group: 'Intestatario' },
   { key: 'docEmessoDa', label: 'Documento emesso da', group: 'Intestatario' },
   { key: 'docRilascio', label: 'Data rilascio documento', group: 'Intestatario' },
+  { key: 'docScadenza', label: 'Data scadenza documento', group: 'Intestatario' },
   { key: 'ragioneSociale', label: 'Ragione sociale', group: 'Azienda' },
   { key: 'formaGiuridica', label: 'Forma giuridica', group: 'Azienda' },
   { key: 'piva', label: 'Partita IVA', group: 'Azienda' },
@@ -525,6 +530,7 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'sepaComune', label: 'Comune intestatario conto', group: 'Pagamento' },
   { key: 'sepaProv', label: 'Provincia intestatario conto', group: 'Pagamento' },
   { key: 'sepaDocNum', label: 'Documento intestatario conto', group: 'Pagamento' },
+  { key: 'sepaDocScadenza', label: 'Scadenza documento intestatario conto', group: 'Pagamento' },
   { key: 'sepaCointNome', label: 'Secondo intestatario conto', group: 'Pagamento' },
   { key: 'sepaCointCf', label: 'CF secondo intestatario conto', group: 'Pagamento' },
   { key: 'pagamentoSdd', label: 'Addebito diretto SDD', group: 'Pagamento', kind: 'bool' },
@@ -562,6 +568,7 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'consProfilazione', label: 'Consenso profilazione', group: 'Consensi', kind: 'bool' },
   { key: 'consTerzi', label: 'Consenso comunicazione a terzi', group: 'Consensi', kind: 'bool' },
   { key: 'rinunciaRipensamento', label: 'Richiesta di esecuzione anticipata', group: 'Consensi', kind: 'bool' },
+  { key: 'onereRecesso', label: 'Presa visione e accettazione onere di recesso anticipato (24 mesi)', group: 'Consensi', kind: 'bool' },
   { key: 'agenteNome', label: 'Agente / venditore', group: 'Agente' },
   { key: 'agenteCodice', label: 'Codice venditore', group: 'Agente' },
   { key: 'agenzia', label: 'Agenzia', group: 'Agente' }

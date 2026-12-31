@@ -276,7 +276,7 @@ export function PortalContractsPage() {
         </Notice>
       )}
 
-      {error ? <LoadError message={error} onRetry={() => setRetry(retry + 1)} /> : <div className={`${cardClass} overflow-hidden`}>
+      {error ? <LoadError message={error} onRetry={() => setRetry(retry + 1)} /> : <div className={`${cardClass} overflow-clip`}>
         <DataTable
           table={table}
           loading={loading && rows.length === 0}

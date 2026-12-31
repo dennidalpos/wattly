@@ -5,7 +5,7 @@ import { ZipArchive } from 'archiver';
 import { Router, type Request } from 'express';
 import { eq } from 'drizzle-orm';
 import multer from 'multer';
-import { db, UPLOADS_DIR } from '../db/connection.js';
+import { db, sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { mediaFiles, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, HttpError, requireAuth } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
@@ -14,9 +14,10 @@ import { setAsideFiles } from '../services/files/removed-files.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
 import { resolveStoredFile, safeBase, sendStoredFile } from '../services/files/stored-files.js';
 import { applyPdfEdits, copyModulisticaToClientMedia, mergeMediaToSinglePdf } from '../services/documents/pdf-ops.js';
+import { ocrSinglePage } from '../services/documents/win-ocr.js';
 import { dropThumbnails } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
-import { CATEGORY_STANDARD_PREFIX, formatStandardMediaName, isValidMediaCategory, uniqueStandardMediaName } from '../../../shared/src/media-naming.js';
+import { CATEGORY_STANDARD_PREFIX, formatStandardMediaName, isValidMediaCategory, PENDING_CATEGORY_FOR_SIGNED, SIGNED_CATEGORY_FOR, uniqueStandardMediaName } from '../../../shared/src/media-naming.js';
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth);
@@ -100,13 +101,12 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
 
     const category = rawCategory || 'ALTRO';
     const shouldRename = renameStandard || customLabel !== '';
-    const existingRows = shouldRename
-      ? await db.select({ originalName: mediaFiles.originalName }).from(mediaFiles).where(eq(mediaFiles.clientId, clientId))
-      : [];
+    const existingRows = await db.select().from(mediaFiles).where(eq(mediaFiles.clientId, clientId));
     const existingNames = new Set(existingRows.map((r) => String(r.originalName || '').trim().toLowerCase()));
 
     const now = new Date().toISOString();
     const created: Array<typeof mediaFiles.$inferSelect> = [];
+    const replacedNames: string[] = [];
     try {
       for (let idx = 0; idx < files.length; idx++) {
         const f = files[idx];
@@ -146,11 +146,51 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
           .returning();
         created.push(inserted[0]);
       }
+
+      // Sostituzione documento in attesa di firma (esplicita o automatica)
+      const replaceMediaId = req.body?.replaceMediaId ? Number(req.body.replaceMediaId) : 0;
+      const autoReplacePending = req.body?.autoReplacePending === '1' || req.body?.autoReplacePending === 'true';
+      const toReplace: Array<typeof mediaFiles.$inferSelect> = [];
+      if (replaceMediaId > 0) {
+        const explicit = existingRows.find((r) => r.id === replaceMediaId);
+        if (explicit) toReplace.push(explicit);
+      } else if (autoReplacePending && created.length > 0) {
+        const pendingCats = PENDING_CATEGORY_FOR_SIGNED[category];
+        if (pendingCats?.length) {
+          const candidates = existingRows.filter((r) => pendingCats.includes(r.category));
+          if (contractId) {
+            toReplace.push(...candidates.filter((r) => r.contractId === contractId));
+          } else if (candidates.length === 1) {
+            toReplace.push(candidates[0]!);
+          }
+        }
+      }
+      if (toReplace.length > 0) {
+        const oldPaths: string[] = [];
+        for (const old of toReplace) {
+          await db.delete(mediaFiles).where(eq(mediaFiles.id, old.id));
+          dropThumbnails(old.id);
+          oldPaths.push(old.storedPath);
+          replacedNames.push(old.originalName);
+        }
+        setAsideFiles(oldPaths);
+        await db.insert(timelineEvents).values({
+          clientId,
+          supplyPointId,
+          contractId,
+          eventDate: localDayOf(now),
+          eventType: 'NOTA',
+          title: `Importato documento firmato: ${created[0]!.originalName} (sostituito ${replacedNames.join(', ')})`,
+          documentRef: created[0]!.originalName,
+          createdByUserId: req.user!.id,
+          createdAt: now
+        });
+      }
     } catch (e) {
       drop(files.slice(created.length)); // senza la sua riga un file non si vedrebbe più
       throw e;
     }
-    res.status(201).json({ files: created });
+    res.status(201).json({ files: created, replaced: replacedNames });
   } catch (err) {
     next(err);
   }
@@ -414,18 +454,18 @@ mediaRouter.post('/client/:clientId/merge', async (req, res, next) => {
     if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
     const b = req.body || {};
-    const specs = Array.isArray(b.items) ? b.items as Array<{ mediaId: number; pages?: number[] }> : [];
+    const specs = Array.isArray(b.items) ? b.items as Array<{ mediaId: number; pages?: number[]; rotations?: Record<number, number> }> : [];
     if (specs.length === 0) throw new HttpError(400, 'Seleziona almeno un allegato.');
 
     const allClientMedia = await db.select().from(mediaFiles).where(eq(mediaFiles.clientId, clientId));
     const byId = new Map(allClientMedia.map((m) => [m.id, m]));
-    const mergeInputs: Array<{ absPath: string; mimeType: string; originalName: string; pages?: number[] }> = [];
+    const mergeInputs: Array<{ absPath: string; mimeType: string; originalName: string; pages?: number[]; rotations?: Record<number, number> }> = [];
     for (const s of specs) {
       const m = byId.get(Number(s.mediaId));
       if (!m) throw new HttpError(404, `Allegato #${s.mediaId} non trovato per questo cliente.`);
       const fp = resolveStoredFile(m);
       if (!fp) throw new HttpError(404, `File "${m.originalName}" non trovato sul disco.`);
-      mergeInputs.push({ absPath: fp, mimeType: m.mimeType, originalName: m.originalName, pages: s.pages });
+      mergeInputs.push({ absPath: fp, mimeType: m.mimeType, originalName: m.originalName, pages: s.pages, rotations: s.rotations });
     }
 
     const { bytes, pageCount } = await mergeMediaToSinglePdf(mergeInputs);
@@ -558,6 +598,105 @@ mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
     await db.update(mediaFiles).set({ category: targetCategory }).where(eq(mediaFiles.id, id));
     const updated = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
     res.json({ file: updated[0], keptOriginal: false });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Sostituisce un documento in attesa di firma caricando il file firmato: aggiorna la riga e archivia il vecchio file in rimossi. */
+const replaceUpload = multer({
+  defParamCharset: 'utf8',
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED_EXTS.has(ext)) {
+      cb(new HttpError(400, `Formato file non supportato: ${ext || 'senza estensione'}`));
+      return;
+    }
+    cb(null, true);
+  }
+});
+
+mediaRouter.post('/:id/replace-signed', replaceUpload.single('file'), async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const f = req.file;
+    if (!f) throw new HttpError(400, 'Seleziona il file firmato da importare.');
+    const rows = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    if (rows.length === 0) { res.status(404).json({ error: 'File non trovato' }); return; }
+    const old = rows[0]!;
+    const client = await assertClientAccess(old.clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
+
+    const rawCat = String(req.body?.category || '').trim();
+    if (rawCat && !isValidMediaCategory(rawCat)) throw new HttpError(400, `Tipo di documento non valido: ${rawCat}`);
+    const targetCategory = rawCat || SIGNED_CATEGORY_FOR[old.category] || old.category;
+    const customLabel = String(req.body?.customLabel || '').trim();
+    const issueDate = req.body?.issueDate !== undefined ? dayOrNull(req.body.issueDate, 'issueDate') : old.issueDate;
+    const expiryDate = req.body?.expiryDate !== undefined ? dayOrNull(req.body.expiryDate, 'expiryDate') : old.expiryDate;
+
+    const siblings = await db.select({ id: mediaFiles.id, originalName: mediaFiles.originalName }).from(mediaFiles).where(eq(mediaFiles.clientId, old.clientId));
+    const existingNames = siblings.filter((s) => s.id !== old.id).map((s) => s.originalName);
+    const candidate = formatStandardMediaName(targetCategory, customLabel, f.originalname);
+    const finalName = uniqueStandardMediaName(candidate, existingNames);
+
+    const ext = path.extname(finalName).toLowerCase() || path.extname(f.originalname).toLowerCase() || '.pdf';
+    const clientDir = path.join(UPLOADS_DIR, String(old.clientId));
+    fs.mkdirSync(clientDir, { recursive: true });
+    const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(finalName) || 'documento'}${ext}`;
+    const absNew = path.join(clientDir, storedName);
+    fs.writeFileSync(absNew, f.buffer);
+
+    const oldStored = old.storedPath;
+    const now = new Date().toISOString();
+    const noteText = req.body?.notes !== undefined
+      ? (String(req.body.notes).trim() || null)
+      : `Documento firmato importato (sostituito ${old.originalName})`;
+
+    await db.update(mediaFiles).set({
+      category: targetCategory,
+      originalName: finalName,
+      storedPath: path.relative(UPLOADS_DIR, absNew),
+      mimeType: safeFileType(finalName).type,
+      sizeBytes: f.size,
+      issueDate,
+      expiryDate,
+      notes: noteText,
+      uploadedByUserId: req.user!.id,
+      createdAt: now
+    }).where(eq(mediaFiles.id, id));
+
+    setAsideFiles([oldStored]);
+    dropThumbnails(id);
+
+    sqlite.prepare(`INSERT INTO timeline_events (client_id, supply_point_id, contract_id, event_date, event_type, title, document_ref, created_by_user_id, created_at)
+      VALUES (?, ?, ?, ?, 'NOTA', ?, ?, ?, ?)`)
+      .run(old.clientId, old.supplyPointId, old.contractId, localDayOf(now), `Importato documento firmato: ${finalName} (sostituito ${old.originalName})`, finalName, req.user!.id, now);
+
+    const updated = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    res.json({ file: updated[0], replacedName: old.originalName });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Esegue lettura testo (nativo PDF o OCR locale Windows/Tesseract) su una pagina di un allegato per copiare/incollare i dati. */
+mediaRouter.post('/:id/ocr', async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const rows = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    if (rows.length === 0) { res.status(404).json({ error: 'File non trovato' }); return; }
+    const item = rows[0]!;
+    const client = await assertClientAccess(item.clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
+    const filePath = resolveStoredFile(item);
+    if (!filePath) throw new HttpError(404, 'File allegato non trovato nell\'archivio interno');
+    const page = Number(req.body?.page) || 1;
+    const result = await ocrSinglePage(filePath, item.originalName, page);
+    res.json(result);
   } catch (err) {
     next(err);
   }

@@ -92,6 +92,7 @@ export function AttachCteModal({
       fd.append('category', category);
       fd.append('customLabel', customLabel);
       fd.append('renameStandard', '1');
+      if (category === 'CTE_FIRMATA') fd.append('autoReplacePending', '1');
       if (contractId) fd.append('contractId', String(contractId));
       if (supplyPointId) fd.append('supplyPointId', String(supplyPointId));
       fd.append('files', file);

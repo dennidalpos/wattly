@@ -117,7 +117,7 @@ export function AuditLogPage() {
         <Button type="submit" variant="primary">{tr('Cerca')}</Button>
       </form>
       {err && <LoadError message={err} onRetry={() => void load()} />}
-      <div className={`${cardClass} overflow-hidden`}>
+      <div className={`${cardClass} overflow-clip`}>
         <CardHeader level={3} title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni. Le password non vengono mai registrate.')} actions={
           <>
             <ColumnPicker cols={table.cols} />

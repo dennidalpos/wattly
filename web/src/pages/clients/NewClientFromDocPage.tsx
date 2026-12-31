@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { Camera, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { AddressSearch } from '../../components/address/AddressSearch';
 import { DistributorSelect } from '../../components/records/DistributorSelect';
 import { PdfInteractiveViewer } from '../../components/files/PdfInteractiveViewer';
 import { ImageView } from '../../components/files/ImageView';
+import { useSupportCapture } from '../../components/support/SupportCaptureContext';
 import { api, ApiError, can } from '../../api/client';
 import { dismissJob, useJobRunner, useResumedJob } from '../../api/jobs';
 import { useAuth } from '../../context/AuthContext';
@@ -94,6 +95,7 @@ function fmtDate(iso: string | null | undefined) {
 /** 5B.2 — nuovo cliente dalla lettura assistita di una bolletta (o C.I.) */
 export function NewClientFromDocPage() {
   const { user } = useAuth();
+  const { startCapture } = useSupportCapture();
   const navigate = useNavigate();
   const canAll = can(user, 'clients.all');
   const { other } = useAgentView();
@@ -582,6 +584,10 @@ export function NewClientFromDocPage() {
           </div>
 
           <div className={`${cardClass} overflow-hidden min-h-[480px] h-[80vh] flex flex-col xl:sticky self-start`} style={{ top: 'calc(var(--topbar-h, 102px) + 1rem)' }}>
+            <div className="px-3 py-1.5 border-b border-line bg-head flex items-center justify-between gap-2 text-xs shrink-0">
+              <span className="font-semibold text-slate-700 truncate">{file?.name || tr('Anteprima documento')}</span>
+              <Button size="xs" onClick={startCapture} icon={<Camera className="w-3.5 h-3.5" aria-hidden="true" />}>{tr('Screenshot')}</Button>
+            </div>
             {unseen ? (
               <div role="status" className="p-4 text-slate-600">{unseen}</div>
             ) : preview && file?.type === 'application/pdf' ? (
