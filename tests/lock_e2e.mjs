@@ -70,7 +70,7 @@ try {
     const wait = (p, minutes) => p.eval(`(() => { const now = Date.now; Date.now = () => now() + ${minutes * 60e3 + 500}; return true; })()`);
     const secret = 'NON SALVATO';
     const type = async (p, text) => { await p.eval("document.querySelector('[data-lock-view] input').focus(); true"); await p.cmd('Input.insertText', { text }); };
-    const p = await browser.newPage({ width: 1280, height: 800 });
+    const p = await browser.newPage({ width: 1920, height: 1080 });
     await p.signIn(srv2.base, 'admin', PASSWORD);
     await p.goto(`${srv2.base}/impostazioni/profilo#account`);
     await p.eval("(() => { const i = [...document.querySelectorAll('main input')].find((x) => x.type === 'text' || x.type === 'tel'); i.focus(); window.__field = i; return true; })()");
@@ -158,7 +158,7 @@ try {
     };
 
     // ---- Server irraggiungibile al momento del blocco: copre subito e riprova finché il server blocca ----
-    const r = await browser.newPage({ width: 1280, height: 800 });
+    const r = await browser.newPage({ width: 1920, height: 1080 });
     await r.signIn(srv2.base, 'admin', PASSWORD);
     await r.goto(`${srv2.base}/clienti`);
     await r.see('SEGRETINI');
@@ -214,7 +214,7 @@ try {
     check(m.errors.length === 0, 'vista telefono + Indietro: nessun errore JavaScript', m.errors.join(' | '));
 
     // ---- Sessione scaduta mentre è bloccata: invio password e keepAlive riportano all'accesso ----
-    const s = await browser.newPage({ width: 1280, height: 800 });
+    const s = await browser.newPage({ width: 1920, height: 1080 });
     await s.signIn(srv2.base, 'admin', PASSWORD);
     await s.goto(`${srv2.base}/clienti`);
     await s.see('SEGRETINI');
@@ -229,7 +229,7 @@ try {
     check(await s.eval("!document.querySelector('[data-lock-view]') && !document.documentElement.innerHTML.includes('SEGRETINI')"), 'sessione scaduta (submit): nessun dato trapelato');
     check(s.errors.length === 0, 'sessione scaduta (submit): nessun errore JavaScript', s.errors.join(' | '));
 
-    const s2 = await browser.newPage({ width: 1280, height: 800 });
+    const s2 = await browser.newPage({ width: 1920, height: 1080 });
     await s2.cmd('Page.addScriptToEvaluateOnNewDocument', {
       source: '(() => { const orig = window.setInterval; window.__keepAliveCbs = []; window.setInterval = (fn, ms, ...a) => { if (ms === 300000) window.__keepAliveCbs.push(fn); return orig.call(window, fn, ms, ...a); }; })()'
     });
@@ -255,7 +255,7 @@ try {
     const csvRows = ['Cognome;Nome;Comune'];
     for (let i = 1; i <= 25; i++) csvRows.push(`LAVORINI;PROVA${i};MANTOVA`);
     fs.writeFileSync(csvPath, csvRows.join('\n'), 'utf8');
-    const j = await browser.newPage({ width: 1280, height: 800 });
+    const j = await browser.newPage({ width: 1920, height: 1080 });
     await j.signIn(srv2.base, 'admin', PASSWORD);
     const jCookie = await cookieOf(j);
     await j.goto(`${srv2.base}/clienti/importa`);

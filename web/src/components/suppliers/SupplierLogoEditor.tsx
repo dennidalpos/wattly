@@ -99,18 +99,13 @@ function SiteLogoPanel({ name, source, onClose, onPick }: { name: string; source
 }
 
 /** Loghi dei fornitori che compaiono solo in pratiche o documenti, senza scheda propria. */
-export function OtherSupplierLogos() {
+export function OtherSupplierLogosPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const others = useOtherSuppliers();
-  const [open, setOpen] = useState(false);
-  if (others.length === 0) return null;
   return (
-    <>
-      <Button size="xs" onClick={() => setOpen(true)}>{tr('Loghi di altri fornitori ({{n}})', { n: others.length })}</Button>
-      <SidePanel open={open} width="max-w-xl" title={tr('Loghi di altri fornitori')} subtitle={tr('Presenti nelle pratiche o nei documenti, senza una scheda in Fornitori.')} onClose={() => setOpen(false)}>
-        <ul className="divide-y divide-line text-xs">
-          {others.map((o) => <li key={o.slug} className="py-3 space-y-2"><div className="font-semibold">{o.name}</div><SupplierLogoEditor slug={o.slug} name={o.name} /></li>)}
-        </ul>
-      </SidePanel>
-    </>
+    <SidePanel open={open} width="max-w-xl" title={tr('Loghi di altri fornitori')} subtitle={tr('Presenti nelle pratiche o nei documenti, senza una scheda in Fornitori.')} onClose={onClose}>
+      <ul className="divide-y divide-line text-xs">
+        {others.map((o) => <li key={o.slug} className="py-3 space-y-2"><div className="font-semibold">{o.name}</div><SupplierLogoEditor slug={o.slug} name={o.name} /></li>)}
+      </ul>
+    </SidePanel>
   );
 }

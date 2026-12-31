@@ -114,6 +114,11 @@ html[data-idle-listening] iframe { pointer-events: none; }
 /* Vista bloccata: sotto resta tutto com'era, ma non si vede, non si trova con Ctrl+F e non si stampa */
 html[data-locked] body > :not([data-lock-view]), html[data-locked] body > :not([data-lock-view]) * { visibility: hidden !important; }
 
+/* Il campo mostra subito come il server salverà il testo (server/src/db/text-case.ts); con la scrittura naturale si vede dopo il salvataggio. */
+html[data-text-case='MAIUSCOLO'] .campi-scritti :is(input, textarea):not(.come-scritto, [type='password'], [data-field='email']) { text-transform: uppercase; }
+html[data-text-case='MINUSCOLO'] .campi-scritti :is(input, textarea):not(.come-scritto, .uppercase, [type='password'], [data-field='email']) { text-transform: lowercase; }
+.campi-scritti ::placeholder { text-transform: none; }
+
 /* Riquadri a scorrimento interno: barra sottile, visibile, che segue i colori del tema. */
 .scroll-box {
   scrollbar-width: thin;

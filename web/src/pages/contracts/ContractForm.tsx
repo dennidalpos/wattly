@@ -286,7 +286,7 @@ export function ContractFields({ value, onChange, options, clientId, clientType,
 
       <div className="grid grid-cols-2 gap-3">
         <Field className="col-span-2" label={tr('Codice pratica')}><Input value={v.crmContractCode || ''} onChange={(e) => onChange({ crmContractCode: e.target.value || null })} className="font-mono" /></Field>
-        <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={v.notes || ''} onChange={(e) => onChange({ notes: e.target.value || null })} /></Field>
+        <Field className="campi-scritti col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={v.notes || ''} onChange={(e) => onChange({ notes: e.target.value || null })} /></Field>
       </div>
     </div>
   );

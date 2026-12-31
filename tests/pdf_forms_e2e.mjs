@@ -59,7 +59,7 @@ const business = {
 };
 
 /** Campi inviati che non tornano uguali (confronto per testo). */
-const diff = (sent, got) => Object.entries(sent).filter(([k, v]) => String(got[k] ?? '') !== String(v)).map(([k, v]) => `${k}: ${v} → ${got[k]}`);
+const diff = (sent, got) => Object.entries(sent).filter(([k, v]) => String(got[k] ?? '').toUpperCase() !== String(v).toUpperCase()).map(([k, v]) => `${k}: ${v} → ${got[k]}`);
 
 try {
   await srv.ready();
@@ -98,7 +98,7 @@ try {
 
     const upd = await A.call('POST', '/api/pdf-forms/import', { mode, values: { ...data.values, note: 'Nota aggiornata' }, checkboxes: data.checkboxes, targetClientId: id });
     d.update = upd.body;
-    check(upd.status === 200 && !upd.body.created && upd.body.client.notes === 'Nota aggiornata' && upd.body.supplyPoints.length === 2, `${mode}: aggiornamento della scheda esistente`, JSON.stringify(upd.body).slice(0, 200));
+    check(upd.status === 200 && !upd.body.created && upd.body.client.notes === 'NOTA AGGIORNATA' && upd.body.supplyPoints.length === 2, `${mode}: aggiornamento della scheda esistente`, JSON.stringify(upd.body).slice(0, 200));
 
     const blank = await A.call('GET', `/api/pdf-forms/templates/${mode}/blank`);
     check(blank.status === 200, `${mode}: modulo vuoto scaricabile`);
@@ -330,7 +330,7 @@ try {
 
   // Permessi
   check((await session(srv.base, 'PdfForms/1.0').call('GET', '/api/pdf-forms/prefill/1')).status === 401, 'senza login: 401');
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agentepdf', fullName: 'Agente PDF', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agentepdf', fullName: 'AGENTE PDF', password: 'Provvisoria1' });
   const G = session(srv.base, 'PdfForms/1.0');
   await G.login('agentepdf', 'Provvisoria1', 'AgentePdf2027');
   check((await G.call('GET', '/api/pdf-forms/prefill/1')).status === 404, 'altro agente: precompilazione negata');

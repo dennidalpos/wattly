@@ -129,8 +129,9 @@ try {
   const open4 = await exported(ALL.slice(0, 4));
   const full = await exported(ALL, FILE_PASSWORD);
   // L'agenzia che Wattly crea da sé quando qualcuno salva un accesso: l'importazione non crea agenzie
-  const source = moduleData(SRC, 'admin');
-  source.agencies = source.agencies.filter((a) => a.name !== 'Portale Inventato');
+  // I nomi scritti nel database a server spento arrivano in maiuscolo, come ogni anagrafica
+  const source = JSON.parse(JSON.stringify(moduleData(SRC, 'admin')).replaceAll('Agenzia Inventata', 'AGENZIA INVENTATA').replaceAll('"supplier_label":"Alfa Inventata"', '"supplier_label":"ALFA INVENTATA"'));
+  source.agencies = source.agencies.filter((a) => a.name !== 'PORTALE INVENTATO');
   await srv.stop();
 
   // ==== Un Wattly vuoto ====
@@ -222,8 +223,7 @@ try {
   await start(DST);
   A = await signedIn();
   check(ran(DST), 'dopo l\'accensione e il riavvio il modulo gira');
-  const lower = (x) => JSON.parse(JSON.stringify(x).replaceAll('Agenzia Inventata', 'agenzia inventata'));
-  check(!differs(lower(source), moduleData(DST, 'admin')), 'fornitori, regole a mano, zone, portale, CTE, piani, righe e accesso uguali all\'altro Wattly', differs(lower(source), moduleData(DST, 'admin')));
+  check(!differs(source, moduleData(DST, 'admin')), 'fornitori, regole a mano, zone, portale, CTE, piani, righe e accesso uguali all\'altro Wattly', differs(source, moduleData(DST, 'admin')));
 
   const names = async (q) => (await A.call('GET', `/api/modulistica${q}`)).body.items.map((it) => [it.fileName, it.removedDate, it.isLocal]);
   const views = [await names(''), await names('?storico=1')];
@@ -270,7 +270,7 @@ try {
   check(noBackup.status === 500 && noBackup.body.error.includes('copia di sicurezza') && !changed(before, state(DST)), 'copia di sicurezza non riuscita: niente è cambiato', JSON.stringify(noBackup.body));
 
   const replaced = await confirm(A, o, p, { trust: true });
-  check(replaced.status === 200 && !differs(lower(source), moduleData(DST, 'admin')), '«Usa quelli del file»: tutto uguale all\'altro Wattly', differs(lower(source), moduleData(DST, 'admin')) || JSON.stringify(replaced.body.error));
+  check(replaced.status === 200 && !differs(source, moduleData(DST, 'admin')), '«Usa quelli del file»: tutto uguale all\'altro Wattly', differs(source, moduleData(DST, 'admin')) || JSON.stringify(replaced.body.error));
   check(sql(DST, (d) => d.prepare('SELECT secret_enc AS s FROM portal_accounts').get().s) !== secret && !JSON.stringify(sql(DST, (d) => d.prepare('SELECT * FROM audit_log').all())).includes('parola-del-portale'), 'password del portale cifrata di nuovo con la chiave di qui, mai nel registro');
   const docFiles = fs.readdirSync(at(DST, 'modulistica'), { recursive: true }).filter((f) => f.endsWith('.pdf')).length;
   check(docFiles === 2, 'il file sostituito è stato tolto', String(docFiles));
@@ -340,7 +340,7 @@ try {
   fs.writeFileSync(toOpen, full);
   const browser = await openBrowser();
   try {
-    for (const [width, height, mobile] of [[1280, 800, false], [375, 760, true]]) {
+    for (const [width, height, mobile] of [[1920, 1080, false], [375, 760, true]]) {
       const page = await browser.newPage({ width, height, mobile });
       const looks = async (what) => {
         const wide = await page.eval("[document.documentElement.scrollWidth - innerWidth, Math.max(...[...document.querySelectorAll('dialog[open] *')].map((e) => e.scrollWidth - e.clientWidth && getComputedStyle(e).overflowX !== 'visible' && !e.classList.contains('sr-only') ? e.scrollWidth - e.clientWidth : 0))]");

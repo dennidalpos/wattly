@@ -1,3 +1,4 @@
+import { styled } from '../db/text-case.js';
 import { Router } from 'express';
 import { asc, eq, sql } from 'drizzle-orm';
 import { db, inTransaction, sqlite } from '../db/connection.js';
@@ -157,7 +158,7 @@ suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (re
  * Nasce con regole "tutto ammesso" da completare nella sua pagina; se il nome esiste già restituisce quello.
  */
 suppliersRouter.post('/', (req, res) => {
-  const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
+  const name = styled('NOME', String(req.body?.name || '').trim().replace(/\s+/g, ' '));
   if (name.length < 2) { res.status(400).json({ error: 'Nome del fornitore obbligatorio' }); return; }
   assertNotHiddenName(name, 'name');
   const existing = sqlite.prepare('SELECT * FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as Record<string, unknown> | undefined;
@@ -189,7 +190,7 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
     if (typeof isActiveMandate === 'boolean') update.isActiveMandate = isActiveMandate;
     if (typeof notes === 'string') update.notes = notes.trim() || null;
     if (typeof b.referente === 'string') update.referente = b.referente.trim() || null;
-    const name = b.name === undefined ? existing.name : String(b.name || '').trim().replace(/\s+/g, ' ');
+    const name = b.name === undefined ? existing.name : styled('NOME', String(b.name || '').trim().replace(/\s+/g, ' '));
     if (name.length < 2) throw new HttpError(400, 'Nome del fornitore obbligatorio', { field: 'name' });
     const savedRules = JSON.parse(existing.rulesJson) as Record<string, unknown>;
     if (name !== existing.name) {

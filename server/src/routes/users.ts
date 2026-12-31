@@ -1,3 +1,4 @@
+import { styled, styledField } from '../db/text-case.js';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { inTransaction, sqlite } from '../db/connection.js';
@@ -214,12 +215,11 @@ function profileFrom(body: Row, field: (name: string, msg: string) => never): Re
     const v = data[k];
     if (v === undefined) continue;
     let s = v === null ? '' : String(v).trim();
-    if (['codiceFiscale', 'iban', 'sdi'].includes(k)) s = s.toUpperCase().replace(/\s+/g, '');
+    if (['codiceFiscale', 'iban', 'sdi'].includes(k)) s = s.replace(/\s+/g, '');
     if (k === 'vatNumber') s = s.toUpperCase().replace(/\s+/g, '').replace(/^IT/, '');
     if (k === 'ateco' && s) s = formatATECO(s);
-    if (['email', 'pec'].includes(k)) s = s.toLowerCase();
-    if (['birthProv', 'indirizzoProv', 'reaProv'].includes(k)) s = s.toUpperCase();
-    if (['agentFigure', 'subjectType', 'taxRegime', 'mandateScope', 'companyKind', 'incaricatoMode'].includes(k)) s = s.toUpperCase();
+    // L'email serve per entrare: resta in minuscolo. Il resto segue l'impostazione (db/text-case.ts)
+    s = k === 'email' ? s.toLowerCase() : styledField('users', k, s);
     if (['nome', 'cognome', 'ragioneSociale', 'notes', 'indirizzoVia', 'indirizzoComune', 'birthPlace', 'legalForm', 'legalRep'].includes(k) && s.length > 200) field(k, 'Testo troppo lungo');
     if (['enasarco', 'badgeNumber'].includes(k) && s.length > 40) field(k, 'Massimo 40 caratteri');
     out[k] = s === '' ? null : s;
@@ -270,7 +270,7 @@ function fieldError(name: string, msg: string): never {
 /** Nome mostrato: "Nome Cognome", altrimenti la ragione sociale, altrimenti il nome scritto a mano. */
 function displayName(nome: unknown, cognome: unknown, ragione: unknown, typed: unknown): string {
   const person = [nome, cognome].map((v) => String(v ?? '').trim()).filter(Boolean).join(' ');
-  return person || String(ragione ?? '').trim() || String(typed ?? '').trim();
+  return styled('NOME', person || String(ragione ?? '').trim() || String(typed ?? '').trim());
 }
 
 /** Colonne da aggiornare con i dati anagrafici del body, nome mostrato compreso. */

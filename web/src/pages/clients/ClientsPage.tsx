@@ -363,7 +363,7 @@ export function ClientsPage() {
           </>
         }
       >
-        <form id="new-client" onSubmit={handleCreate} className="grid grid-cols-2 gap-3 text-xs">
+        <form id="new-client" onSubmit={handleCreate} className="campi-scritti grid grid-cols-2 gap-3 text-xs">
             <Field className="col-span-2" label={tr('Tipologia')}>
               <Select
                 value={newForm.clientType}

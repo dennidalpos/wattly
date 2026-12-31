@@ -54,7 +54,7 @@ const readable = (b) => Buffer.concat([b, ...(b.toString('latin1', 0, 2) === 'PK
 /** Un testo riconoscibile per ogni dato, con la casella a cui appartiene. Il nome del fornitore e quello dell'agenzia servono a più caselle. */
 const MARKS = {
   programma: ['contenuto-del-programma'],
-  regole: ['Nota scritta a mano', 'Comune Zona Prova', 'REGOLA-AGENZIA'],
+  regole: ['ScrittaAMano-1234'.toUpperCase(), 'Comune Zona Prova', 'REGOLA-AGENZIA'],
   documenti: ['Condizioni prova.pdf', 'testo-del-documento-a', 'Listino a mano.pdf', 'testo-del-documento-b'],
   impostazioni: ['Portale Inventato', 'portale.example.com', '/pagina-pratiche', 'testo-del-piano', 'Offerta del piano'],
   pratiche: ['CLIENTE INVENTATO UNO', 'RSSMRA80A01F205X', 'CLIENTE INVENTATO DUE', 'IT001E12345678', 'COD-777'],
@@ -118,7 +118,7 @@ try {
     const now = new Date().toISOString();
     const [anna, bruno] = ['anna', 'bruno'].map((u) => d.prepare('SELECT id FROM users WHERE username = ?').get(u).id);
     const supplier = d.prepare("SELECT id FROM suppliers WHERE slug = 'alfa-inventata'").get().id;
-    d.prepare("UPDATE suppliers SET notes = 'Nota scritta a mano' WHERE id = ?").run(supplier);
+    d.prepare("UPDATE suppliers SET notes = 'NOTA SCRITTAAMANO-1234' WHERE id = ?").run(supplier);
     d.prepare("INSERT INTO suppliers (slug, name, rules_json, updated_at) VALUES ('estraneo', 'Fornitore Estraneo', '{}', ?)").run(now);
     d.prepare("INSERT INTO agencies (name, portal_id, created_at, updated_at) VALUES ('Agenzia Inventata', ?, ?, ?)").run(portal, now, now);
     const agency = d.prepare("SELECT id FROM agencies WHERE name = 'Agenzia Inventata'").get().id;
@@ -274,7 +274,7 @@ try {
   // ---- Pagina ----
   const browser = await openBrowser();
   try {
-    for (const [width, height, mobile] of [[1280, 800, false], [375, 760, true]]) {
+    for (const [width, height, mobile] of [[1920, 1080, false], [375, 760, true]]) {
       const page = await browser.newPage({ width, height, mobile });
       const downloads = path.join(DATA, `scaricati-${width}`);
       fs.mkdirSync(downloads);

@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SQLInputValue } from 'node:sqlite';
+import { styled } from '../../db/text-case.js';
 import { MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.js';
 import { isWebAddress } from '../../../../shared/src/validators.js';
 import { computeOfferStatus } from '../documents/offer-status.js';
@@ -112,7 +113,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     // Con lo stesso codice o lo stesso nome, ma inserito a mano o di un altro modulo: resta com'è, e non se ne aggiunge un altro
     if (found ? found.moduleId !== moduleId : here.some((x) => clean(x.slug) === s.slug || clean(x.name) === clean(s.name))) { leave('ownSuppliers', s.name); return; }
     if (!found && sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?').get(s.slug)) { leave('removedSuppliers', s.name); return; }
-    const rules = JSON.stringify({ ...s.rules, slug: s.slug, name: found?.name ?? s.name, priorityRank: s.priority_rank, isActiveMandate: Boolean(s.is_active_mandate) });
+    const rules = JSON.stringify({ ...s.rules, slug: s.slug, name: found?.name ?? styled('NOME', s.name), priorityRank: s.priority_rank, isActiveMandate: Boolean(s.is_active_mandate) });
     const origin = s.module?.module_id === moduleId ? s.module : null;
     let id: number;
     if (!found) {
@@ -122,7 +123,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       if (origin) { saveModuleRules(id, moduleId, origin.rules); hands.push({ id, hand: origin.hand }); }
     } else {
       id = found.id;
-      const same = canonical(found.rules) === canonical(rules) && (found.notes ?? '') === (s.notes ?? '') && found.rank === s.priority_rank && found.active === s.is_active_mandate
+      const same = canonical(found.rules) === canonical(rules) && (found.notes ?? '') === styled('TESTO', s.notes ?? '') && found.rank === s.priority_rank && found.active === s.is_active_mandate
         && (!origin || handHere(id, origin.hand));
       count('regole', 'suppliers', same ? 'same' : 'different');
       if (!same && useFile) {

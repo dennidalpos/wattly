@@ -1,7 +1,7 @@
 // Finestra di anteprima dei documenti, accesso con l'ultimo utente, velo per inattività, console del portale e scelta sul PDF generato:
 // quello che si vede e si preme nel browser. Dati inventati, nessuna richiesta verso l'esterno. Prima va compilata l'interfaccia (npm run build).
 // PROVA=velo (o parte di un altro titolo) esegue solo quella parte;
-// SCHERMATE=<cartella> salva anche le immagini della finestra e del velo, a 390 e 1280 px, chiare e scure.
+// SCHERMATE=<cartella> salva anche le immagini della finestra e del velo, a 390 e 1920 px, chiare e scure.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -164,6 +164,7 @@ try {
     await p.eval('__copied.length = 0; true');
     await p.click('button', 'Copia');
     await p.until('window.__copied.length === 1', 'collegamento copiato');
+    await p.until("!!__t.button('Pagina successiva')", 'documento aperto');
     check(/\/api\/media\/\d+\/view$/.test(await p.eval('__copied[0]')) && await p.eval("!!__t.button('Aumenta zoom') && !!__t.button('Stampa') && !!__t.button('Pagina successiva') && !!__t.button('Ruota 90°')"), 'PDF: copia il collegamento, zoom nativo, paginazione, rotazione e stampa', await p.eval('__copied[0]'));
 
     // Rotella normale scorre il PDF; Ctrl+rotella (modifiers: 2) cambia lo zoom
@@ -225,7 +226,7 @@ try {
   });
 
   await part('anteprima su telefono e PC, chiara e scura', async () => {
-    for (const [width, height, mobile] of [[390, 780, true], [1280, 800, false]]) {
+    for (const [width, height, mobile] of [[390, 780, true], [1920, 1080, false]]) {
       for (const theme of ['light', 'dark']) {
         await A.call('PUT', '/api/preferences/ui.theme', { value: theme });
         const p = await pageOf('admin', { width, height, mobile });
@@ -285,7 +286,7 @@ try {
     await p.eval("(() => { const i = [...document.querySelectorAll('main input')].find((x) => x.type === 'text' || x.type === 'tel'); i.focus(); window.__field = i; return true; })()");
     await p.cmd('Input.insertText', { text: 'NON SALVATO' });
     await dim(p);
-    await shot(p, 'velo-1280');
+    await shot(p, 'velo-1920');
     check(await p.eval("__field.value.includes('NON SALVATO') && document.activeElement === __field && !!document.querySelector('.app-sidebar nav')"), 'velo: niente uscita, il testo non salvato e il cursore restano');
     await p.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, text: 'a' });
     await p.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65 });
@@ -405,7 +406,7 @@ try {
       await p.click('button', 'Genera e scarica il PDF');
       await p.settled();
       for (let i = 0; i < 3 && await p.eval("!!document.querySelector('dialog[open]')"); i++) { await p.eval("[...document.querySelectorAll('dialog[open] button')].at(-1).click(); true"); await p.settled(); }
-      await p.see('PDF editabile v3.0 scaricato');
+      await p.see('PDF scaricato e scheda cliente aggiornata.');
       return `${what} ${await saved()}`;
     };
     const tick = (label) => p.eval(`(() => { const i = [...document.querySelectorAll('main label')].find((l) => l.textContent.trim() === ${JSON.stringify(label)}).querySelector('input[type=checkbox]'); i.click(); return true; })()`);

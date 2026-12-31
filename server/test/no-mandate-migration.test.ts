@@ -23,7 +23,7 @@ test('dalla versione 31: cambia solo chi non ha un mandato, e il resto della pra
   applyVersionedMigrations();
   const rows = sqlite.prepare('SELECT mandate_channel AS c, notes, updated_at AS u FROM contracts ORDER BY id').all() as Array<{ c: string; notes: string; u: string }>;
   assert.deepEqual(rows.map((r) => r.c), ['Senza mandato', 'Portale mandante', 'Portale', 'Importazione']);
-  assert.ok(rows.every((r) => r.notes === 'nota' && r.u === at));
+  assert.ok(rows.every((r) => r.notes === 'NOTA' && r.u === at));
   assert.ok(!cols().includes('legacy_file_ref'));
   assert.ok(currentVersion() >= 32);
   assert.deepEqual(checkSchema(), []);

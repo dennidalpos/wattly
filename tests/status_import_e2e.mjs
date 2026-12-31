@@ -54,7 +54,7 @@ try {
   }
   const { uno, due } = people;
   const supplier = async (name) => (await A.call('POST', '/api/suppliers', { name })).body.supplier.id;
-  const [alfa, beta] = [await supplier('Alfa Energia'), await supplier('Beta Luce')];
+  const [alfa, beta] = [await supplier('ALFA ENERGIA'), await supplier('Beta Luce')];
   const agency = async (name) => (await A.call('POST', '/api/mandates/agencies', { name })).body.agency.id;
   const [north, south] = [await agency('Agenzia Nord'), await agency('Agenzia Sud')];
   const mandate = async (who, body) => (await who.s.call('POST', '/api/mandates', body)).body.mandate.id;
@@ -72,7 +72,7 @@ try {
     const client = o.client ?? Number(db.prepare("INSERT INTO clients (assigned_agent_id, client_type, display_name, codice_fiscale, partita_iva, created_at, updated_at) VALUES (?, 'PRIVATE', ?, ?, ?, 'x', 'x')")
       .run(agent, o.name ?? `PROVA NUMERO${n}`, o.cf ?? null, o.piva ?? null).lastInsertRowid);
     const sp = pod ? Number(db.prepare("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) VALUES (?, ?, ?, 'x', 'x')").run(client, o.commodity ?? 'LUCE', pod).lastInsertRowid) : null;
-    const values = { client_id: client, supply_point_id: sp, assigned_agent_id: agent, supplier_id: alfa, supplier_name: 'Alfa Energia', commodity: 'LUCE', status: 'IN_LAVORAZIONE', mandate_id: viaNorth, created_at: 'x', updated_at: 'x', ...o.set };
+    const values = { client_id: client, supply_point_id: sp, assigned_agent_id: agent, supplier_id: alfa, supplier_name: 'ALFA ENERGIA', commodity: 'LUCE', status: 'IN_LAVORAZIONE', mandate_id: viaNorth, created_at: 'x', updated_at: 'x', ...o.set };
     const keys = Object.keys(values);
     const id = Number(db.prepare(`INSERT INTO contracts (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...Object.values(values)).lastInsertRowid);
     return { id, client, pod };
@@ -81,7 +81,7 @@ try {
   // ---- Affiliazioni e colonne --------------------------------------------------------------------------
   const mine = (await uno.s.call('GET', '/api/io/import/status')).body.affiliations;
   const others = (await due.s.call('GET', '/api/io/import/status')).body.affiliations;
-  check(same(mine, [{ key: `a:${north}`, name: 'Agenzia Nord', portalId: null }, { key: `a:${south}`, name: 'Agenzia Sud', portalId: null }, { key: 'diretti', name: 'Fornitori diretti', portalId: null }])
+  check(same(mine, [{ key: `a:${north}`, name: 'AGENZIA NORD', portalId: null }, { key: `a:${south}`, name: 'AGENZIA SUD', portalId: null }, { key: 'diretti', name: 'Fornitori diretti', portalId: null }])
     && same(others.map((x) => x.key), [`a:${north}`]), 'affiliazioni: ogni agente sceglie solo tra le sue', JSON.stringify([mine, others]));
 
   // File dell'agenzia: Excel, con codice, importi come numeri e una colonna che non serve
@@ -151,7 +151,7 @@ try {
   check(x.status === 'PAGATO' && x.commission_paid === 1234.5 && x.commission_expected === null && x.payment_date === '2026-05-04' && x.partner_outcome === 'Tutto bene' && x.crm_contract_code === 'ab 12' && x.mandate_id === viaNorth,
     'per codice, senza badare a maiuscole e spazi: stato, esito, provvigione pagata e data', JSON.stringify(x));
   let e = eventsOf(byCode.id);
-  check(e.length === 1 && e[0].event_type === 'PAGAMENTO' && e[0].title === 'Aggiornamento pratica: IN_LAVORAZIONE → PAGATO' && e[0].description === 'Aggiornata da Agente uno dal file "report nord.xlsx" (riga 2)' && e[0].created_by_user_id === uno.id, 'un evento in cronologia, con il file', JSON.stringify(e));
+  check(e.length === 1 && e[0].event_type === 'PAGAMENTO' && e[0].title === 'Aggiornamento pratica: IN_LAVORAZIONE → PAGATO' && e[0].description === 'Aggiornata da AGENTE UNO dal file "report nord.xlsx" (riga 2)' && e[0].created_by_user_id === uno.id, 'un evento in cronologia, con il file', JSON.stringify(e));
   x = contract(byPod.id);
   check(x.status === 'QUALITY_CALL_OTP' && x.crm_contract_code === 'Z-9' && x.commission_expected === 55.3 && x.commission_paid === null, 'per POD: codice aggiunto perché mancava, importo all\'italiana tra le attese', JSON.stringify(x));
   x = contract(final.id);
@@ -204,13 +204,13 @@ try {
   const coded = deal({ pod: 'IT001E30000005', set: { ...D, crm_contract_code: 'GIA-1', status: 'PAGATO' } });
   const csv = csvFile(['Punto di fornitura;Venditore;Servizio;Avanzamento;Compenso;Stipula;Attivazione;Intestatario',
     `${light.pod};ALFA ENERGIA SPA;Luce;Andata a buon fine;1.250,50;;31/02/2026;Bianchi Piero`, // 2
-    '881234567890;Alfa Energia;Gas;In attesa;€ -12,00;;;', // 3
-    'IT001E30000001;Alfa Energia;Luce;In attesa;abc;;;', // 4
-    'IT001E30000002;Alfa Energia;Luce;In attesa;;;;', // 5
-    'IT001E30000003;Alfa Energia;Luce;In attesa;;;;', // 6
-    'IT001E30000004;Alfa Energia;Luce;In attesa;7;20/07/2026;;', // 7
-    `${light.pod};Alfa Energia;Pay;Andata a buon fine;5;;;`, // 8
-    'IT001E30000005;Alfa Energia;Luce;;3;;;' // 9
+    '881234567890;ALFA ENERGIA;Gas;In attesa;€ -12,00;;;', // 3
+    'IT001E30000001;ALFA ENERGIA;Luce;In attesa;abc;;;', // 4
+    'IT001E30000002;ALFA ENERGIA;Luce;In attesa;;;;', // 5
+    'IT001E30000003;ALFA ENERGIA;Luce;In attesa;;;;', // 6
+    'IT001E30000004;ALFA ENERGIA;Luce;In attesa;7;20/07/2026;;', // 7
+    `${light.pod};ALFA ENERGIA;Pay;Andata a buon fine;5;;;`, // 8
+    'IT001E30000005;ALFA ENERGIA;Luce;;3;;;' // 9
   ], `${'nome lungo '.repeat(20)}.csv`);
   const dc = await columns(uno.s, csv, 'diretti');
   check(same(dc.body.mapping, { supplier: 1, pod: 0, commodity: 2, activationDate: 6, name: 7, signDate: 5, commission: 4 }) && dc.body.states.length === 0, 'secondo file: altre colonne, stato da indicare', JSON.stringify(dc.body.mapping));
@@ -313,7 +313,7 @@ try {
   check(en.body.error === 'Agency or direct mandate not available: choose one from the list', 'messaggi in inglese', en.body.error);
 
   // Storni: cifra a parte nei tre posti, da modifica a mano, da file e da chi scrive nel database da sé come i moduli
-  const { user: third } = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tre', password: 'AgenteProva2027', fullName: 'Agente tre' })).body;
+  const { user: third } = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tre', password: 'AgenteProva2027', fullName: 'AGENTE TRE' })).body;
   const T = session(srv.base, 'StatiTest/1.0');
   await T.login('tre', 'AgenteProva2027', 'AgenteProva2028');
   const east = await agency('Agenzia Est');
@@ -343,7 +343,7 @@ try {
   // Come un modulo: riga del portale e stato della pratica scritti nel database
   sql((db) => {
     const portal = Number(db.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('storni', 'Portale Storni', 'https://example.com', 'solo-link', '{}', 1, 'x', 'x')").run().lastInsertRowid);
-    const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, stato, tipologia, gestore, ragione_sociale, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'Luce', 'Alfa Energia', 'CLIENTE PORTALE', ?, 'x', 'x')");
+    const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, stato, tipologia, gestore, ragione_sociale, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'Luce', 'ALFA ENERGIA', 'CLIENTE PORTALE', ?, 'x', 'x')");
     for (const [key, c, state, amount] of [['s1', bySql.id, 'Pagato - stornato', -30], ['s2', null, 'Stornato', -7], ['s3', null, 'Recesso cliente', 5], ['s4', null, 'Stato misterioso', 3]]) line.run(portal, third.id, key, c, state, amount);
     db.prepare("UPDATE contracts SET status = 'KO', updated_at = 'y' WHERE id = ?").run(bySql.id);
   });

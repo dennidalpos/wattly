@@ -1,3 +1,4 @@
+import { styled } from '../db/text-case.js';
 import { Router } from 'express';
 import { inTransaction, sqlite } from '../db/connection.js';
 import { preserveSupplierOverridesForFirstAgency } from '../db/rule-levels.js';
@@ -263,7 +264,7 @@ mandatesRouter.get('/agencies', (req, res) => {
 mandatesRouter.post('/agencies', (req, res) => {
   const user = req.user!;
   const b = req.body || {};
-  const name = str(b.name);
+  const name = styled('NOME', str(b.name) ?? '');
   if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
   assertAgencyNameFree(name);
   const c = companyContacts(b, null);
@@ -289,7 +290,7 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const b = req.body || {};
   const cur = sqlite.prepare('SELECT * FROM agencies WHERE id = ?').get(row.id) as Record<string, unknown>;
   const pick = (k: string, col: string) => (b[k] !== undefined ? str(b[k]) : (cur[col] as string | null));
-  const name = pick('name', 'name');
+  const name = styled('NOME', pick('name', 'name') ?? '');
   if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
   assertAgencyNameFree(name, row.id);
   const c = companyContacts(b, { partitaIva: cur.partita_iva, email: cur.email, telefono: cur.telefono });

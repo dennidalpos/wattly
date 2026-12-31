@@ -106,9 +106,9 @@ test('importTable: assegna le righe tramite colonna Agente mantenendo separati i
     sheets: ['Foglio1'],
     headers: ['Cliente', 'Codice Fiscale', 'Agente'],
     rows: [
-      ['Mario Bianchi', 'BNCMRA80A01H501U', 'Anna Rossi'],
-      ['Mario Bianchi', 'BNCMRA80A01H501U', 'bruno@example.com'],
-      ['Lucia Neri', 'NRELCU85B41H501Z', 'Agente Inesistente']
+      ['MARIO BIANCHI', 'BNCMRA80A01H501U', 'Anna Rossi'],
+      ['MARIO BIANCHI', 'BNCMRA80A01H501U', 'bruno@example.com'],
+      ['LUCIA NERI', 'NRELCU85B41H501Z', 'Agente Inesistente']
     ],
     rowNumbers: [2, 3, 4]
   }, {
@@ -125,9 +125,9 @@ test('importTable: assegna le righe tramite colonna Agente mantenendo separati i
   assert.equal(summary.newClients, 3);
   const clients = (sqlite.prepare('SELECT display_name, assigned_agent_id FROM clients ORDER BY id').all() as Array<{ display_name: string; assigned_agent_id: number }>).map((r) => ({ ...r }));
   assert.deepEqual(clients, [
-    { display_name: 'Mario Bianchi', assigned_agent_id: anna },
-    { display_name: 'Mario Bianchi', assigned_agent_id: bruno },
-    { display_name: 'Lucia Neri', assigned_agent_id: admin }
+    { display_name: 'MARIO BIANCHI', assigned_agent_id: anna },
+    { display_name: 'MARIO BIANCHI', assigned_agent_id: bruno },
+    { display_name: 'LUCIA NERI', assigned_agent_id: admin }
   ]);
   assert.deepEqual(summary.outcomes[2].warnings, ['Agente «Agente Inesistente» non trovato: assegnato all\'agente predefinito']);
 });

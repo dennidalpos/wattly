@@ -53,7 +53,7 @@ before(async () => {
   clientId = Number(
     sqlite.prepare(
       `INSERT INTO clients (assigned_agent_id, client_type, display_name, created_at, updated_at)
-       VALUES (?, 'PRIVATE', 'Cliente Prova Uno', ?, ?)`
+       VALUES (?, 'PRIVATE', 'CLIENTE PROVA UNO', ?, ?)`
     ).run(agentId, NOW, NOW).lastInsertRowid
   );
 });
@@ -189,7 +189,7 @@ test('quarterly statement comparison (#226) returns exact difference and explain
   assert.equal(q1.hasDiff, true);
   assert.equal(q1.explainingContracts.length, 2);
   assert.equal(q1.explainingContracts[0].reason, 'Storno');
-  assert.equal(q1.explainingContracts[0].clientName, 'Cliente Prova Uno');
+  assert.equal(q1.explainingContracts[0].clientName, 'CLIENTE PROVA UNO');
 });
 
 test('accountant Excel has 4 sheets and totals row matches exact sum of collected rows', async () => {

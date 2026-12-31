@@ -40,8 +40,8 @@ before(async () => {
   ids.pNoAgency = add('portals', { slug: 'no-agency', name: 'Portale Senza Agenzia', adapter: 'filament-report' });
   ids.pNoAccount = add('portals', { slug: 'no-account', name: 'Portale Senza Account', adapter: 'filament-report' });
 
-  ids.agAlfa = add('agencies', { name: 'Agenzia Alfa', portal_id: ids.pAlfa });
-  ids.agBeta = add('agencies', { name: 'Agenzia Beta', portal_id: ids.pBeta });
+  ids.agAlfa = add('agencies', { name: 'AGENZIA ALFA', portal_id: ids.pAlfa });
+  ids.agBeta = add('agencies', { name: 'AGENZIA BETA', portal_id: ids.pBeta });
   ids.agNoAccount = add('agencies', { name: 'Agenzia Senza Account', portal_id: ids.pNoAccount });
 
   add('portal_accounts', { user_id: ids.admin, portal_id: ids.pAlfa, username: 'u-alfa', secret_enc: 'x' });
@@ -72,8 +72,8 @@ test('Pratiche dal portale: solo portali configurati, avviso notSetUp, filtri ag
 
     const all = await get();
     assert.deepEqual(all.rows.map((r: any) => r.contractCode || r.stato).sort(), ['In Lavorazione', 'KO Tecnico', 'Pagato']);
-    assert.deepEqual(all.rows.map((r: any) => r.agenzia).sort(), ['Agenzia Alfa', 'Agenzia Alfa', 'Agenzia Beta']);
-    assert.deepEqual(all.agencies, [{ id: ids.agAlfa, name: 'Agenzia Alfa' }, { id: ids.agBeta, name: 'Agenzia Beta' }]);
+    assert.deepEqual(all.rows.map((r: any) => r.agenzia).sort(), ['AGENZIA ALFA', 'AGENZIA ALFA', 'AGENZIA BETA']);
+    assert.deepEqual(all.agencies, [{ id: ids.agAlfa, name: 'AGENZIA ALFA' }, { id: ids.agBeta, name: 'AGENZIA BETA' }]);
     assert.deepEqual(all.states, ['In Lavorazione', 'KO Tecnico', 'Pagato']);
     assert.deepEqual(all.notSetUp, [
       { portal: 'Portale Senza Account', agency: 1, account: 0, rows: 1 },
@@ -83,7 +83,7 @@ test('Pratiche dal portale: solo portali configurati, avviso notSetUp, filtri ag
     const byAlfa = await get(`?agency=${ids.agAlfa}`);
     assert.equal(byAlfa.rows.length, 2);
     assert.deepEqual(byAlfa.states, ['KO Tecnico', 'Pagato']);
-    assert.ok(byAlfa.rows.every((r: any) => r.agenzia === 'Agenzia Alfa'));
+    assert.ok(byAlfa.rows.every((r: any) => r.agenzia === 'AGENZIA ALFA'));
 
     const byState = await get(`?agency=${ids.agAlfa}&state=${encodeURIComponent('KO Tecnico')}`);
     assert.equal(byState.rows.length, 1);

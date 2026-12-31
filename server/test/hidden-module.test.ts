@@ -55,7 +55,7 @@ before(async () => {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo Prova', version: '1.0.0', wattly: '1.0.0' }));
   fs.writeFileSync(path.join(folder, 'index.js'), `export default {
-    suppliers: [{ slug: 'alfa', name: 'Alfa Prova', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }, { slug: 'beta', name: 'Beta Prova', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }],
+    suppliers: [{ slug: 'alfa', name: 'ALFA PROVA', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }, { slug: 'beta', name: 'Beta Prova', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }],
     portal: { adapter: 'finto', site: { name: 'Portale Prova', url: 'https://portale.example.com' }, testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => ({}), getJob: () => undefined } };`);
   applyVersionedMigrations(() => { sqlite.exec(SCHEMA_SQL); ensureRoles(); });
   setModuleEnabled('prova', true);
@@ -68,7 +68,7 @@ before(async () => {
   [ids.alfa, ids.beta] = ['alfa', 'beta'].map((slug) => Number(one('SELECT id FROM suppliers WHERE slug = ?', slug).id));
   ids.hand = insert("INSERT INTO suppliers (slug, name, rules_json, updated_at) VALUES ('mano', 'A Mano', '{}', ?)", NOW);
   ids.client = insert("INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, created_at, updated_at) VALUES (?, 'PRIVATE', 'PROVA CLIENTE', 'PROVA', 'CLIENTE', ?, ?)", ids.user, NOW, NOW);
-  ids.document = insert("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, portal_id) VALUES ('Alfa Prova', 'alfa', '', 'cte alfa.pdf', 'CTE', ?, NULL)", NOW);
+  ids.document = insert("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, portal_id) VALUES ('ALFA PROVA', 'alfa', '', 'cte alfa.pdf', 'CTE', ?, NULL)", NOW);
   ids.portalDocument = insert("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, portal_id) VALUES ('A Mano', 'mano', '', 'cte portale.pdf', 'CTE', ?, ?)", NOW, ids.portal);
   const routes = {
     portal: (await import('../src/routes/portal.js')).portalRouter, suppliers: (await import('../src/routes/suppliers.js')).suppliersRouter,
@@ -116,7 +116,7 @@ test('fornitore: non si vede, non si cambia, non si rifà con lo stesso nome; ri
     refused(await call('POST', `/suppliers/${ids.hand}/merge-into/${ids.alfa}`), 'unire a uno nascosto');
     refused(await call('PUT', `/suppliers/${ids.alfa}/affiliations/diretti`, {}), 'regole di un\'affiliazione');
     refused(await call('DELETE', '/suppliers/logo/alfa'), 'logo');
-    for (const name of ['Alfa Prova', '  alfa prova ']) refused(await call('POST', '/suppliers', { name }), `rifare «${name}»`);
+    for (const name of ['ALFA PROVA', '  alfa prova ']) refused(await call('POST', '/suppliers', { name }), `rifare «${name}»`);
     refused(await call('PUT', `/suppliers/${ids.hand}`, { name: 'ALFA PROVA' }), 'dare il suo nome a un altro');
   });
   assert.deepEqual(one('SELECT * FROM suppliers WHERE id = ?', ids.alfa), saved);
@@ -138,34 +138,34 @@ test('mandati, agenzie e pratiche che lo usano già: si vedono con il suo nome, 
 
   await off(async () => {
     const shown = await mandateOf(direct);
-    assert.deepEqual([shown.supplierName, shown.suppliers, shown.anySupplier], ['Alfa Prova', [], false]);
+    assert.deepEqual([shown.supplierName, shown.suppliers, shown.anySupplier], ['ALFA PROVA', [], false]);
     assert.equal((await call('PUT', `/mandates/${direct}`, { ...shown, notes: 'corretto' })).status, 200, 'si salva senza cambiare fornitore');
     refused(await call('POST', '/mandates', { kind: 'DIRETTO', supplierId: ids.beta }), 'mandato nuovo');
     refused(await call('PUT', `/mandates/${direct}`, { ...shown, supplierId: ids.beta }), 'mandato passato a un fornitore nascosto');
 
     const via = await mandateOf(agencyMandate);
     assert.deepEqual([via.portalId, via.portalName, via.portalSync, via.portalLinked], [null, null, false, false], 'vale come senza portale');
-    assert.deepEqual(via.codes.map((c: { supplierName: string; code: string }) => [c.supplierName, c.code]), [['Alfa Prova', 'B1']]);
+    assert.deepEqual(via.codes.map((c: { supplierName: string; code: string }) => [c.supplierName, c.code]), [['ALFA PROVA', 'B1']]);
     assert.equal((await call('PUT', `/mandates/${agencyMandate}`, { ...via, notes: 'corretto' })).status, 200, 'il codice già scritto si salva di nuovo');
     refused(await call('PUT', `/mandates/${agencyMandate}`, { ...via, codes: [{ code: 'B2', supplierId: ids.beta }] }), 'codice nuovo per un fornitore nascosto');
 
     const a = await agencyOf();
     assert.deepEqual([a.portalId, a.portalName, a.suppliers.map((s: { id: number }) => s.id), a.anySupplier], [null, null, [ids.hand], false]);
-    assert.equal((await call('PUT', `/mandates/agencies/${agency}`, { ...a, notes: 'corretta', portalId: null, supplierIds: [ids.hand] })).status, 200);
+    assert.equal((await call('PUT', `/mandates/agencies/${agency}`, { ...a, notes: 'CORRETTA', portalId: null, supplierIds: [ids.hand] })).status, 200);
     assert.deepEqual(suppliersOf(), kept, 'i fornitori nascosti restano dell\'agenzia');
     assert.equal(one('SELECT portal_id FROM agencies WHERE id = ?', agency).portal_id, ids.portal, 'e così il suo portale');
     refused(await call('POST', '/mandates/agencies', { name: 'Agenzia Nuova', portalId: ids.portal, supplierIds: [] }), 'agenzia nuova con il portale nascosto');
 
     const row = (await call('GET', '/contracts')).body.contracts.find((c: { id: number }) => c.id === contract);
-    assert.equal(row.supplierName, 'Alfa Prova');
-    assert.equal((await call('PUT', `/contracts/${contract}`, { supplierId: ids.alfa, notes: 'corretta' })).status, 200);
+    assert.equal(row.supplierName, 'ALFA PROVA');
+    assert.equal((await call('PUT', `/contracts/${contract}`, { supplierId: ids.alfa, notes: 'CORRETTA' })).status, 200);
     refused(await call('PUT', `/contracts/${contract}`, { supplierId: ids.beta }), 'pratica passata a un fornitore nascosto');
     refused(await call('POST', '/contracts', { clientId: ids.client, supplierId: ids.alfa, commodity: 'LUCE' }), 'pratica nuova');
   });
 
   assert.equal((await mandateOf(agencyMandate)).portalSync, true);
   const back = await agencyOf();
-  assert.deepEqual([back.portalId, back.portalName, back.notes, back.suppliers.length], [ids.portal, 'Portale Prova', 'corretta', 3]);
+  assert.deepEqual([back.portalId, back.portalName, back.notes, back.suppliers.length], [ids.portal, 'Portale Prova', 'CORRETTA', 3]);
 });
 
 test('documenti: fuori da elenchi e conteggi, e non si aprono dal loro indirizzo', async () => {
@@ -203,17 +203,17 @@ test('Oggi: le righe lette dal portale senza una pratica spariscono da elenchi e
 
 test('importazione: la pratica resta del fornitore nascosto e lo dice; lo stesso file due volte non fa doppioni', async () => {
   const headers = ['Cognome', 'Nome', 'Codice fiscale', 'POD', 'Fornitore', 'Data firma'];
-  const table = { sheet: '', sheets: [], headers, rows: [['VERDI', 'LUCA', 'VRDLCU80A01F205W', 'IT001E12345678', 'Alfa Prova', '01/02/2026']], rowNumbers: [2] };
+  const table = { sheet: '', sheets: [], headers, rows: [['VERDI', 'LUCA', 'VRDLCU80A01F205W', 'IT001E12345678', 'ALFA PROVA', '01/02/2026']], rowNumbers: [2] };
   const mapping = { cognome: 0, nome: 1, codiceFiscale: 2, spCode: 3, ctSupplier: 4, ctSignDate: 5 };
   const suppliers = one('SELECT COUNT(*) as n FROM suppliers').n;
   await off(async () => {
     const load = () => importTable(table, { mapping, agentId: ids.user, mergeExisting: true, dryRun: false, userId: ids.user, userName: 'Prova', fileName: 'prova.csv' });
     const first = load();
     assert.equal(first.contracts, 1);
-    assert.match(first.outcomes[0].warnings?.join(' ') ?? '', /«Alfa Prova» è del modulo «Modulo Prova»/);
+    assert.match(first.outcomes[0].warnings?.join(' ') ?? '', /«ALFA PROVA» è del modulo «Modulo Prova»/);
     assert.equal(load().contracts, 0, 'già in archivio');
   });
-  const rows = sqlite.prepare("SELECT supplier_id as id FROM contracts WHERE supplier_name LIKE 'Alfa Prova' AND client_id <> ?").all(ids.client) as Array<{ id: number }>;
+  const rows = sqlite.prepare("SELECT supplier_id as id FROM contracts WHERE supplier_name LIKE 'ALFA PROVA' AND client_id <> ?").all(ids.client) as Array<{ id: number }>;
   assert.deepEqual(rows.map((r) => r.id), [ids.alfa]);
   assert.equal(one('SELECT COUNT(*) as n FROM suppliers').n, suppliers);
 });

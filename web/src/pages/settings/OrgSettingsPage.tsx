@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { Button, Checkbox, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Button, Checkbox, Field, Input, LoadError, Select, PageSkeleton, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
 import { LogoSection } from './LogoSection';
 import { SourceLink } from '../../components/records/SourceLink';
+import { TEXT_CASES, type TextCase } from '../../../../shared/src/text-case';
 import { tr } from '../../i18n';
 
-interface OrgSettings { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number; mapsEnabled: boolean }
-const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays, mapsEnabled: s.mapsEnabled });
+interface OrgSettings { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number; mapsEnabled: boolean; textCase: TextCase }
+const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays, mapsEnabled: s.mapsEnabled, textCase: s.textCase });
+const CASE_LABELS: Record<TextCase, string> = { MAIUSCOLO: tr('TUTTO MAIUSCOLO'), MINUSCOLO: tr('tutto minuscolo'), NATURALE: tr('Scrittura naturale') };
+
 
 /** Dati e logo dell'organizzazione. I portali e il loro aggiornamento stanno in Moduli. */
 export function OrgSettingsPage() {
@@ -56,6 +59,12 @@ export function OrgSettingsPage() {
             <Field label={tr('Sottotitolo')} error={errOf('orgSubtitle')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })} /></Field>
             <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} error={errOf('agencyName')} info={tr('Sulle PDA compare l\'agenzia del mandato dell\'agente per quel fornitore. Questo nome vale solo se l\'agente non ha un mandato con un\'agenzia.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })} /></Field>
             <Field label={tr('Avviso scadenze forniture (giorni prima)')} error={errOf('expiryWarningDays')} info={tr('Vale per Oggi, per «Da ricontattare» in Scadenze, per il filtro delle scadenze in Clienti e per il colore delle scadenze vicine.')} hint={<>{tr('Un rinnovo con nuove condizioni va comunicato al cliente almeno 3 mesi prima.')} <SourceLink entry="preavviso-rinnovo" /></>}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })} /></Field>
+            <Field label={tr('Scrittura dei campi')} error={errOf('textCase')} hint={tr('Salvando si riscrivono anche i dati già inseriti.')}
+              info={tr('Vale per clienti, forniture, agenzie, fornitori, agenti e note. Con la scrittura naturale i nomi hanno l\'iniziale maiuscola e le frasi la maiuscola dopo il punto. Codici, sigle, siti ed email di accesso non cambiano.')}>
+              <Select value={s.textCase} onChange={(e) => setS({ ...s, textCase: e.target.value as TextCase })}>
+                {TEXT_CASES.map((c) => <option key={c} value={c}>{CASE_LABELS[c]}</option>)}
+              </Select>
+            </Field>
           </div>
           <div>
             <Checkbox checked={s.mapsEnabled} onChange={(e) => setS({ ...s, mapsEnabled: e.target.checked })}>{tr('Mappa degli indirizzi con OpenStreetMap')}</Checkbox>

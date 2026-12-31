@@ -39,7 +39,7 @@ export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null;
   return (
     <SidePanel open title={s ? tr('Dati del fornitore') : tr('Nuovo fornitore')} subtitle={s?.name} onClose={close}
       footer={<><Button onClick={close} disabled={busy}>{tr('Annulla')}</Button><Button type="submit" form="supplier-form" variant="primary" loading={busy}>{tr('Salva fornitore')}</Button></>}>
-      <form id="supplier-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
+      <form id="supplier-form" onSubmit={save} className="campi-scritti grid grid-cols-2 gap-3 text-xs">
         <Field className="col-span-2" label={tr('Nome del fornitore')} error={errOf('name')} hint={s ? tr('Il nome nuovo compare anche nelle pratiche collegate.') : undefined}><Input required minLength={2} placeholder={EXAMPLE.fornitore} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <div className="col-span-2">
           <Field label={tr('Partita IVA')} error={errOf('partitaIva')}>{input('partitaIva', EXAMPLE.partitaIva)}</Field>

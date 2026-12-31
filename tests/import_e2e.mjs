@@ -13,7 +13,7 @@ const { check } = c;
 
 const csv = [
   'Nominativo;Codice Fiscale;P.IVA;Cellulare;Comune;Prov;POD/PDR;Fornitore;Stato;Data attivazione;Durata;Codice contratto',
-  'ROSSI MARIO;RSSMRA80A01H501U;;3331112222;Roma;RM;IT001E11111111;Alfa Energia;Attivo;01/02/2026;12;C-1',
+  'ROSSI MARIO;RSSMRA80A01H501U;;3331112222;Roma;RM;IT001E11111111;ALFA ENERGIA;Attivo;01/02/2026;12;C-1',
   'ROSSI MARIO;RSSMRA80A01H501U;;3331112222;Roma;RM;00881111111111;Beta Luce;In lavorazione;;;C-2',
   'BIANCHI SRL;;12345678903;;Milano;MI;IT001E22222222;Fornitore Nuovo Spa;KO;;;C-3',
   ';;;;;;;;;;;',
@@ -24,7 +24,7 @@ try {
   await srv.ready();
   const A = await adminSession(srv.base, 'ImportTest/1.0');
   // Catalogo fornitori di prova (il progetto parte con il catalogo vuoto)
-  check((await A.call('POST', '/api/suppliers', { name: 'Alfa Energia' })).status === 201, 'fornitore di prova nel catalogo');
+  check((await A.call('POST', '/api/suppliers', { name: 'ALFA ENERGIA' })).status === 201, 'fornitore di prova nel catalogo');
   const fdCols = () => { const fd = new FormData(); fd.append('file', new Blob([csv], { type: 'text/csv' }), 'elenco.csv'); return fd; };
 
   // Passo 1: colonne e abbinamento proposto
@@ -108,7 +108,7 @@ try {
   check((await A.call('POST', '/api/io/import/table', fdBad)).status === 400, 'senza colonna del nome: errore chiaro');
 
   // Agente: importa solo nel proprio portafoglio
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agenteimp', fullName: 'Agente Import', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agenteimp', fullName: 'AGENTE IMPORT', password: 'Provvisoria1' });
   const G = session(srv.base, 'ImportTest/1.0');
   await G.login('agenteimp', 'Provvisoria1', 'AgenteImp2027');
   const fdg = fdCols();
@@ -187,11 +187,11 @@ try {
   // POD/PDR e codice contratto ripetuti nel file: la simulazione dà gli stessi numeri dell'importazione (#41)
   const repHead = 'Nominativo;Codice Fiscale;P.IVA;POD/PDR;Fornitore;Codice contratto';
   const repRows = [
-    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;Alfa Energia;R-1',
-    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;Alfa Energia;R-1',
-    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;Alfa Energia;R-2',
-    `ROSSI MARIO;${cfp};;IT001E66666662;Alfa Energia;R-3`,
-    `ROSSI MARIO;${cfp};;IT001E66666662;Alfa Energia;R-3`,
+    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;ALFA ENERGIA;R-1',
+    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;ALFA ENERGIA;R-1',
+    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;ALFA ENERGIA;R-2',
+    `ROSSI MARIO;${cfp};;IT001E66666662;ALFA ENERGIA;R-3`,
+    `ROSSI MARIO;${cfp};;IT001E66666662;ALFA ENERGIA;R-3`,
     'DITTA UNO;;;IT001E66666663;;',
     'DITTA UNO SRL;;;IT001E66666663;;'
   ];
@@ -211,9 +211,9 @@ try {
 
   // Codici mancanti o sbagliati: clienti diversi restano diversi; condominio; stessa pratica senza codice non ripetuta
   const oddCsv = ['Nominativo;Codice Fiscale;P.IVA;POD/PDR;Provincia;Consumo;Fornitore;Offerta;Stato;Data firma',
-    'PRIMO CLIENTE;N.D.;-;N.D.;Catania;;Alfa Energia;Base;In attivazione;01/02/2026',
+    'PRIMO CLIENTE;N.D.;-;N.D.;Catania;;ALFA ENERGIA;Base;In attivazione;01/02/2026',
     '',
-    'SECONDO CLIENTE;N.D.;-;N.D.;Atlantide;;Alfa Energia;Base;non attivo;31/02/2026',
+    'SECONDO CLIENTE;N.D.;-;N.D.;Atlantide;;ALFA ENERGIA;Base;non attivo;31/02/2026',
     'TERZO CLIENTE;IN ARRIVO;;IT001E77777771;MN;2.700,5;;;;',
     'CONDOMINIO PROVA;;;;MN;;;;;'].join('\r\n');
   const oddImport = async () => {
@@ -230,9 +230,9 @@ try {
   const full = async (name) => (await A.call('GET', `/api/clients/${all4.find((x) => x.displayName === name).id}`)).body;
   const [one, three, condo] = [await full('PRIMO CLIENTE'), await full('TERZO CLIENTE'), await full('CONDOMINIO PROVA')];
   check(one.client.residenzaProv === 'CT' && one.client.codiceFiscale === null && one.contracts[0].status === 'IN_LAVORAZIONE', 'provincia per esteso e stato «in attivazione»', `${one.client.residenzaProv} ${one.contracts[0].status}`);
-  check(three.client.notes === 'Codice fiscale non valido nel file: IN ARRIVO' && three.supplyPoints[0].consumoAnnuo === 2700.5, 'codice non valido nelle note, consumo con i decimali', JSON.stringify([three.client.notes, three.supplyPoints[0].consumoAnnuo]));
+  check(three.client.notes === 'CODICE FISCALE NON VALIDO NEL FILE: IN ARRIVO' && three.supplyPoints[0].consumoAnnuo === 2700.5, 'codice non valido nelle note, consumo con i decimali', JSON.stringify([three.client.notes, three.supplyPoints[0].consumoAnnuo]));
   check(condo.client.clientType === 'CONDOMINIUM', 'condominio riconosciuto dal nome', condo.client.clientType);
-  const cfRow = ['Nominativo;Codice Fiscale;POD/PDR;Fornitore;Offerta;Data firma', `ROSSI MARIO;${cfp};IT001E88888881;Alfa Energia;Base;01/02/2026`].join('\r\n');
+  const cfRow = ['Nominativo;Codice Fiscale;POD/PDR;Fornitore;Offerta;Data firma', `ROSSI MARIO;${cfp};IT001E88888881;ALFA ENERGIA;Base;01/02/2026`].join('\r\n');
   const once = async () => {
     const file = () => { const fd = new FormData(); fd.append('file', new Blob([cfRow], { type: 'text/csv' }), 'senza.csv'); return fd; };
     const fd = file();
@@ -252,7 +252,7 @@ try {
   };
   const mk = async (b) => (await A.call('POST', '/api/clients', b)).body.client;
   const mkSp = async (b) => (await A.call('POST', '/api/supply-points', b)).body.supplyPoint;
-  const mkCt = (b) => A.call('POST', '/api/contracts', { supplierName: 'Alfa Energia', ...b });
+  const mkCt = (b) => A.call('POST', '/api/contracts', { supplierName: 'ALFA ENERGIA', ...b });
   const noCode = await mk({ clientType: 'PRIVATE', cognome: 'BLU', nome: 'CARLA' });
   const spNoCode = await mkSp({ clientId: noCode.id, commodity: 'GAS' });
   await mkCt({ clientId: noCode.id, supplyPointId: spNoCode.id, commodity: 'GAS', offerName: 'Gas Casa', expiryDate: '2027-03-31' });
@@ -270,14 +270,14 @@ try {
   await mkCt({ clientId: noCode.id, supplyPointId: spL.id + 1000, commodity: 'LUCE', offerName: 'Luce Casa', signDate: '2026-02-01' });
   await mkCt({ clientId: noCode.id, supplyPointId: Number(odd1), commodity: 'LUCE', offerName: 'Luce Male', signDate: '2026-02-01' });
   const back = ['Nominativo;Fornitura;POD/PDR;Fornitore;Offerta;Data firma;Data scadenza',
-    'BLU CARLA;GAS;;Alfa Energia;Gas Casa;;31/03/2027',
-    'BLU CARLA;DUAL;;Alfa Energia;Doppia;01/02/2026;',
-    `BLU CARLA;LUCE;${twin};Alfa Energia;Luce Casa;01/02/2026;`,
-    'BLU CARLA;LUCE;IT47C010305786;Alfa Energia;Luce Male;01/02/2026;'];
+    'BLU CARLA;GAS;;ALFA ENERGIA;Gas Casa;;31/03/2027',
+    'BLU CARLA;DUAL;;ALFA ENERGIA;Doppia;01/02/2026;',
+    `BLU CARLA;LUCE;${twin};ALFA ENERGIA;Luce Casa;01/02/2026;`,
+    'BLU CARLA;LUCE;IT47C010305786;ALFA ENERGIA;Luce Male;01/02/2026;'];
   const bk = await importText(back.join('\r\n'));
   check(bk.newClients === 0 && bk.contracts === 0 && bk.supplyPoints === 0, 'reimportazione senza codici: scheda, utenze e pratiche riconosciute', JSON.stringify(bk));
   check(bk.outcomes[0].action === 'esistente' && /riconosciuto dal nome/.test(bk.outcomes[0].detail), 'scheda con il solo nome: riconoscimento detto nell\'esito', bk.outcomes[0].detail);
-  const other = await importText([back[0], 'BLU CARLA;GAS;;Alfa Energia;Gas Casa;;30/04/2028', 'BLU CARLA;Luce e gas;;Alfa Energia;Doppia;02/02/2026;'].join('\r\n'));
+  const other = await importText([back[0], 'BLU CARLA;GAS;;ALFA ENERGIA;Gas Casa;;30/04/2028', 'BLU CARLA;Luce e gas;;ALFA ENERGIA;Doppia;02/02/2026;'].join('\r\n'));
   check(other.newClients === 0 && other.contracts === 2, 'altra scadenza o altra firma: pratica nuova', JSON.stringify(other));
   const dualRow = (await A.call('GET', `/api/clients/${noCode.id}`)).body.contracts.find((x) => x.signDate === '2026-02-02');
   check(dualRow?.commodity === 'DUAL', '«Luce e gas» senza POD/PDR: pratica dual', dualRow?.commodity);
@@ -320,7 +320,7 @@ try {
   const gh = await homG(G, { agentId: '1' });
   check(gh[0].action === 'nuovo' && !gh[0].warnings, 'agente: nessun avviso per la scheda di un altro portafoglio', JSON.stringify(gh[0]));
   check(gh[1].warnings?.length === 1, 'agente: avviso per la scheda del proprio portafoglio', JSON.stringify(gh[1]));
-  const gid = (await A.call('GET', '/api/users/assignable')).body.users.find((u) => u.fullName === 'Agente Import').id;
+  const gid = (await A.call('GET', '/api/users/assignable')).body.users.find((u) => u.fullName === 'AGENTE IMPORT').id;
   const ga = await homG(A, { agentId: String(gid) });
   check(!ga[0].warnings && ga[1].warnings?.length === 1, 'admin per conto dell\'agente: conta il portafoglio di destinazione', JSON.stringify(ga));
 
@@ -408,7 +408,7 @@ try {
   check(csvOut.includes('"12,5"') && csvOut.includes('"\'=1+1"'), 'CSV: 12,5 con la virgola e testo «=1+1» non eseguibile');
 
   // Tipo di contatto ed esecuzione anticipata della pratica in fondo a CSV e fogli Excel
-  const termsOf = async (x) => A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', commodity: 'LUCE', ...x });
+  const termsOf = async (x) => A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', ...x });
   await termsOf({ notes: 'CONTATTO-SI', contactType: 'VISITA_NON_RICHIESTA', earlyExecution: true, summarySheetDate: '2026-03-02', contractCopyDate: '2026-03-04' });
   await termsOf({ notes: 'CONTATTO-NO', contactType: 'UFFICIO', earlyExecution: false, expiryDate: '2027-05-01' });
   const withTerms = String((await A.call('GET', '/api/io/export/csv')).body).replace('\uFEFF', '').split('\r\n');
@@ -421,7 +421,7 @@ try {
 
   // Tipo prezzo: ibrido e fisso/variabile diventano MISTA, un valore sconosciuto non si indovina (#74)
   const kinds = [['HYBRID', 'MISTA'], ['ibrido', 'MISTA'], ['FIX / VAR', 'MISTA'], ['VAR', 'VAR'], ['STG', 'STG'], ['', 'FIX'], ['A sorpresa', 'FIX']];
-  const kindCsv = ['Nominativo;P.IVA;Fornitore;Tipo prezzo;Codice contratto', ...kinds.map(([v], i) => `PREZZI SRL;00743110157;Alfa Energia;${v};TP-${i}`)].join('\r\n');
+  const kindCsv = ['Nominativo;P.IVA;Fornitore;Tipo prezzo;Codice contratto', ...kinds.map(([v], i) => `PREZZI SRL;00743110157;ALFA ENERGIA;${v};TP-${i}`)].join('\r\n');
   const kindSim = await importText(kindCsv, true);
   const kindImp = await importText(kindCsv);
   check(kindImp.contracts === kinds.length && JSON.stringify(kindSim) === JSON.stringify(kindImp), 'tipo prezzo: stesso esito in simulazione e importazione', JSON.stringify(kindImp));
@@ -431,7 +431,7 @@ try {
   const kindNotes = 'Tipo prezzo non valido nel file: A sorpresa';
   check(kindImp.outcomes.filter((x) => /Tipo prezzo non valido/.test(x.detail)).length === 1 && kindImp.outcomes[6].detail.includes(kindNotes), 'tipo prezzo sconosciuto detto nell\'esito', kindImp.outcomes[6].detail);
   const kindClient = (await A.call('GET', `/api/clients/${kc[0].clientId}`)).body;
-  check(kindClient.contracts.filter((x) => x.notes).length === 1 && kindClient.contracts.find((x) => x.crmContractCode === 'TP-6').notes === kindNotes, 'tipo prezzo sconosciuto tenuto nelle note della pratica');
+  check(kindClient.contracts.filter((x) => x.notes).length === 1 && kindClient.contracts.find((x) => x.crmContractCode === 'TP-6').notes === kindNotes.toUpperCase(), 'tipo prezzo sconosciuto tenuto nelle note della pratica');
   check((await A.call('GET', '/api/contracts?priceType=MISTA')).body.contracts.filter((x) => (x.crmContractCode || '').startsWith('TP-')).length === 3, 'filtro MISTA: trova le pratiche ibride');
   // Esportata e reimportata nel portafoglio dell'agente: stessi tipi prezzo
   const exported = String((await A.call('GET', '/api/io/export/csv')).body);
@@ -440,7 +440,7 @@ try {
   check(kg.map((x) => x.priceType).join() === kinds.map(([, p]) => p).join(), 'esportazione reimportata: tipi prezzo uguali', kg.map((x) => x.priceType).join());
   // Anche dal foglio Excel delle pratiche senza scadenza (#84)
   const undated = [['FIX', 'DA-0'], ['VAR', 'DA-1'], ['MISTA', 'DA-2']];
-  await importText(['Nominativo;Fornitore;Tipo prezzo;Codice contratto', ...undated.map(([p, code]) => `SENZA SCADENZA SRL;Alfa Energia;${p};${code}`)].join('\r\n'));
+  await importText(['Nominativo;Fornitore;Tipo prezzo;Codice contratto', ...undated.map(([p, code]) => `SENZA SCADENZA SRL;ALFA ENERGIA;${p};${code}`)].join('\r\n'));
   const xlsxOut = (await A.call('GET', '/api/io/export/xlsx')).body;
   const undatedSheet = 'Da Attivazione & Lavorazione';
   const uc = (await sheetCall(xlsxOut, undatedSheet)).body;
@@ -449,11 +449,11 @@ try {
   const ug = (await G.call('GET', '/api/contracts')).body.contracts.filter((x) => (x.crmContractCode || '').startsWith('DA-')).map((x) => `${x.priceType} ${x.crmContractCode}`).sort();
   check(ug.join() === undated.map((x) => x.join(' ')).sort().join(), 'foglio senza scadenza reimportato: FIX, VAR e MISTA uguali', ug.join());
   // Le stesse regole quando la pratica si salva dall'app o da un altro programma
-  const kNew = await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', commodity: 'LUCE', priceType: 'HYBRID' });
+  const kNew = await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', priceType: 'HYBRID' });
   check(kNew.status === 201 && kNew.body.contract.priceType === 'MISTA', 'pratica salvata: HYBRID diventa MISTA', JSON.stringify(kNew.body));
   const kPut = (priceType) => A.call('PUT', `/api/contracts/${kNew.body.contract?.id}`, { priceType });
   check((await kPut('VAR')).body.contract?.priceType === 'VAR' && (await kPut('FIX/VAR')).body.contract?.priceType === 'MISTA', 'pratica modificata: FIX/VAR diventa MISTA');
-  check((await kPut('A sorpresa')).status === 400 && (await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', priceType: 'A sorpresa' })).status === 400, 'tipo prezzo sconosciuto: errore chiaro, niente salvato');
+  check((await kPut('A sorpresa')).status === 400 && (await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'ALFA ENERGIA', priceType: 'A sorpresa' })).status === 400, 'tipo prezzo sconosciuto: errore chiaro, niente salvato');
 
   // Modello Excel scaricabile a 3 fogli: compilando «Dati» si importa senza abbinamento manuale
   const tplRes = await fetch(`${srv.base}/api/io/import/template`, { headers: { Cookie: A.cookie, 'User-Agent': 'ImportTest/1.0' } });
@@ -471,7 +471,7 @@ try {
           h === 'Email' ? 'clara.verdi@example.com' :
             h === 'POD / PDR' ? 'IT001E99988877' :
               h === 'Luce o gas' ? 'luce' :
-                h === 'Fornitore della pratica' ? 'Alfa Energia' :
+                h === 'Fornitore della pratica' ? 'ALFA ENERGIA' :
                   h === 'Tipo prezzo' ? 'FIX' :
                     h === 'Stato pratica' ? 'Attivo' :
                       h === 'Codice pratica / contratto' ? 'TPL-1' : ''
@@ -493,7 +493,7 @@ try {
   // Unione fornitori doppi
   const sups = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const nuovo = sups.find((s) => s.name === 'Fornitore Nuovo Spa');
-  const alfa = sups.find((s) => s.name === 'Alfa Energia');
+  const alfa = sups.find((s) => s.name === 'ALFA ENERGIA');
   check(!nuovo, 'fornitore sconosciuto: pratica col solo nome (nessun fornitore creato in automatico)');
   const dup = (await A.call('POST', '/api/suppliers', { name: 'Alfa' })).body.supplier;
   const ctDup = await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierId: dup.id, commodity: 'LUCE' });
@@ -504,7 +504,7 @@ try {
   const after = (await A.call('GET', '/api/suppliers')).body.suppliers;
   check(!after.some((s) => s.id === dup.id), 'doppione eliminato');
   const bc = (await A.call('GET', `/api/clients/${bianchi.id}`)).body.contracts;
-  check(bc.some((x) => x.supplierId === alfa.id && x.supplierName === 'Alfa Energia'), 'pratica ora sul fornitore che resta');
+  check(bc.some((x) => x.supplierId === alfa.id && x.supplierName === 'ALFA ENERGIA'), 'pratica ora sul fornitore che resta');
 } catch (e) {
   c.fail();
   console.error(e);

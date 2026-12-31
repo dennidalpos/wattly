@@ -51,7 +51,7 @@ async function signIn(req: Request, res: Response, u: typeof users.$inferSelect)
 // `setup`: manca ancora la prima password dell'amministratore; `allowed` se chi chiede la può scegliere
 authRouter.get('/public-info', (req, res) => {
   const s = getSettings();
-  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null, mapsEnabled: s.mapsEnabled, setup: setupPending() ? { allowed: isThisPc(req) } : null });
+  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null, mapsEnabled: s.mapsEnabled, textCase: s.textCase, setup: setupPending() ? { allowed: isThisPc(req) } : null });
 });
 
 /**

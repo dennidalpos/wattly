@@ -1,4 +1,5 @@
 /** Partita IVA e recapiti di agenzie e fornitori: controllati solo se nuovi o cambiati. */
+import { styled } from '../../db/text-case.js';
 import { HttpError } from '../../middleware/auth.js';
 import { validateEmail, validatePhone, validatePIVA } from '../../../../shared/src/validators.js';
 
@@ -11,8 +12,8 @@ export function companyContacts(b: Record<string, unknown>, previous: Record<str
   const out: CompanyContacts = {};
   const rules = [
     ['partitaIva', (v: string) => v.toUpperCase().replace(/\s+/g, '').replace(/^IT/, ''), (v: string) => validatePIVA(v).ok, 'Partita IVA non valida: servono 11 cifre con la cifra di controllo corretta.'],
-    ['email', (v: string) => v.toLowerCase(), validateEmail, 'Email non valida: scrivila per intero, es. nome@example.com.'],
-    ['pec', (v: string) => v.toLowerCase(), validateEmail, 'PEC non valida: scrivila per intero, es. nome@example.com.'],
+    ['email', (v: string) => styled('EMAIL', v), validateEmail, 'Email non valida: scrivila per intero, es. nome@example.com.'],
+    ['pec', (v: string) => styled('EMAIL', v), validateEmail, 'PEC non valida: scrivila per intero, es. nome@example.com.'],
     ['telefono', (v: string) => v, validatePhone, 'Telefono non valido: solo cifre, spazi e il + iniziale; più numeri si separano con una barra.']
   ] as const;
   for (const [k, normalize, ok, message] of rules) {

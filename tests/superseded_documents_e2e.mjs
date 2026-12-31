@@ -44,7 +44,7 @@ try {
   const made = async (who, url, body) => { const r = await who.call('POST', url, body); if (r.status >= 300) throw new Error(`${url}: ${r.status} ${JSON.stringify(r.body)}`); return Object.values(r.body)[0]; };
   const suppliers = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const [alfa, beta] = ['alfa', 'beta'].map((slug) => suppliers.find((s) => s.slug === slug));
-  const agency = await made(A, '/api/mandates/agencies', { name: 'Agenzia Prova', portalId: portal, supplierIds: [alfa.id, beta.id] });
+  const agency = await made(A, '/api/mandates/agencies', { name: 'AGENZIA PROVA', portalId: portal, supplierIds: [alfa.id, beta.id] });
   await made(G, '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, codes: [{ code: 'A1' }] });
   const client = await made(G, '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'UNO', cellulare: '3331112222' });
   const sale = (supplierId, commodity) => made(G, '/api/contracts', { clientId: client.id, supplierId, commodity, status: 'BOZZA' });
@@ -75,7 +75,7 @@ try {
   const OLD = ['a-mano.pdf', 'beta-dual.pdf', 'cte-ieri.pdf'];
 
   const pageOf = async (name, width) => { const p = await browser.newPage(width < 800 ? { width, height: 800, mobile: true } : { width, height: 800 }); await p.signIn(srv.base, name, PASSWORD); return p; };
-  for (const name of ['admin', 'agente', 'ufficio']) for (const width of [1280, 375]) {
+  for (const name of ['admin', 'agente', 'ufficio']) for (const width of [1920, 1280, 375]) {
     const p = await pageOf(name, width);
     const who = `${name} a ${width} px`;
     await p.goto(`${srv.base}/offerte`);
@@ -102,7 +102,7 @@ try {
         const tr = th.getBoundingClientRect();
         return { ok: box.scrollWidth <= box.clientWidth + 1 && tr.right <= br.right + 1, scroll: box.scrollWidth, client: box.clientWidth, thRight: Math.round(tr.right), boxRight: Math.round(br.right) };
       })()`);
-      check(fit.ok, `${who}: nello Storico la tabella sta nei 1280 px e «Perché è qui» è intera`, JSON.stringify(fit));
+      check(fit.ok, `${who}: nello Storico la tabella sta nei ${width} px e «Perché è qui» è intera`, JSON.stringify(fit));
       await p.choose('Motivo', 'SCADUTA');
       await p.until(`${ROWS}.length === 2`, 'filtro per motivo');
       check(same(await p.eval(ROWS), ['a-mano.pdf', 'cte-ieri.pdf']), `${who}: filtro per motivo`);
@@ -140,7 +140,7 @@ try {
   await srv.stop();
   srv = startOrderly(DATA, PORT, MODULES_ON);
   await srv.ready();
-  for (const width of [1280, 375]) {
+  for (const width of [1920, 1280, 375]) {
     const p = await pageOf('admin', width);
     await p.goto(`${srv.base}/offerte?vista=storico`);
     const seen = [await p.eval(ROWS), await p.eval(`${VIEWS}.innerText.replace(/\\s+/g, ' ').trim().startsWith('Disponibili 0 Storico 1')`), await p.eval(noOverflow)];

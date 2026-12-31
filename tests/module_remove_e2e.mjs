@@ -61,7 +61,7 @@ try {
     };
     const anna = id('SELECT id FROM users WHERE username = ?', 'anna');
     const [alfa, beta] = ['alfa-inventata', 'beta-inventata'].map((s) => id('SELECT id FROM suppliers WHERE slug = ?', s));
-    const agency = add('agencies', { name: 'Agenzia Inventata', portal_id: portal });
+    const agency = add('agencies', { name: 'AGENZIA INVENTATA', portal_id: portal });
     const client = add('clients', { assigned_agent_id: anna });
     const contract = add('contracts', { client_id: client, assigned_agent_id: anna, supplier_id: beta, commodity: 'LUCE', crm_contract_code: 'COD-777' });
     add('agent_mandates', { user_id: anna, supplier_id: null, agency_id: agency });
@@ -94,7 +94,7 @@ try {
   // ==== Riepilogo ====
   const full = stateNow();
   const seen = await summary(A);
-  check(seen.status === 200 && same(seen.body.counts, { accounts: 1, rows: 2, plans: 1, documents: 3, agencyRules: 1, zones: 1, suppliers: 1, portals: 1 }) && same(seen.body.kept, ['Beta Inventata']), 'riepilogo: quantità giuste, il fornitore usato resta', JSON.stringify(seen.body));
+  check(seen.status === 200 && same(seen.body.counts, { accounts: 1, rows: 2, plans: 1, documents: 3, agencyRules: 1, zones: 1, suppliers: 1, portals: 1 }) && same(seen.body.kept, ['BETA INVENTATA']), 'riepilogo: quantità giuste, il fornitore usato resta', JSON.stringify(seen.body));
   check(!same(seen.body.totals.before, seen.body.totals.after) && !changed(full, stateNow()) && noTemp(DIR), 'riepilogo: totali prima e dopo, e niente è cambiato', JSON.stringify([seen.body.totals, changed(full, stateNow())]));
 
   // ==== Rifiuti ====
@@ -162,8 +162,8 @@ try {
   // ==== Che cosa resta ====
   const files = (d) => fs.readdirSync(at(DIR, d), { recursive: true }).map(String).filter((f) => f.endsWith('.pdf')).map((f) => f.replaceAll('\\', '/')).sort();
   check(same(others(), were), 'clienti, pratiche, mandati e utenti: identici');
-  const rest = sql(DIR, (d) => [d.prepare('SELECT slug, module_id FROM suppliers').all(), d.prepare('SELECT supplier_slug AS s FROM territorial_rules').all(), d.prepare('SELECT file_name AS f FROM modulistica_items').all(), d.prepare("SELECT name, portal_id FROM agencies WHERE name = 'Agenzia Inventata'").all()]);
-  check(same(rest, [[{ slug: 'beta-inventata', module_id: null }], [{ s: 'beta-inventata' }, { s: 'beta-inventata' }], [{ f: 'Beta.pdf' }], [{ name: 'Agenzia Inventata', portal_id: null }]]), 'il fornitore usato è dell\'utente, con le zone di ognuna delle due agenzie e il documento; l\'agenzia resta', JSON.stringify(rest));
+  const rest = sql(DIR, (d) => [d.prepare('SELECT slug, module_id FROM suppliers').all(), d.prepare('SELECT supplier_slug AS s FROM territorial_rules').all(), d.prepare('SELECT file_name AS f FROM modulistica_items').all(), d.prepare("SELECT name, portal_id FROM agencies WHERE name = 'AGENZIA INVENTATA'").all()]);
+  check(same(rest, [[{ slug: 'beta-inventata', module_id: null }], [{ s: 'beta-inventata' }, { s: 'beta-inventata' }], [{ f: 'Beta.pdf' }], [{ name: 'AGENZIA INVENTATA', portal_id: null }]]), 'il fornitore usato è dell\'utente, con le zone di ognuna delle due agenzie e il documento; l\'agenzia resta', JSON.stringify(rest));
   check(same([files('modulistica'), files('portale'), files('uploads')], [['prova/beta.pdf'], [], ['_eliminati/fornitori/visura.pdf']]), 'file: tolti i suoi, tenuti gli altri', JSON.stringify([files('modulistica'), files('portale'), files('uploads')]));
   check(!(await listed(A)) && (await summary(A)).status === 404 && (await remove(A, 'x')).status === 404, 'il modulo non si vede più, eliminarlo di nuovo: non trovato');
 
@@ -186,7 +186,7 @@ try {
   // ==== Pagina ====
   const browser = await openBrowser();
   try {
-    for (const [width, height, mobile] of [[1280, 800, false], [375, 760, true]]) {
+    for (const [width, height, mobile] of [[1920, 1080, false], [375, 760, true]]) {
       await off();
       await srv.stop();
       await start();

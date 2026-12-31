@@ -69,7 +69,7 @@ try {
   let u = (await editSp(pod, { via: ' VIA PO ', civico: '3', cap: '46100', comune: 'MANTOVA', provincia: 'mn', indirizzoUgualePrincipale: false, potenzaImpegnataKw: '4.5', consumoAnnuo: '3200', notes: 'x' })).body.supplyPoint;
   check(u.via === 'VIA PO' && u.provincia === 'MN' && u.potenzaImpegnataKw === 4.5 && u.consumoAnnuo === 3200 && !u.indirizzoUgualePrincipale, 'utenza modificata: indirizzo, potenza e consumo', JSON.stringify(u));
   u = (await editSp(pod, { consumoAnnuo: '', code: 'IT001E87654321' })).body.supplyPoint;
-  check(u.consumoAnnuo === null && u.code === 'IT001E87654321' && u.via === 'VIA PO' && u.notes === 'x', 'utenza modificata: gli altri campi restano', JSON.stringify(u));
+  check(u.consumoAnnuo === null && u.code === 'IT001E87654321' && u.via === 'VIA PO' && u.notes === 'X', 'utenza modificata: gli altri campi restano', JSON.stringify(u));
   for (const [bad, field] of [[{ code: 'IT001X1' }, 'code'], [{ cap: '46' }, 'cap'], [{ provincia: 'M1' }, 'provincia'], [{ consumoAnnuo: 'tanti' }, 'consumoAnnuo'], [{ potenzaImpegnataKw: -3 }, 'potenzaImpegnataKw'], [{ gasProfiloPrelievo: 'Z9' }, 'gasProfiloPrelievo'], [{ commodity: 'GAS' }, 'commodity']]) {
     const r = await editSp(pod, bad);
     check(r.status === 400 && r.body.field === field, `utenza modificata: ${field} sbagliato rifiutato`, `${r.status} ${JSON.stringify(r.body)}`);
@@ -173,7 +173,7 @@ try {
   check(fs.existsSync(path.join(uploads, kept)), 'gli allegati degli altri clienti restano');
 
   // Allegato eliminato dalla scheda: solo da chi vede il cliente, esce dall'elenco e il file si mette da parte
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'estraneo', fullName: 'Agente Estraneo', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'estraneo', fullName: 'AGENTE ESTRANEO', password: 'Provvisoria1' });
   const outsider = session(srv.base, 'ClientsTest/1.0');
   await outsider.login('estraneo', 'Provvisoria1', 'AgenteProva2027');
   const mediaOf = async () => (await A.call('GET', `/api/clients/${q.id}`)).body.media;
@@ -194,7 +194,7 @@ try {
   check(t.expiredCount === 65 && t.expiringCount >= 65, 'forniture scadute contate tutte', `${t.expiredCount}/${t.expiringCount}`);
 
   // CTE ritirate o scadute: fuori dai conteggi di Riepilogo e Fornitori, come in Documenti e CTE
-  const made = (await A.call('POST', '/api/suppliers', { name: 'Fornitore CTE' })).body;
+  const made = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE CTE' })).body;
   const sup = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === (made.supplier?.id ?? made.id));
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
   db.exec('PRAGMA busy_timeout = 5000;');
@@ -248,9 +248,9 @@ try {
   dbr.close();
 
   // Affiliazioni: lo stesso fornitore con due agenzie e regole diverse. Vale il mandato della pratica; senza, l'unica affiliazione dell'agente o le regole generali
-  const X = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Conteso' })).body.supplier;
+  const X = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE CONTESO' })).body.supplier;
   const agencyOf = async (name) => (await A.call('POST', '/api/mandates/agencies', { name, supplierIds: [X.id] })).body.agency;
-  const [uno, due, tre] = [await agencyOf('Agenzia Uno'), await agencyOf('Agenzia Due'), await agencyOf('Agenzia Tre')];
+  const [uno, due, tre] = [await agencyOf('AGENZIA UNO'), await agencyOf('AGENZIA DUE'), await agencyOf('AGENZIA TRE')];
   const agentOf = async (username, ...agencies) => {
     await A.call('POST', '/api/users', { profileUnlocked: true, username, fullName: `Agente ${username}`, password: 'Provvisoria1' });
     const s = session(srv.base, 'ClientsTest/1.0');
@@ -279,19 +279,19 @@ try {
   check(outcome(res) === 'true,,true' && res.body.report.status === plainStatus, 'senza mandato con due affiliazioni: regole generali con un avviso che non cambia l\'esito', outcome(res));
   const outcomes = [];
   for (const mandateId of both.mandates) outcomes.push(outcome(await verifyFor({ mandateId })));
-  check(outcomes.join(' ') === 'false,Agenzia Uno,false true,Agenzia Due,false', 'pratiche con i due mandati: ognuna con le sue regole', outcomes.join(' '));
-  check(outcome(await verifyFor({ affiliation: `a:${uno.id}` })) === 'false,Agenzia Uno,false', 'affiliazione scelta senza mandato');
+  check(outcomes.join(' ') === 'false,AGENZIA UNO,false true,AGENZIA DUE,false', 'pratiche con i due mandati: ognuna con le sue regole', outcomes.join(' '));
+  check(outcome(await verifyFor({ affiliation: `a:${uno.id}` })) === 'false,AGENZIA UNO,false', 'affiliazione scelta senza mandato');
   // Chi verifica il cliente di un altro: conta l'agente del cliente, con o senza mandato
   const third = (await other.s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'TERZO', nome: 'LEO', birthDate: `${new Date().getFullYear() - 70}-01-01` })).body.client;
   const byAdmin = [await verifyFor({}, A, third.id), await verifyFor({ mandateId: both.mandates[0] }, A), await verifyFor({}, A)].map(outcome).join(' ');
-  check(byAdmin === 'true,Agenzia Tre,false false,Agenzia Uno,false true,,true', 'verifica fatta dall\'amministratore: valgono i mandati dell\'agente del cliente', byAdmin);
+  check(byAdmin === 'true,AGENZIA TRE,false false,AGENZIA UNO,false true,,true', 'verifica fatta dall\'amministratore: valgono i mandati dell\'agente del cliente', byAdmin);
   // L'avviso sulle regole generali non cambia un esito a posto
   const fine = await verifyFor({ clientOverride: { birthDate: '1980-01-01', codiceFiscale: 'RSSMRA80A01F205X', iban: 'IT60X0542811101000000123456', cellulare: '3331234567', email: 'cliente@example.com', docScadenza: localDay(400) } });
   check(fine.body.report.status === 'OK' && outcome(fine) === 'false,,true', 'cliente a posto: con l\'avviso resta OK', JSON.stringify(fine.body.report).slice(0, 400));
   // Permessi: solo le proprie affiliazioni e i propri mandati
   const seenBy = async (who) => (await who.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === X.id).affiliations.map((a) => a.name).join();
   const seen = [await seenBy(both.s), await seenBy(other.s), await seenBy(outsider), await seenBy(A)];
-  check(seen.join(' | ') === 'Agenzia Uno,Agenzia Due | Agenzia Tre |  | Agenzia Due,Agenzia Tre,Agenzia Uno,Fornitori diretti', 'un agente legge solo le proprie affiliazioni', seen.join(' | '));
+  check(seen.join(' | ') === 'AGENZIA UNO,AGENZIA DUE | AGENZIA TRE |  | AGENZIA DUE,AGENZIA TRE,AGENZIA UNO,Fornitori diretti', 'un agente legge solo le proprie affiliazioni', seen.join(' | '));
   check((await verifyFor({ affiliation: `a:${tre.id}` })).status === 403 && (await verifyFor({ mandateId: other.mandates[0] })).status === 400
     && (await both.s.call('GET', `/api/suppliers/territorial-check?supplierSlug=${X.slug}&affiliation=a:${tre.id}`)).status === 403, 'affiliazione o mandato di un altro agente: rifiutati');
   check((await special(uno, {}, both.s)).status === 403, 'le differenze le scrive solo chi gestisce i fornitori');
@@ -300,32 +300,32 @@ try {
   // Una correzione generale arriva a chi su quella voce non è diverso
   await special(due, { maxAgeYears: 60, minBirthYearResidential: 1930 });
   const stored = async (name) => JSON.stringify((await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === X.id).affiliations.find((a) => a.name === name)?.differences);
-  check(await stored('Agenzia Due') === '{"minBirthYearResidential":1930}', 'differenza uguale alla regola generale: non salvata', await stored('Agenzia Due'));
+  check(await stored('AGENZIA DUE') === '{"minBirthYearResidential":1930}', 'differenza uguale alla regola generale: non salvata', await stored('AGENZIA DUE'));
   await general({ maxAgeYears: 80 });
-  check(outcome(await verifyFor({ mandateId: both.mandates[1] })) === 'false,Agenzia Due,false' && await stored('Agenzia Uno') === '{"maxAgeYears":null}', 'regola generale corretta: arriva a chi non è diverso', await stored('Agenzia Uno'));
+  check(outcome(await verifyFor({ mandateId: both.mandates[1] })) === 'false,AGENZIA DUE,false' && await stored('AGENZIA UNO') === '{"maxAgeYears":null}', 'regola generale corretta: arriva a chi non è diverso', await stored('AGENZIA UNO'));
   // Una voce fissata resta anche quando la regola generale la raggiunge, e quando poi cambia di nuovo
   await special(uno, { maxAgeYears: 75 });
   await general({ maxAgeYears: 75 });
-  check(await stored('Agenzia Uno') === '{"maxAgeYears":75}', 'regola generale diventata uguale: la voce resta fissata', await stored('Agenzia Uno'));
+  check(await stored('AGENZIA UNO') === '{"maxAgeYears":75}', 'regola generale diventata uguale: la voce resta fissata', await stored('AGENZIA UNO'));
   await special(uno, { maxAgeYears: 75 });
   await general({ maxAgeYears: 60 });
-  check(outcome(await verifyFor({ mandateId: both.mandates[0] })) === 'false,Agenzia Uno,false', 'regola generale cambiata ancora: per l\'affiliazione vale la sua');
+  check(outcome(await verifyFor({ mandateId: both.mandates[0] })) === 'false,AGENZIA UNO,false', 'regola generale cambiata ancora: per l\'affiliazione vale la sua');
   await general({ maxAgeYears: 80 });
   await special(uno, {});
-  check(await stored('Agenzia Uno') === '{}', 'ritorno alle regole generali');
+  check(await stored('AGENZIA UNO') === '{}', 'ritorno alle regole generali');
   // Due persone salvano le stesse regole: la seconda, partita da quelle vecchie, è rifiutata e non cambia niente
-  const readRules = async () => { const s = (await A.call('GET', '/api/suppliers')).body.suppliers.find((x) => x.id === X.id); return { rules: s.rules, general: s.rulesVersion, uno: s.affiliations.find((a) => a.name === 'Agenzia Uno').rulesVersion, due: s.affiliations.find((a) => a.name === 'Agenzia Due').rulesVersion }; };
+  const readRules = async () => { const s = (await A.call('GET', '/api/suppliers')).body.suppliers.find((x) => x.id === X.id); return { rules: s.rules, general: s.rulesVersion, uno: s.affiliations.find((a) => a.name === 'AGENZIA UNO').rulesVersion, due: s.affiliations.find((a) => a.name === 'AGENZIA DUE').rulesVersion }; };
   const saveOf = (key) => (rules, rulesVersion) => A.call('PUT', `/api/suppliers/${X.id}${key}`, { rules, rulesVersion });
   const [saveGeneral, saveUno] = [saveOf(''), saveOf(`/affiliations/a:${uno.id}`)];
   const refused = (r) => r.status === 409 && r.body.code === 'REGOLE_CAMBIATE' && r.body.field === 'rulesVersion';
   let read = await readRules();
   const first = await saveUno({ maxAgeYears: 70 }, read.uno);
   const second = await saveUno({ maxAgeYears: 71 }, read.uno);
-  check(first.status === 200 && refused(second) && await stored('Agenzia Uno') === '{"maxAgeYears":70}', 'regole di un\'affiliazione, prima senza differenze: il secondo salvataggio è rifiutato', JSON.stringify([first.body, second.body]));
+  check(first.status === 200 && refused(second) && await stored('AGENZIA UNO') === '{"maxAgeYears":70}', 'regole di un\'affiliazione, prima senza differenze: il secondo salvataggio è rifiutato', JSON.stringify([first.body, second.body]));
   check((await readRules()).due === read.due, 'le regole di un\'altra affiliazione non sono cambiate per questo');
   read = await readRules();
   await saveUno({}, read.uno);
-  check(refused(await saveUno({ maxAgeYears: 72 }, read.uno)) && await stored('Agenzia Uno') === '{}', 'differenze tolte intanto da un altro: rifiutato');
+  check(refused(await saveUno({ maxAgeYears: 72 }, read.uno)) && await stored('AGENZIA UNO') === '{}', 'differenze tolte intanto da un altro: rifiutato');
   read = await readRules();
   await saveGeneral({ maxAgeYears: 81 }, read.general);
   const late = await saveGeneral({ maxAgeYears: 82 }, read.general);
@@ -340,14 +340,14 @@ try {
   await A.call('PUT', `/api/suppliers/${X.id}`, { name: X.name });
   check((await general({ maxAgeYears: 80 }))?.status !== 409 && (await special(uno, {})).status === 200, 'senza la versione letta si salva come prima');
   // Unione ed eliminazione non lasciano differenze sospese
-  const Y = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Conteso Bis' })).body.supplier;
+  const Y = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE CONTESO BIS' })).body.supplier;
   await A.call('PUT', `/api/suppliers/${Y.id}/affiliations/a:${uno.id}`, { rules: { maxAgeYears: 65 } });
   await A.call('PUT', `/api/suppliers/${Y.id}/affiliations/diretti`, { rules: { maxAgeYears: 80 } });
   await A.call('POST', `/api/suppliers/${Y.id}/merge-into/${X.id}`);
   const dba = new DatabaseSync(path.join(DATA, 'wattly.db'), { readOnly: true });
   const saved = () => dba.prepare('SELECT agency_id AS g, supplier_id AS s, rules_json AS r FROM affiliation_supplier_rules ORDER BY agency_id').all().map((x) => `${x.g}/${x.s} ${x.r}`).join(' ');
   check(saved() === `${uno.id}/${X.id} {"maxAgeYears":65} ${due.id}/${X.id} {"minBirthYearResidential":1930}`, 'fornitori uniti: passano solo le differenze vere', saved());
-  const Z = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Breve' })).body.supplier;
+  const Z = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE BREVE' })).body.supplier;
   const four = await agencyOf('Agenzia Breve');
   await A.call('PUT', `/api/suppliers/${Z.id}/affiliations/a:${uno.id}`, { rules: { maxAgeYears: 65 } });
   await special(four, { maxAgeYears: 65 });

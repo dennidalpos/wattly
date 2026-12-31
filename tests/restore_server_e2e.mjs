@@ -165,7 +165,7 @@ async function common(w) {
   const { last, job } = (await B.call('GET', '/api/system/restore')).body;
   check(last?.ok && !last.seen && last.copy === copy && last.aside === r.body.aside && !job, 'dopo l\'accesso si sa che cosa è stato ripristinato e dove sono i dati di prima', JSON.stringify(last));
   const audit = (await B.call('GET', '/api/audit?q=restore')).body.rows;
-  check(audit.length === 1 && audit[0].status === 200 && audit[0].userName === 'Amministratore', 'una riga nel nuovo registro delle attività', JSON.stringify(audit));
+  check(audit.length === 1 && audit[0].status === 200 && audit[0].userName === 'AMMINISTRATORE', 'una riga nel nuovo registro delle attività', JSON.stringify(audit));
   check(w.log().includes(`[Ripristino] Dati della copia ${copy}`), 'e una nel registro del server');
   check(copiesIn(w.BACKUP).length === 2 && last.safety && clientsIn2(w, last.safety) === 'PRIMA,DOPO', 'prima di cominciare è stata fatta una copia dei dati di allora', copiesIn(w.BACKUP).join());
   await until('avanzi tolti', () => !w.beside('ripristino_').length);

@@ -61,7 +61,7 @@ try {
   const add = async (S, name, days, extra = {}) => {
     const cl = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: name, ...extra })).body.client;
     if (days == null) return { cl };
-    const r = await S.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE', status: 'ATTIVO', expiryDate: localDay(days) });
+    const r = await S.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', status: 'ATTIVO', expiryDate: localDay(days) });
     if (r.status !== 201) throw new Error(`pratica: ${r.status} ${JSON.stringify(r.body)}`);
     return { cl, k: r.body.contract };
   };
@@ -74,7 +74,7 @@ try {
   await add(U2, 'CLIENTE DI DUE', 25);
   await add(U3, 'CLIENTE DI TRE', 25);
   // Fine del mandato e documento del mandato: avvisano solo l'agente che lo ha
-  const agency = (await U2.call('POST', '/api/mandates/agencies', { name: 'Agenzia Prova' })).body.agency;
+  const agency = (await U2.call('POST', '/api/mandates/agencies', { name: 'AGENZIA PROVA' })).body.agency;
   const mandate = (await U2.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, endDate: localDay(40) })).body.mandate;
   const letter = new FormData();
   letter.append('expiryDate', localDay(15));
@@ -108,7 +108,7 @@ try {
   const m1 = inbox.find((m) => m.to === 'uno@example.com');
   const m2 = inbox.find((m) => m.to === 'due@example.com');
   check(run.status === 200 && inbox.length === 2 && run.body.sent === 2 && run.body.items === 8, 'una email per agente', JSON.stringify(run.body));
-  check(run.body.withoutEmail.join() === 'Agente tre', 'agente senza email segnalato', JSON.stringify(run.body.withoutEmail));
+  check(run.body.withoutEmail.join() === 'AGENTE TRE', 'agente senza email segnalato', JSON.stringify(run.body.withoutEmail));
   const t1 = m1 ? text(m1) : '';
   check(/CLIENTE <VICINO>/.test(t1) && /MEDIO/.test(t1) && /CLIENTE DOCUMENTO/.test(t1) && !/LONTANO|SCADUTO|DI DUE/.test(t1), 'solo le proprie scadenze entro 120 giorni', t1.slice(0, 400));
   check(/Entro 120 giorni:[^\n]*\r?\n[^\n]*CLIENTE TRE MESI/.test(t1) && /a 120 giorni, una a 60 e una a 30/.test(t1), 'oltre 60 giorni: gruppo a 120', t1.slice(0, 600));

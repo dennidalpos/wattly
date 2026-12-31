@@ -37,8 +37,8 @@ before(async () => {
   for (const s of ['alfa', 'beta', 'gamma']) ids[s] = add('suppliers', { slug: s, name: s.toUpperCase(), rules_json: '{}' });
   ids.portal = add('portals', { slug: 'uno', name: 'Portale Uno', adapter: 'filament-report' });
   ids.loose = add('portals', { slug: 'due', name: 'Portale Due', adapter: 'filament-report' });
-  ids.agency = add('agencies', { name: 'Agenzia Uno', portal_id: ids.portal });
-  ids.noPortal = add('agencies', { name: 'Agenzia Due', portal_id: null });
+  ids.agency = add('agencies', { name: 'AGENZIA UNO', portal_id: ids.portal });
+  ids.noPortal = add('agencies', { name: 'AGENZIA DUE', portal_id: null });
   sqlite.prepare('INSERT INTO agency_suppliers (agency_id, supplier_id) VALUES (?, ?)').run(ids.agency, ids.alfa);
   const mandate = (user: number, agency: number | null, supplier: number | null) => add('agent_mandates', { user_id: user, kind: agency ? 'AGENZIA' : 'DIRETTO', agency_id: agency, supplier_id: supplier, status: 'ATTIVO' });
   const viaAgency = mandate(ids.anna, ids.agency, null);
@@ -66,7 +66,7 @@ const count = (sql: string) => Number((sqlite.prepare(sql).get() as { n: number 
 
 test('voci: una per provenienza, con i soli dati dell\'agente', () => {
   assert.deepEqual(S.scopeChoices(user(1, true)).map((c) => c.key), [`a:${ids.noPortal}`, `a:${ids.agency}`, 'diretti', `p:${ids.loose}`, 'none']);
-  assert.deepEqual(S.scopeChoices(user(ids.bruno, false)).map((c) => c.name), ['Agenzia Due', 'Portale Due']);
+  assert.deepEqual(S.scopeChoices(user(ids.bruno, false)).map((c) => c.name), ['AGENZIA DUE', 'Portale Due']);
   assert.equal(S.scopeChoices(user(ids.anna, false))[0].portal, 'Portale Uno');
 });
 
@@ -94,7 +94,7 @@ test('modulo del portale spento: totali e provenienze uguali, senza il nome del 
     assert.deepEqual(read(), before);
     const choices = S.scopeChoices(user(1, true));
     assert.deepEqual(choices.find((c) => c.key === `p:${ids.loose}`), { key: `p:${ids.loose}`, kind: 'letto', name: '', portal: null });
-    assert.deepEqual(choices.find((c) => c.key === `a:${ids.agency}`), { key: `a:${ids.agency}`, kind: 'agenzia', name: 'Agenzia Uno', portal: null });
+    assert.deepEqual(choices.find((c) => c.key === `a:${ids.agency}`), { key: `a:${ids.agency}`, kind: 'agenzia', name: 'AGENZIA UNO', portal: null });
     assert.deepEqual(portalTotals(null), []);
   } finally { activeModules.push(...on); }
   assert.deepEqual(read(), before);
@@ -178,7 +178,7 @@ test('Oggi dopo un cambio di agente: chi vede tutto conta la pratica una volta, 
     const list = async (q = '', who = 'capo-prova', scope = 'all') => get(who, `/portal/contracts${q}`, scope);
     const page = await list();
     const marked = page.rows.filter((r: any) => r.notCounted).map((r: any) => [r.gestore, r.notCounted, r.countedAgent]).sort();
-    assert.deepEqual(marked, [['aperta-prima', 'agente', 'dopo-prova'], ['codice-vecchio', 'codice', null], ['ko-prima', 'agente', 'dopo-prova'], ['nostra-prima', 'agente', 'dopo-prova'], ['ripresa-prima', 'agente', 'dopo-prova']]);
+    assert.deepEqual(marked, [['aperta-prima', 'agente', 'DOPO-PROVA'], ['codice-vecchio', 'codice', null], ['ko-prima', 'agente', 'DOPO-PROVA'], ['nostra-prima', 'agente', 'DOPO-PROVA'], ['ripresa-prima', 'agente', 'DOPO-PROVA']]);
     assert.deepEqual([page.rows.length - page.counts.totale, page.counts.escluse], [5, 5]);
     assert.deepEqual([page.counts.lavorazione, page.counts.ko], [all.openOnPortal, all.ko.filter((k: any) => k.source === 'portale' && k.stato === 'KO').length]);
     for (const g of ['ko', 'storno', 'lavorazione', 'fatturare', 'pagato', 'controllo', 'escluse']) assert.equal((await list(`?group=${g}`)).rows.length, page.counts[g], g);

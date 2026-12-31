@@ -196,7 +196,7 @@ export function AgentProfileFields({
     : [];
 
   return (
-    <div ref={rootRef} className="space-y-4 text-xs">
+    <div ref={rootRef} className="campi-scritti space-y-4 text-xs">
       {sourcesForFigure.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-muted">
           <span className="font-medium text-slate-700 mr-1">{tr('Riferimenti:')}</span>

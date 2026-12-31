@@ -340,7 +340,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   }, [hiddenShared]);
 
   return (
-    <form ref={formRef} onSubmit={saveClient} className={`${cardClass} text-xs`}>
+    <form ref={formRef} onSubmit={saveClient} className={`${cardClass} campi-scritti text-xs`}>
       {summaryErrors.length > 0 && (
         <div className="p-3 border-b border-line">
           <ValidationSummaryBanner errors={summaryErrors} />

@@ -141,7 +141,7 @@ export async function openBrowser() {
   });
 
   /** Pagina con cookie e memoria propri (come una finestra in incognito); con `beside` è un'altra scheda di quella pagina, con lo stesso accesso. */
-  async function newPage({ width = 1280, height = 800, scale = 1, mobile = false, beside } = {}) {
+  async function newPage({ width = 1920, height = 1080, scale = 1, mobile = false, beside } = {}) {
     const browserContextId = beside?.contextId ?? (await send('Target.createBrowserContext')).browserContextId;
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });

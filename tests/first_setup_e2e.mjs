@@ -56,7 +56,7 @@ try {
   for (const p of ['admin', 'da-impostare', 'password', 'wattly']) known.push(await enter(p));
   check(known.join() === '401,401,401,401' && !stored().includes(':'), 'installazione nuova: nessuna password entra, nel database non ce n\'è una', known.join());
   const pendingInfo = await info();
-  check(JSON.stringify(pendingInfo.setup) === '{"allowed":true}' && Object.keys(pendingInfo).sort().join() === 'logoVersion,mapsEnabled,orgName,orgSubtitle,setup', 'dati pubblici: dicono solo che manca la password e se qui si può scegliere', JSON.stringify(pendingInfo));
+  check(JSON.stringify(pendingInfo.setup) === '{"allowed":true}' && Object.keys(pendingInfo).sort().join() === 'logoVersion,mapsEnabled,orgName,orgSubtitle,setup,textCase', 'dati pubblici: dicono solo che manca la password e se qui si può scegliere', JSON.stringify(pendingInfo));
   check((await ask('GET', '/api/clients')).status === 401 && (await ask('GET', URL_SETUP)).status === 404, 'finché manca la password il resto è chiuso');
 
   // Questo PC con ogni suo indirizzo, anche da IPv6

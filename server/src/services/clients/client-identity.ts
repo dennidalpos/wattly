@@ -12,6 +12,7 @@
  * - i formati si controllano solo sui valori nuovi o cambiati, così le schede storiche restano modificabili.
  */
 import { sqlite } from '../../db/connection.js';
+import { styledField } from '../../db/text-case.js';
 import { canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js';
 import {
   formatATECO, parseDateFlexible, validateATECO, validateCAP, validateCF, validateEmail, validateIBAN, validatePDR, validatePhone, validatePIVA, validatePOD, validateProv, validateREA, validateSDI
@@ -27,8 +28,7 @@ const pivaDigits = (v: unknown) => compact(v).replace(/^IT(?=\d)/, '');
 
 const CF_KEYS = ['codiceFiscale', 'cfAzienda', 'rappCf', 'delegatoCf', 'ccIntestatarioCf', 'ccSecondoIntestatarioCf'];
 const PIVA_KEYS = ['partitaIva', 'studioAmmPiva'];
-const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'ccIntestatarioProv', 'sdi'];
-const LOWER_KEYS = ['email', 'emailAmm', 'pec'];
+const EMAIL_KEYS = ['email', 'emailAmm', 'pec'];
 const PHONE_KEYS = ['cellulare', 'telefonoFisso', 'telAziendale', 'rappCellulare'];
 const CAP_KEYS = [['residenzaCap', 'residenzaProv'], ['fatturazioneCap', 'fatturazioneProv'], ['rappResCap', 'rappResProv'], ['ccIntestatarioCap', 'ccIntestatarioProv']];
 const PROV_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'ccIntestatarioProv'];
@@ -46,18 +46,18 @@ const CHOICES: Record<string, string[]> = {
   consensoMarketingOrigine: [...CONSENT_ORIGINS]
 };
 
-/** Forma standard dei campi identificativi (maiuscolo, senza spazi, P.IVA senza "IT", email in minuscolo). */
+/** Forma standard dei campi: maiuscole come vuole l'impostazione (db/text-case.ts); codici senza spazi, P.IVA senza "IT". */
 export function normalizeClientFields(f: Fields): Fields {
   const set = (k: string, v: string) => { f[k] = v === '' ? null : v; };
   for (const k of CF_KEYS) if (typeof f[k] === 'string') set(k, compact(f[k]));
   for (const k of PIVA_KEYS) if (typeof f[k] === 'string') set(k, pivaDigits(f[k]));
-  for (const k of UPPER_KEYS) if (typeof f[k] === 'string') set(k, String(f[k]).trim().toUpperCase());
-  for (const k of LOWER_KEYS) if (typeof f[k] === 'string') set(k, String(f[k]).trim().toLowerCase());
+  for (const k of [...PROV_KEYS, 'sdi', ...EMAIL_KEYS]) if (typeof f[k] === 'string') set(k, String(f[k]).trim());
   if (typeof f.iban === 'string') set('iban', compact(f.iban));
   for (const k of [...PHONE_KEYS, ...CAP_KEYS.map(([cap]) => cap)]) if (typeof f[k] === 'string') set(k, String(f[k]).trim());
   if (typeof f.ateco === 'string') set('ateco', formatATECO(f.ateco));
   // "31/12/2026" e "31-12-2026" diventano 2026-12-31; una data che non esiste resta com'è e si rifiuta dopo
   for (const k of DATE_KEYS) if (typeof f[k] === 'string') set(k, parseDateFlexible(f[k] as string)?.iso ?? String(f[k]).trim());
+  for (const [k, v] of Object.entries(f)) if (typeof v === 'string') f[k] = styledField('clients', k, v);
   return f;
 }
 
@@ -89,7 +89,7 @@ function checkClientFormats(f: Fields, prev: Fields | null, changed: (k: string)
   for (const [k, values] of Object.entries(CHOICES)) {
     if (changed(k) && !values.includes(String(f[k]))) throw new HttpError(400, 'Scelta non prevista: usa una delle voci dell\'elenco.', { field: k });
   }
-  for (const k of LOWER_KEYS) {
+  for (const k of EMAIL_KEYS) {
     if (changed(k) && !validateEmail(String(f[k]))) throw new HttpError(400, 'Email non valida: scrivila per intero, es. nome@example.com.', { field: k });
   }
   for (const k of PHONE_KEYS) {

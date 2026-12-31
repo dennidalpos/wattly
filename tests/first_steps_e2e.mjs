@@ -46,7 +46,7 @@ try {
   ok(await A.call('PATCH', `/api/users/${idOf('agente2')}`, { active: true }), 'agente2 riattivato');
 
   // Preparazione: vale per tutta l'installazione
-  const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'Fornitore Prova' }), 'fornitore').supplier;
+  const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'FORNITORE PROVA' }), 'fornitore').supplier;
   ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA' }), 'nome dell\'azienda');
   f = await steps(A);
   check(f.adminCompleted && !open(f.admin) && f.admin.at(-1).state === 'facoltativo', 'preparazione completata, anche senza scegliere la cartella delle copie', JSON.stringify(f.admin));
@@ -57,7 +57,7 @@ try {
 
   // La cartella delle copie la sceglie solo l'Amministratore: a chi ha soltanto il permesso delle impostazioni quel passo non si propone
   const manager = ok(await A.call('POST', '/api/roles', { name: 'Impostazioni', permissions: ['settings.manage'] }), 'ruolo con le impostazioni').role;
-  ok(await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', fullName: 'Prova Gestore', password: 'Provvisoria1', roleId: manager.id }), 'gestore');
+  ok(await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', fullName: 'PROVA GESTORE', password: 'Provvisoria1', roleId: manager.id }), 'gestore');
   const M = session(srv.base, 'PrimiPassi/1.0');
   await M.login('gestore', 'Provvisoria1', 'GestoreProva2027');
   f = await steps(M);

@@ -2,6 +2,8 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission, can } from '../middleware/auth.js';
 import { backupDirProblem } from '../services/system/backup.js';
+import { changeTextCase } from '../db/text-case.js';
+import { TEXT_CASES } from '../../../shared/src/text-case.js';
 import { isAdminRole } from '../services/system/permissions.js';
 import { BACKUP_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/system/settings.js';
 
@@ -40,6 +42,7 @@ settingsRouter.put('/', requirePermission('settings.manage', 'backup.manage'), (
     autoSyncHour: z.number().int().min(0).max(23).optional(),
     mapsEnabled: z.boolean().optional(),
     worksAlone: z.boolean().optional(),
+    textCase: z.enum(TEXT_CASES).optional(),
     expiryWarningDays: z.number().int().min(15).max(365).optional(),
     backupEnabled: z.boolean().optional(),
     backupHour: z.number().int().min(0).max(23).optional(),
@@ -65,6 +68,8 @@ settingsRouter.put('/', requirePermission('settings.manage', 'backup.manage'), (
     const problem = backupDir ? backupDirProblem(backupDir) : null;
     if (problem) { res.status(400).json({ error: problem, field: 'backupDir' }); return; }
   }
-  saveSettings(parsed.data);
+  const { textCase, ...rest } = parsed.data;
+  if (textCase && textCase !== getSettings().textCase) changeTextCase(textCase);
+  saveSettings(rest);
   res.json({ settings: publicSettings(req) });
 });

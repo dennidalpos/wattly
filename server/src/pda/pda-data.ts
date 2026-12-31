@@ -53,7 +53,6 @@ function sourceContract(opts: PdaContextOptions, contracts: Row[]): Row | undefi
 
 const up = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim().toUpperCase());
 const raw = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
-const low = (v: unknown): string => raw(v).toLowerCase();
 /** Nome in elenco; quello provvisorio di una scheda da completare non va stampato. */
 const clientName = (c: Row): string => (c.display_name === CLIENT_TO_COMPLETE ? '' : up(c.display_name));
 
@@ -169,7 +168,10 @@ export function loadPdaContext(clientId: number): PdaContext {
     .all(clientId) as Row[];
   const contracts = sqlite
     .prepare(
-      `SELECT c.*, s.slug AS supplier_slug FROM contracts c
+      `SELECT c.*, s.slug AS supplier_slug,
+         EXISTS (SELECT 1 FROM portal_contracts p WHERE p.contract_id = c.id AND LOWER(TRIM(p.offerta)) = LOWER(TRIM(c.offer_name))
+           AND INSTR(LOWER(p.offerta), LOWER(p.gestore || ' ' || p.profilo || ' ' || p.tipologia)) = 1) AS offer_is_category
+       FROM contracts c
        LEFT JOIN suppliers s ON s.id = c.supplier_id
        WHERE c.client_id = ? ORDER BY COALESCE(c.sign_date, c.created_at) DESC, c.id DESC`
     )
@@ -177,19 +179,21 @@ export function loadPdaContext(clientId: number): PdaContext {
   return { client, supplyPoints, contracts };
 }
 
+const offerOf = (c?: Row) => ({ offer: c?.offer_is_category ? '' : up(c?.offer_name), cte: up(c?.cte_code) });
+
 /**
  * Offerta proposta: quella della pratica da cui nasce la PDA (`source`), se è di questa fornitura; altrimenti il contratto più recente
  * con lo stesso fornitore sull'utenza, poi qualunque contratto del fornitore; i KO per ultimi.
+ * La voce del portale (gestore, profilo, tipologia) è una categoria di provvigione, non un'offerta: non si stampa.
  */
 function pickOffer({ contracts, supplyPoints }: PdaContext, spId: number | undefined, commodity: 'LUCE' | 'GAS', supplierSlug?: string, source?: Row): { offer: string; cte: string } {
   const sameCommodity = (c: Row) => c.commodity === commodity || c.commodity === 'DUAL';
   // Una pratica dual può indicare solo l'altra fornitura: l'offerta vale per tutte e due
   const sourceSp = source && supplyPoints.find((s) => s.id === source.supply_point_id && s.commodity === commodity);
-  if (source && sameCommodity(source) && (!sourceSp || sourceSp.id === spId)) return { offer: up(source.offer_name), cte: up(source.cte_code) };
+  if (source && sameCommodity(source) && (!sourceSp || sourceSp.id === spId)) return offerOf(source);
   const bySupplier = supplierSlug ? contracts.filter((c) => c.supplier_slug === supplierSlug && sameCommodity(c)) : [];
   const best = (list: Row[]) => list.find((c) => spId && c.supply_point_id === spId) || list[0];
-  const pick = best(bySupplier.filter((c) => c.status !== 'KO')) || best(bySupplier);
-  return { offer: up(pick?.offer_name), cte: up(pick?.cte_code) };
+  return offerOf(best(bySupplier.filter((c) => c.status !== 'KO')) || best(bySupplier));
 }
 
 function agentOf(c: Row, user: AuthUser): { id: number; fullName: string } {
@@ -306,7 +310,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     docRilascio: fmtDate(c.doc_rilascio),
     docScadenza: fmtDate(c.doc_scadenza),
     // Contatti
-    email: low(isBusiness ? c.email_amm || c.email : c.email || c.email_amm),
+    email: up(isBusiness ? c.email_amm || c.email : c.email || c.email_amm),
     cellulare,
     telefono: raw(c.telefono_fisso).replace(/\s+/g, ''),
     // Fascia di contatto telefonico (quality call): valore libero o MATTINA / CENTRALE / POMERIGGIO
@@ -317,7 +321,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     tipoAbitazione: up(c.tipo_abitazione),
     abitazioneCondominio: c.tipo_abitazione === 'CONDOMINIO',
     abitazioneIndipendente: c.tipo_abitazione === 'CASA_INDIPENDENTE',
-    pec: low(c.pec),
+    pec: up(c.pec),
     // Azienda
     ragioneSociale: isBusiness ? up(c.ragione_sociale) || clientName(c) : '',
     piva: up(c.partita_iva),

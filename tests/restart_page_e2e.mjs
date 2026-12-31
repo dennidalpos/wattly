@@ -37,7 +37,7 @@ let browser;
 try {
   await until('server acceso', instance);
   const A = await adminSession(base, 'Riavvio/1.0');
-  await A.call('POST', '/api/users', { username: 'agente', fullName: 'Prova Agente', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
+  await A.call('POST', '/api/users', { username: 'agente', fullName: 'PROVA AGENTE', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
   const G = session(base, 'Riavvio/1.0');
   await G.login('agente', 'AgenteProva2027', 'AgenteProva2028');
   const client = (await G.call('POST', '/api/clients', { clientType: 'PRIVATE', nome: 'Ada', cognome: 'Collaudo', cellulare: '3331234567' })).body;

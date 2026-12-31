@@ -36,20 +36,20 @@ try {
     cellulare: '333 1234567', indirizzoVia: 'Via Roma', indirizzoCiv: '1', indirizzoCap: '46100', indirizzoComune: 'Mantova', indirizzoProv: 'mn', roleId: role('agent').id
   });
   const rossi = r.body.user;
-  check(r.status === 201 && rossi.fullName === 'Mario Rossi' && rossi.codiceFiscale === 'RSSMRA80A01F205X' && rossi.indirizzoProv === 'MN', 'utente creato, nome calcolato e dati in forma standard', JSON.stringify(rossi && { n: rossi.fullName, cf: rossi.codiceFiscale }));
+  check(r.status === 201 && rossi.fullName === 'MARIO ROSSI' && rossi.codiceFiscale === 'RSSMRA80A01F205X' && rossi.indirizzoProv === 'MN', 'utente creato, nome calcolato e dati in forma standard', JSON.stringify(rossi && { n: rossi.fullName, cf: rossi.codiceFiscale }));
   check(rossi.agentCodes.length === 0 && rossi.mandates === 0, 'nessun codice agente: ammesso');
   r = await A.call('PATCH', `/api/users/${rossi.id}`, { cognome: 'Rossini' });
-  check(r.body.user.fullName === 'Mario Rossini', 'cambio cognome aggiorna il nome mostrato');
+  check(r.body.user.fullName === 'MARIO ROSSINI', 'cambio cognome aggiorna il nome mostrato');
   // senza roleId il ruolo è Agente; il vecchio campo `role` non assegna permessi
-  r = await A.call('POST', '/api/users', { username: 'senzaruolo', fullName: 'Utente Senza Ruolo', role: 'admin', password: 'Provvisoria1' });
+  r = await A.call('POST', '/api/users', { username: 'senzaruolo', fullName: 'UTENTE SENZA RUOLO', role: 'admin', password: 'Provvisoria1' });
   check(r.status === 201 && r.body.user.roleName === 'Agente', 'senza roleId si crea un agente, il campo role è ignorato', r.body.user?.roleName);
 
   // Codici agente: nessuno, uno per mandato, più per fornitore
   const G = session(srv.base, UA);
   await G.login('mrossi', 'Provvisoria1', 'AgenteProva2028');
-  const s1 = (await G.call('POST', '/api/suppliers', { name: 'Fornitore Uno' })).body.supplier;
-  const s2 = (await G.call('POST', '/api/suppliers', { name: 'Fornitore Due' })).body.supplier;
-  const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Prova', supplierIds: [s1.id, s2.id] })).body.agency;
+  const s1 = (await G.call('POST', '/api/suppliers', { name: 'FORNITORE UNO' })).body.supplier;
+  const s2 = (await G.call('POST', '/api/suppliers', { name: 'FORNITORE DUE' })).body.supplier;
+  const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA PROVA', supplierIds: [s1.id, s2.id] })).body.agency;
   const noCode = (await G.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: s1.id })).body.mandate;
   check(noCode.codes.length === 0 && noCode.agentCode === null, 'mandato senza codice');
   r = await G.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, codes: [{ code: 'AG-1' }, { code: 'U-77', supplierId: s1.id }, { code: 'D-88', supplierId: s2.id }] });
@@ -190,7 +190,7 @@ try {
     }
   }
   for (const [name, roleId] of [['Amministratore', role('admin').id], ['Backoffice', role('backoffice').id], ['Archivista', archivio.id]]) {
-    refused(await U.call('POST', '/api/users', { username: `nuovo${roleId}`, fullName: 'Utente Nuovo', roleId, password: 'Provvisoria1' }), NOT_ROLE, `gestore: non crea un utente ${name}`, 'roleId');
+    refused(await U.call('POST', '/api/users', { username: `nuovo${roleId}`, fullName: 'UTENTE NUOVO', roleId, password: 'Provvisoria1' }), NOT_ROLE, `gestore: non crea un utente ${name}`, 'roleId');
     check(!(await exists(`nuovo${roleId}`)), `  e l'utente ${name} non c'è`);
     const target = await newUser(`promosso${roleId}`, role('agent').id);
     refused(await U.call('PATCH', `/api/users/${target.id}`, { roleId }), NOT_ROLE, `gestore: non dà a un agente il ruolo ${name}`, 'roleId');
@@ -202,12 +202,12 @@ try {
   check(!mixedNow.cellulare && mixedNow.roleId === role('agent').id, '  e non si salva nemmeno il telefono');
   // Contano i permessi di adesso, non il nome del ruolo: anche il ruolo predefinito può averne di più
   await A.call('PUT', `/api/roles/${role('agent').id}`, { permissions: ['audit.view'] });
-  refused(await U.call('POST', '/api/users', { username: 'predefinito', fullName: 'Ruolo Predefinito', password: 'Provvisoria1' }), NOT_ROLE, 'gestore: senza roleId vale la stessa regola', 'roleId');
+  refused(await U.call('POST', '/api/users', { username: 'predefinito', fullName: 'RUOLO PREDEFINITO', password: 'Provvisoria1' }), NOT_ROLE, 'gestore: senza roleId vale la stessa regola', 'roleId');
   check(!(await exists('predefinito')), '  e l\'utente non c\'è');
   await A.call('PUT', `/api/roles/${role('agent').id}`, { permissions: [] });
 
   // Quello che resta permesso: un agente dalla creazione all'eliminazione
-  r = await U.call('POST', '/api/users', { username: 'seguito', fullName: 'Agente Seguito', password: 'Provvisoria1' });
+  r = await U.call('POST', '/api/users', { username: 'seguito', fullName: 'AGENTE SEGUITO', password: 'Provvisoria1' });
   const own = r.body.user;
   check(r.status === 201 && own.roleName === 'Agente', 'gestore: crea un agente', seen(r));
   r = await U.call('PATCH', `/api/users/${own.id}`, { cellulare: '3331112222', roleId: role('agent').id });
@@ -262,10 +262,10 @@ try {
   const W = await signedIn('vice', (await newRole('Vice', r.body.permissions.map((p) => p.key))).id);
   const boss = await newUser('capo', role('admin').id);
   refused(await W.call('PATCH', `/api/users/${boss.id}`, { newPassword: 'Rubata12345' }), NOT_USER, 'tutti i permessi: non gestisce un amministratore');
-  refused(await W.call('POST', '/api/users', { username: 'nuovocapo', fullName: 'Nuovo Capo', roleId: role('admin').id, password: 'Provvisoria1' }), NOT_ROLE, 'tutti i permessi: non crea un amministratore', 'roleId');
+  refused(await W.call('POST', '/api/users', { username: 'nuovocapo', fullName: 'NUOVO CAPO', roleId: role('admin').id, password: 'Provvisoria1' }), NOT_ROLE, 'tutti i permessi: non crea un amministratore', 'roleId');
   check(!(await exists('nuovocapo')), '  e l\'amministratore non c\'è');
   refused(await W.call('POST', '/api/roles', { name: 'Ruolo del vice' }), NOT_ROLES, 'tutti i permessi: non crea ruoli');
-  r = await W.call('POST', '/api/users', { username: 'ufficio', fullName: 'Ufficio Prova', roleId: role('backoffice').id, password: 'Provvisoria1' });
+  r = await W.call('POST', '/api/users', { username: 'ufficio', fullName: 'UFFICIO PROVA', roleId: role('backoffice').id, password: 'Provvisoria1' });
   check(r.status === 201, 'tutti i permessi: crea un utente Backoffice', seen(r));
 
   // Portafoglio: chi riassegna clienti senza vederli tutti cede solo il proprio
@@ -300,7 +300,7 @@ try {
   }
   for (const [who, s] of [['gestore', U], ['amministratore', A]]) {
     const u = await listed(s);
-    check(u.iban === 'IT60X0542811101000000123456' && u.codiceFiscale === 'RSSMRA80A01F205X' && u.notes === 'Nota riservata', `elenco utenti, ${who}: scheda completa`);
+    check(u.iban === 'IT60X0542811101000000123456' && u.codiceFiscale === 'RSSMRA80A01F205X' && u.notes === 'NOTA RISERVATA', `elenco utenti, ${who}: scheda completa`);
   }
 
   // Dalla scheda cliente l'agente si cambia solo con il permesso di riassegnare
@@ -310,13 +310,13 @@ try {
   r = await watcher.call('PUT', `/api/clients/${kept2}`, { notes: 'Non salvare', assignedAgentId: titolare.id });
   refused(r, /^Per cambiare l'agente del cliente/, 'scheda cliente: senza il permesso l\'agente non si cambia', 'assignedAgentId');
   let card = await cardOf();
-  check(card.assignedAgentId === other.id && card.notes !== 'Non salvare', '  e della scheda non si salva niente');
+  check(card.assignedAgentId === other.id && card.notes !== 'NON SALVARE', '  e della scheda non si salva niente');
   r = await watcher.call('PUT', `/api/clients/${kept2}`, { notes: 'Da salvare', assignedAgentId: other.id });
   card = await cardOf();
-  check(r.status === 200 && card.assignedAgentId === other.id && card.notes === 'Da salvare', 'scheda cliente: con lo stesso agente si salva', seen(r));
+  check(r.status === 200 && card.assignedAgentId === other.id && card.notes === 'DA SALVARE', 'scheda cliente: con lo stesso agente si salva', seen(r));
   r = await B.call('PUT', `/api/clients/${kept2}`, { notes: 'Passato', assignedAgentId: titolare.id });
   card = await cardOf();
-  check(r.status === 200 && card.assignedAgentId === titolare.id && card.notes === 'Passato', 'scheda cliente: chi può riassegnare cambia agente e dati insieme', seen(r));
+  check(r.status === 200 && card.assignedAgentId === titolare.id && card.notes === 'PASSATO', 'scheda cliente: chi può riassegnare cambia agente e dati insieme', seen(r));
   r = await watcher.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Nuovo', nome: 'Per Altri', assignedAgentId: other.id });
   check(r.status === 201 && r.body.client.assignedAgentId === other.id, 'cliente nuovo per un altro agente: non è una riassegnazione', seen(r));
 
@@ -360,7 +360,7 @@ try {
   sql('DROP TRIGGER prova_passaggio');
   r = await B.call('PUT', `/api/clients/${kept2}`, { notes: 'Salvato intero', assignedAgentId: other.id });
   card = await cardOf();
-  check(r.status === 200 && card.notes === 'Salvato intero' && card.assignedAgentId === other.id, '  e tolto l\'errore si salva tutto', seen(r));
+  check(r.status === 200 && card.notes === 'SALVATO INTERO' && card.assignedAgentId === other.id, '  e tolto l\'errore si salva tutto', seen(r));
 
   const untouched = await snapshot();
   sql("CREATE TRIGGER prova_blocco BEFORE INSERT ON role_permissions WHEN NEW.permission = 'audit.view' BEGIN SELECT RAISE(ABORT, 'prova'); END");
@@ -382,12 +382,12 @@ try {
   }
   const [previous, agent] = people;
   const { client: koClient } = (await agent.s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'KO', nome: 'PROVA' })).body;
-  const deal = async (status) => (await agent.s.call('POST', '/api/contracts', { clientId: koClient.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status })).body.contract.id;
+  const deal = async (status) => (await agent.s.call('POST', '/api/contracts', { clientId: koClient.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status })).body.contract.id;
   const [koDeal, openDeal] = [await deal('KO'), await deal('IN_LAVORAZIONE')];
   const now = new Date().toISOString();
   const row = (who, key, { stato = 'KO', signed = null, changed = null, contract = null, pod = null, first = '2026-01-01', last = now }) =>
     sql(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, gestore, tipologia, stato, data_contratto, status_changed_at, contract_id, pod_pdr, first_seen_at, last_seen_at)
-      VALUES (${[portalId, who.id, `'${key}'`, `'${key}'`, "'RIGA DI PROVA'", "'Alfa Energia'", "'Luce'", `'${stato}'`, signed && `'${signed}'`, changed && `'${changed}'`, contract, pod && `'${pod}'`, `'${first}'`, `'${last}'`].map((v) => v ?? 'NULL').join()})`);
+      VALUES (${[portalId, who.id, `'${key}'`, `'${key}'`, "'RIGA DI PROVA'", "'ALFA ENERGIA'", "'Luce'", `'${stato}'`, signed && `'${signed}'`, changed && `'${changed}'`, contract, pod && `'${pod}'`, `'${first}'`, `'${last}'`].map((v) => v ?? 'NULL').join()})`);
   row(agent, 'firmata', { signed: localDay(-100) });
   row(agent, 'cambiata', { signed: '2025-01-01', changed: now });
   row(agent, 'vecchia', { signed: localDay(-121), changed: new Date(Date.now() - 8 * 86400000).toISOString() });

@@ -118,7 +118,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
     );
   }
   return (
-    <form onSubmit={save} className="pt-2 border-t border-line grid grid-cols-2 gap-2">
+    <form onSubmit={save} className="campi-scritti pt-2 border-t border-line grid grid-cols-2 gap-2">
       {isLuce ? (
         <Field label={tr('Opzione tariffaria')}><Select value={v.opzioneTariffaria} onChange={(e) => setV({ ...v, opzioneTariffaria: e.target.value })} >
             <option value="">—</option><option value="MONORARIA">{tr('Monoraria')}</option><option value="BIORARIA">{tr('Bioraria')}</option><option value="MULTIORARIA">{tr('Multioraria (fasce)')}</option>
@@ -264,7 +264,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
           </>
         }
       >
-        <form id="supply-form" onSubmit={handleSave} className="space-y-5 text-xs">
+        <form id="supply-form" onSubmit={handleSave} className="campi-scritti space-y-5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {panel === 'new' && (
               <Field label={tr('Fornitura')}>

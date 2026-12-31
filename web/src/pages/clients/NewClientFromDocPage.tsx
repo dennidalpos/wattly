@@ -417,7 +417,7 @@ export function NewClientFromDocPage() {
       )}
 
       {res && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <div className="campi-scritti grid grid-cols-1 xl:grid-cols-2 gap-5">
           <div className="space-y-4">
             {res.isScan ? (
               <Notice tone="warning">{res.message}</Notice>

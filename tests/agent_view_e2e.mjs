@@ -17,10 +17,10 @@ try {
   const ok = (r, what) => { if (r.status >= 300) throw new Error(`${what}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
   const newUser = async (username, fullName, role) => ok(await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName, roleId: await roleId(A, role), profileUnlocked: true }), username).user.id;
   const me = ok(await A.call('GET', '/api/auth/me'), 'io').user.id;
-  const anna = await newUser('anna', 'Anna Prova', 'agent');
+  const anna = await newUser('anna', 'ANNA PROVA', 'agent');
   const back = await newUser('ufficio', 'Ufficio Prova', 'backoffice');
   const as = (view) => ({ 'X-Wattly-Agent': String(view) });
-  const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'Fornitore Prova' }), 'fornitore').supplier;
+  const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'FORNITORE PROVA' }), 'fornitore').supplier;
   const add = async (cognome, assignedAgentId, headers) => ok(await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'PROVA', ...(assignedAgentId ? { assignedAgentId } : {}) }, headers), cognome).client;
   const contract = async (client) => ok(await A.call('POST', '/api/contracts', { clientId: client.id, supplierId: supplier.id, supplierName: supplier.name, commodity: 'LUCE', status: 'KO' }), 'pratica');
   const own = await add('DELCAPO', me);
@@ -63,7 +63,7 @@ try {
 
   // La pagina
   browser = await openBrowser();
-  const p = await browser.newPage({ width: 1280, height: 800 });
+  const p = await browser.newPage({ width: 1920, height: 1080 });
   await p.signIn(srv.base, 'admin', PASSWORD);
   await p.goto(`${srv.base}/clienti`);
   const text = "document.querySelector('main').innerText";
@@ -71,9 +71,9 @@ try {
   await shows('DELCAPO', 'DIANNA');
   check(await p.eval("!!__t.button('Dati mostrati: Solo i miei')"), 'pagina: entrando si vedono solo i propri dati');
   const pick = async (from, to) => { await p.click('button', `Dati mostrati: ${from}`); await p.click('button', to); };
-  await pick('Solo i miei', 'Anna Prova');
+  await pick('Solo i miei', 'ANNA PROVA');
   await shows('DIANNA', 'DELCAPO');
-  check(await p.eval(`${text}.includes('Stai vedendo i dati di Anna Prova')`), 'pagina: con un agente scelto un avviso dice di chi sono i dati');
+  check(await p.eval(`${text}.includes('Stai vedendo i dati di ANNA PROVA')`), 'pagina: con un agente scelto un avviso dice di chi sono i dati');
   await p.goto(`${srv.base}/pratiche`);
   await shows('DIANNA', 'DELCAPO');
   check(true, 'pagina: la scelta resta cambiando pagina e ricaricando');

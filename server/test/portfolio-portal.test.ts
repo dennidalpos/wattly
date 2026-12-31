@@ -95,8 +95,8 @@ test('portale di chi cede in aggiornamento: 409 con il nome del portale e niente
   running.add(`${from}:${portal}`);
   const refused = await handOver(true);
   assert.equal(refused.status, 409);
-  assert.match(String(refused.body.error), /«Portale Prova» si sta aggiornando per Cede Prova: riprova/);
-  assert.match(messageToEnglish(String(refused.body.error)), /^The portal “Portale Prova” is being updated for Cede Prova: try again/);
+  assert.match(String(refused.body.error), /«Portale Prova» si sta aggiornando per CEDE PROVA: riprova/);
+  assert.match(messageToEnglish(String(refused.body.error)), /^The portal “Portale Prova” is being updated for CEDE PROVA: try again/);
   assert.equal(everything(), untouched);
   running.clear();
   const moved = await handOver(true);
@@ -108,7 +108,7 @@ test('accesso scollegato durante l\'aggiornamento: conta l\'aggiornamento, di ch
   let untouched = everything();
   let refused = await handOver(true);
   assert.equal(refused.status, 409);
-  assert.match(String(refused.body.error), /si sta aggiornando per Riceve Prova/);
+  assert.match(String(refused.body.error), /si sta aggiornando per RICEVE PROVA/);
   assert.equal(everything(), untouched);
   running.clear();
   running.add(`${from}:${portal}`);
@@ -148,7 +148,7 @@ test('senza i mandati: il collegamento non si muove e l\'aggiornamento non ferma
 });
 
 test('il nome letto dal portale per chi cede non resta a chi riceve, nemmeno se il portale non ne dà uno', async () => {
-  sqlite.prepare('UPDATE portal_accounts SET portal_display_name = ? WHERE user_id = ?').run('Cede Prova', from);
+  sqlite.prepare('UPDATE portal_accounts SET portal_display_name = ? WHERE user_id = ?').run('CEDE PROVA', from);
   assert.equal((await handOver(true)).status, 200);
   const name = () => (sqlite.prepare('SELECT portal_display_name AS n FROM portal_accounts WHERE user_id = ?').get(to) as { n: string | null }).n;
   assert.equal(name(), null);

@@ -54,7 +54,7 @@ try {
 
   // Existing installation still on the initial password, with a session already open: blocked from the next start.
   // Whoever already changed the password notices nothing.
-  await A.call('POST', '/api/users', { username: 'cambiata', fullName: 'Password Cambiata', roleId: await roleId(A, 'admin'), password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'cambiata', fullName: 'PASSWORD CAMBIATA', roleId: await roleId(A, 'admin'), password: 'Provvisoria1' });
   const K = session(srv.base, 'AuthTest/1.0');
   await K.login('cambiata', 'Provvisoria1', 'CambiataPass2027');
   const stopped = new Promise((r) => srv.proc.once('exit', r));
@@ -74,7 +74,7 @@ try {
     && (await A.call('GET', '/api/dashboard/today')).status === 200, 'existing installation: normal work after the change');
 
   // Agent with a temporary password
-  const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', password: 'Provvisoria1', profileUnlocked: true });
+  const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'MARIO AGENTE', password: 'Provvisoria1', profileUnlocked: true });
   check(u.status === 201 && u.body.user.mustChangePassword === true, 'agent created with temporary password', JSON.stringify(u.body));
 
   // No module in the public project, so no portal
@@ -91,10 +91,10 @@ try {
   const gone = [await A.call('POST', admin, crm), await A.call('DELETE', `${admin}/${dataId}`), await A.call('DELETE', `${admin}/${linkId}`)].map((x) => x.status);
   check(gone.join() === '404,404,404' && (await listed()).length === 0, 'portals are neither added nor deleted by hand, and without their module they are not listed', gone.join());
   const hidden = [(await A.call('GET', '/api/portal')).body.portals, (await A.call('GET', '/api/mandates/agencies')).body.portals].map((x) => x.map((p) => p.id).join());
-  const refused = [await A.call('PUT', `${admin}/${linkId}`, crm), await A.call('PUT', `/api/portal/${linkId}/account`, { username: 'x', password: 'y' }), await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia CRM', portalId: linkId })].map((x) => x.status);
+  const refused = [await A.call('PUT', `${admin}/${linkId}`, crm), await A.call('PUT', `/api/portal/${linkId}/account`, { username: 'x', password: 'y' }), await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA CRM', portalId: linkId })].map((x) => x.status);
   check(hidden.join('|') === '|' && refused.join() === '404,404,400', 'old link-only portal: not listed, not edited, not chosen for an agency', JSON.stringify([hidden, refused]));
   // How a portal in use is edited is in modules_e2e
-  const unread = [await A.call('PUT', `${admin}/${dataId}`, crm), await A.call('PUT', `/api/portal/${dataId}/account`, { username: 'x', password: 'y' }), await A.call('POST', `/api/portal/${dataId}/sync`, {}), await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Dati', portalId: dataId })];
+  const unread = [await A.call('PUT', `${admin}/${dataId}`, crm), await A.call('PUT', `/api/portal/${dataId}/account`, { username: 'x', password: 'y' }), await A.call('POST', `/api/portal/${dataId}/sync`, {}), await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA DATI', portalId: dataId })];
   check(unread.every((x) => x.status === 409 && x.body.error.includes('Impostazioni → Moduli')), 'portal without its module: not edited, linked, updated or chosen for an agency', JSON.stringify(unread.map((x) => [x.status, x.body])));
   const raw = new DatabaseSync(path.join(DATA, 'wattly.db'));
   raw.exec('PRAGMA busy_timeout = 5000;');
@@ -122,11 +122,11 @@ try {
   await M.login('mario', 'Provvisoria1', 'MarioPass2027');
 
   // Supplier and direct mandate entered by the agent
-  const sup = await M.call('POST', '/api/suppliers', { name: 'Fornitore Diretto Test' });
+  const sup = await M.call('POST', '/api/suppliers', { name: 'FORNITORE DIRETTO TEST' });
   check(sup.status === 201, 'supplier created', JSON.stringify(sup.body));
-  check((await M.call('POST', '/api/suppliers', { name: 'fornitore diretto test' })).body.existing === true, 'duplicate supplier recognised');
+  check((await M.call('POST', '/api/suppliers', { name: 'FORNITORE DIRETTO TEST' })).body.existing === true, 'duplicate supplier recognised');
   const dir = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id, codes: [{ code: 'D-01' }] });
-  check(dir.status === 201 && dir.body.mandate.label === 'Diretto Fornitore Diretto Test', 'direct mandate', JSON.stringify(dir.body));
+  check(dir.status === 201 && dir.body.mandate.label === 'Diretto FORNITORE DIRETTO TEST', 'direct mandate', JSON.stringify(dir.body));
   let r = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id });
   check(r.status === 409 && r.body.field === 'supplierId', 'duplicate mandate rejected, error on the supplier', JSON.stringify(r.body));
 
@@ -140,16 +140,16 @@ try {
   await M.call('PUT', `/api/mandates/${dirId}`, { endDate: '', status: 'SOSPESO' });
   check((await mandateOf(M, sup.body.supplier.id))?.status === 'SOSPESO', 'suspended mandate');
   await M.call('PUT', `/api/mandates/${dirId}`, { status: 'ATTIVO' });
-  const noMandate = await M.call('POST', '/api/suppliers', { name: 'Fornitore Senza Mandato' });
+  const noMandate = await M.call('POST', '/api/suppliers', { name: 'FORNITORE SENZA MANDATO' });
   check((await mandateOf(M, noMandate.body.supplier.id)) === null, 'supplier without mandates');
 
-  const ag = await M.call('POST', '/api/mandates/agencies', { name: 'Terzista Prova', supplierIds: [sup.body.supplier.id] });
+  const ag = await M.call('POST', '/api/mandates/agencies', { name: 'TERZISTA PROVA', supplierIds: [sup.body.supplier.id] });
   check(ag.status === 201 && ag.body.agency.suppliers.length === 1, 'agency with its suppliers', JSON.stringify(ag.body));
   const agMandate = await M.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: ag.body.agency.id });
   check(agMandate.status === 201, 'agency mandate');
 
   // Editing cannot create duplicates: agency names, active mandates with the same agency
-  const ag2 = await M.call('POST', '/api/mandates/agencies', { name: 'Terzista Due' });
+  const ag2 = await M.call('POST', '/api/mandates/agencies', { name: 'TERZISTA DUE' });
   check(ag2.status === 201, 'second agency', JSON.stringify(ag2.body));
   r = await M.call('PUT', `/api/mandates/agencies/${ag2.body.agency.id}`, { name: ' terzista prova ' });
   check(r.status === 409 && r.body.field === 'name', 'agency renamed to an existing name: rejected on the name', JSON.stringify(r.body));
@@ -169,7 +169,7 @@ try {
   const cl = await M.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'ROSSI MARIO', cognome: 'Rossi', nome: 'Mario', codiceFiscale: 'RSSMRA80A01F205X' });
   check(cl.status === 201, 'client created', JSON.stringify(cl.body));
   const ct = await M.call('POST', '/api/contracts', { clientId: cl.body.client.id, supplierId: sup.body.supplier.id, commodity: 'LUCE', mandateId: dir.body.mandate.id });
-  check(ct.status === 201 && ct.body.contract.mandateChannel === 'Diretto Fornitore Diretto Test', 'contract on the mandate', JSON.stringify(ct.body));
+  check(ct.status === 201 && ct.body.contract.mandateChannel === 'Diretto FORNITORE DIRETTO TEST', 'contract on the mandate', JSON.stringify(ct.body));
   check((await M.call('DELETE', `/api/mandates/${dir.body.mandate.id}`)).status === 409, 'mandate with contracts cannot be deleted');
   check((await M.call('PUT', `/api/mandates/${dir.body.mandate.id}`, { status: 'CESSATO' })).status === 200, 'mandate ended');
   check((await M.call('GET', '/api/mandates?active=1')).body.mandates.length === 1, 'ended mandate not among the active ones');
@@ -187,7 +187,7 @@ try {
   await L.login('luigi', 'Provvisoria2', 'LuigiPass2027');
   check((await L.call('GET', '/api/clients')).body.clients.length === 0, 'other agent: no clients');
   check((await L.call('GET', '/api/mandates')).body.mandates.length === 0, 'other agent: no mandates');
-  const shared = (await L.call('GET', '/api/mandates/agencies')).body.agencies.find((a) => a.name === 'Terzista Prova');
+  const shared = (await L.call('GET', '/api/mandates/agencies')).body.agencies.find((a) => a.name === 'TERZISTA PROVA');
   check(shared && shared.canEdit === false, 'agencies shared but read-only for others');
   check((await L.call('PUT', `/api/mandates/agencies/${shared.id}`, { name: 'Rinominata' })).status === 403, 'agency of another agent not editable');
   check((await L.call('PUT', `/api/mandates/${dir.body.mandate.id}`, { status: 'ATTIVO' })).status === 404, 'mandate of another agent not visible');
@@ -199,7 +199,7 @@ try {
 
   // Mandates to choose from: those of the client's agent for whoever sees all clients, only the fields needed to choose
   const { role } = (await A.call('POST', '/api/roles', { name: 'Vede tutti', permissions: ['clients.all'] })).body;
-  await A.call('POST', '/api/users', { username: 'vede', fullName: 'Vede Tutti', password: 'Provvisoria3', roleId: role.id });
+  await A.call('POST', '/api/users', { username: 'vede', fullName: 'VEDE TUTTI', password: 'Provvisoria3', roleId: role.id });
   const V = session(srv.base, 'AuthTest/1.0');
   await V.login('vede', 'Provvisoria3', 'VedePass2027');
   const marioId = u.body.user.id;

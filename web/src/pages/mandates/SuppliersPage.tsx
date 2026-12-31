@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, ChevronDown, ListChecks, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, Ellipsis, Images, ListChecks, Merge, Pencil, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { can } from '../../api/client';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { RecordFiles } from '../../components/files/RecordFiles';
 import { ModuleRules } from '../../components/suppliers/ModuleRules';
 import { RuleSources, toRecheck } from '../../components/suppliers/RuleSources';
-import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
-import { OtherSupplierLogos, SupplierLogoEditor } from '../../components/suppliers/SupplierLogoEditor';
+import { SupplierLogo, useOtherSuppliers } from '../../components/suppliers/SupplierLogo';
+import { OtherSupplierLogosPanel, SupplierLogoEditor } from '../../components/suppliers/SupplierLogoEditor';
 import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Menu, MenuItem, PageSkeleton, ScrollBox, SearchInput, Select } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { affiliationName, changesFrom, rulesInForce, type SupplierAffiliation } from '../../lib/affiliations';
@@ -53,6 +53,9 @@ export function SuppliersPage() {
   const [mandate, setMandate] = useState('');
   const [agency, setAgency] = useState('');
   const [sort, setSort] = useState<'name' | 'total' | 'ko'>('total');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [logosOpen, setLogosOpen] = useState(false);
+  const otherLogos = useOtherSuppliers().length;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [params, setParams] = useSearchParams();
   // I primi passi aprono qui l'elenco ufficiale
@@ -83,13 +86,16 @@ export function SuppliersPage() {
   if (error && !suppliers.length) return null;
   const add = <Button variant="primary" onClick={() => setPanel({ kind: 'new' })}><Plus className="w-4 h-4" /> {tr('Nuovo fornitore')}</Button>;
   const catalog = <Button size="xs" onClick={() => setCatalogOpen(true)}><ListChecks className="w-3.5 h-3.5" /> {tr('Elenco ufficiale')}</Button>;
+  const logosLabel = tr('Loghi di altri fornitori ({{n}})', { n: otherLogos });
+  // A filtri chiusi il numero sul pulsante dice perché mancano fornitori
+  const active = [agency, mandate].filter(Boolean).length;
   const closePanel = () => setPanel(null);
   return (
     <>
       <Breadcrumbs onlyExplicit currentLabel={selected ? selected.name : tr('Fornitori')} />
       {!selected ? (
         <div className={cardClass}>
-          <CardHeader title={tr('Fornitori')} count={0} actions={canManage && <OtherSupplierLogos />} />
+          <CardHeader title={tr('Fornitori')} count={0} actions={canManage && otherLogos > 0 && <Button size="xs" onClick={() => setLogosOpen(true)}>{logosLabel}</Button>} />
           <EmptyState title={tr('Nessun fornitore inserito.')} description={tr('Con chi lavori in modo diretto o tramite un\'agenzia.')} action={<div className="flex flex-wrap justify-center gap-2">{catalog}{add}</div>} />
         </div>
       ) : (
@@ -97,28 +103,35 @@ export function SuppliersPage() {
           <div className={`${cardClass} overflow-hidden h-fit ${asked ? 'max-lg:hidden' : ''}`}>
             <CardHeader title={tr('Fornitori')} count={suppliers.length} info={tr('Elenco condiviso: un fornitore inserito da un agente è disponibile per tutti.')} actions={add} />
             <div className="p-3 border-b border-line bg-head space-y-2 text-xs">
-              <SearchInput label={tr('Filtra fornitore...')} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Filtra fornitore...')} />
-              {agencies.length > 1 && (
-                <Select aria-label={tr('Agenzia')} value={agency} onChange={(e) => setAgency(e.target.value)}>
-                  <option value="">{tr('Tutte le agenzie')}</option>
-                  {agencies.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-                </Select>
-              )}
-              <div className="grid grid-cols-2 gap-2">
-                <Select aria-label={tr('Mandato')} value={mandate} onChange={(e) => setMandate(e.target.value)} className="w-auto">
-                  <option value="">{tr('Tutti i fornitori')}</option>
-                  <option value="active">{tr('Con mandato attivo')}</option>
-                  <option value="none">{tr('Senza mandato attivo')}</option>
-                </Select>
-                <Select aria-label={tr('Ordina per')} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="w-auto">
-                  <option value="total">{tr('Ordina: Pratiche')}</option>
-                  <option value="name">{tr('Ordina: Nome A-Z')}</option>
-                  <option value="ko">{tr('Ordina: Più KO')}</option>
-                </Select>
+              <div className="flex items-center gap-1.5">
+                <SearchInput className="flex-1 min-w-0" label={tr('Filtra fornitore...')} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Filtra fornitore...')} />
+                <Button onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} aria-controls="supplier-filters" icon={<SlidersHorizontal className="w-3.5 h-3.5" />}>
+                  {active ? tr('Filtri ({{n}})', { n: active }) : tr('Filtri')}
+                </Button>
+                <Menu label={tr('Elenco ufficiale e loghi')} trigger={<Ellipsis className="w-4 h-4" />}>
+                  <MenuItem icon={<ListChecks className="w-4 h-4" />} onClick={() => setCatalogOpen(true)}>{tr('Elenco ufficiale')}</MenuItem>
+                  {canManage && otherLogos > 0 && <MenuItem icon={<Images className="w-4 h-4" />} onClick={() => setLogosOpen(true)}>{logosLabel}</MenuItem>}
+                </Menu>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {catalog}
-                {canManage && <OtherSupplierLogos />}
+              <div id="supplier-filters" hidden={!filtersOpen} className="space-y-2">
+                {agencies.length > 1 && (
+                  <Select aria-label={tr('Agenzia')} value={agency} onChange={(e) => setAgency(e.target.value)}>
+                    <option value="">{tr('Tutte le agenzie')}</option>
+                    {agencies.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                  </Select>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <Select aria-label={tr('Mandato')} value={mandate} onChange={(e) => setMandate(e.target.value)} className="w-auto">
+                    <option value="">{tr('Tutti i fornitori')}</option>
+                    <option value="active">{tr('Con mandato attivo')}</option>
+                    <option value="none">{tr('Senza mandato attivo')}</option>
+                  </Select>
+                  <Select aria-label={tr('Ordina per')} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="w-auto">
+                    <option value="total">{tr('Ordina: Pratiche')}</option>
+                    <option value="name">{tr('Ordina: Nome A-Z')}</option>
+                    <option value="ko">{tr('Ordina: Più KO')}</option>
+                  </Select>
+                </div>
               </div>
             </div>
             <ScrollBox height="screen" className="divide-y divide-line">
@@ -134,6 +147,7 @@ export function SuppliersPage() {
           </div>
         </div>
       )}
+      <OtherSupplierLogosPanel open={logosOpen} onClose={() => setLogosOpen(false)} />
       {catalogOpen && <SupplierCatalogPanel onClose={() => setCatalogOpen(false)} onChanged={() => void reload()} />}
       {(panel?.kind === 'new' || panel?.kind === 'data') && <SupplierPanel s={panel.kind === 'data' ? panel.s : null} onClose={closePanel} onSaved={(slug) => void saved(slug)} />}
       {panel?.kind === 'rules' && <RulesPanel s={panel.s} affiliation={panel.affiliation} onClose={closePanel} onSaved={() => void reload()} />}

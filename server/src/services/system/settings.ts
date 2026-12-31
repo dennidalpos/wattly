@@ -1,4 +1,5 @@
 import { sqlite } from '../../db/connection.js';
+import type { TextCase } from '../../../../shared/src/text-case.js';
 
 interface AppSettings {
   /** Vuoto finché non lo si scrive: al suo posto compare «Wattly» */
@@ -23,6 +24,8 @@ interface AppSettings {
   worksAlone: boolean;
   /** Registro attività: per quanti mesi si tengono gli eventi. Si cambia dalla sua pagina (routes/audit.ts). */
   auditMonths: number;
+  /** Come si scrivono i campi: si cambia con `changeTextCase` (db/text-case.ts), che riscrive anche i dati salvati. */
+  textCase: TextCase;
 }
 
 export const AUDIT_MONTHS = { min: 6, max: 24, initial: 12 };
@@ -42,7 +45,8 @@ const DEFAULTS: AppSettings = {
   orgLogo: '',
   mapsEnabled: true,
   worksAlone: false,
-  auditMonths: AUDIT_MONTHS.initial
+  auditMonths: AUDIT_MONTHS.initial,
+  textCase: 'MAIUSCOLO'
 };
 
 /** Impostazioni delle copie di sicurezza: le vede e le salva anche chi ha solo il permesso delle copie, gli altri ruoli no. */

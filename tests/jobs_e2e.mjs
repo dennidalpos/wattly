@@ -31,7 +31,7 @@ let browser;
 try {
   await srv.ready();
   const A = await adminSession(srv.base);
-  await A.call('POST', '/api/users', { username: 'altro', password: 'Provvisoria1', fullName: 'Altro Agente', roleId: await roleId(A, 'agent') });
+  await A.call('POST', '/api/users', { username: 'altro', password: 'Provvisoria1', fullName: 'ALTRO AGENTE', roleId: await roleId(A, 'agent') });
   const B = session(srv.base);
   await B.login('altro', 'Provvisoria1', PASSWORD);
   const { client } = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'ANNA' })).body;
@@ -73,7 +73,7 @@ try {
 
   // ---- Dalla pagina: cambio pagina, ricaricamento, chiusura ----
   browser = await openBrowser();
-  const signIn = async (options = { width: 1280, height: 800 }) => { const p = await browser.newPage(options); await p.signIn(srv.base, 'admin', PASSWORD); return p; };
+  const signIn = async (options = { width: 1920, height: 1080 }) => { const p = await browser.newPage(options); await p.signIn(srv.base, 'admin', PASSWORD); return p; };
   let p = await signIn();
   await p.goto(`${srv.base}/clienti/mappa`);
   asked = 0;

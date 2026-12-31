@@ -29,7 +29,7 @@ try {
 
   // 1. Normalizzazione e creazione
   let r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'Mario', codiceFiscale: ` ${cf1.toLowerCase().slice(0, 8)} ${cf1.toLowerCase().slice(8)} `, email: ' Mario.Rossi@Example.COM ' });
-  chk.check(r.status === 201 && r.body.client.codiceFiscale === cf1 && r.body.client.email === 'mario.rossi@example.com', 'CF e email in forma standard', JSON.stringify(r.body?.client?.codiceFiscale));
+  chk.check(r.status === 201 && r.body.client.codiceFiscale === cf1 && r.body.client.email === 'MARIO.ROSSI@EXAMPLE.COM', 'CF e email in forma standard', JSON.stringify(r.body?.client?.codiceFiscale));
   const c1 = r.body.client.id;
 
   // 2. Formati non validi
@@ -178,7 +178,7 @@ try {
   chk.check(found.every((x) => Object.values(x).every((y) => y.length === 0)), 'ricerca: % e _ cercati come testo, una lettera sola non basta');
 
   // 13. (D13) CTE e modulistica: fornitore dal catalogo, nessun elenco fisso
-  await admin.call('POST', '/api/suppliers', { name: 'Alfa Energia' });
+  await admin.call('POST', '/api/suppliers', { name: 'ALFA ENERGIA' });
   const cat = (await admin.call('GET', '/api/suppliers')).body.suppliers || [];
   const sup = cat[0];
   chk.check(Boolean(sup?.slug), 'catalogo fornitori disponibile', cat.length);
@@ -239,7 +239,7 @@ try {
   r = await person(ag1, 'Solo', { email: 'solo@example.com', cellulare: '+39 1234', telefonoFisso: '+39 1234' });
   chk.check(r.status === 201 && warned(r) === '[]', 'stessa scheda e numeri troppo corti: nessun avviso', warned(r));
   r = await ag1.call('PUT', `/api/clients/${r.body.client.id}`, { email: 'condivisa@example.com' });
-  chk.check(r.status === 200 && r.body.client.email === 'condivisa@example.com' && r.body.contactWarnings?.[0]?.others === true, 'un recapito ripetuto non blocca il salvataggio', warned(r));
+  chk.check(r.status === 200 && r.body.client.email === 'CONDIVISA@EXAMPLE.COM' && r.body.contactWarnings?.[0]?.others === true, 'un recapito ripetuto non blocca il salvataggio', warned(r));
 } catch (e) {
   console.error(e);
   chk.fail();

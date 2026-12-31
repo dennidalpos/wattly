@@ -73,7 +73,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadOrg = async () => {
     try {
-      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null; mapsEnabled: boolean; setup: { allowed: boolean } | null }>('/api/auth/public-info');
+      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null; mapsEnabled: boolean; textCase: string; setup: { allowed: boolean } | null }>('/api/auth/public-info');
+      document.documentElement.dataset.textCase = info.textCase;
       setOrg({
         orgName: info.orgName || DEFAULT_ORG.orgName,
         ownName: info.orgName,

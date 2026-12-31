@@ -29,9 +29,9 @@ try {
 
   // Mandati: diretto, agenzia senza portale, agenzia con portale
   const direct = (await G1.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: alfa.id })).body.mandate;
-  const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Senza Portale' })).body.agency;
+  const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA SENZA PORTALE' })).body.agency;
   const viaAgency = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id })).body.mandate;
-  const withPortal = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId })).body.agency;
+  const withPortal = (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA CON PORTALE', portalId })).body.agency;
   const portalMandate = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: withPortal.id })).body.mandate;
 
   const add = (body, who = G1) => who.call('POST', '/api/commission-plans', { mandateId: direct.id, supplierId: alfa.id, ...body });
@@ -54,7 +54,7 @@ try {
 
   // Agenzia con un vecchio portale di solo collegamento: vale come senza portale, piani e stati a mano
   check((await G1.call('PUT', `/api/portal/admin/portals/${portalId}`, { name: 'Portale Dati', baseUrl: 'https://crm.example.com' })).status === 403, 'un agente non cambia i portali');
-  const viaCrm = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con CRM' })).body.agency;
+  const viaCrm = (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA CON CRM' })).body.agency;
   const oldLink = addDataPortal(DATA, { name: 'CRM di prova', adapter: 'solo-link' });
   const dbs = new DatabaseSync(path.join(DATA, 'wattly.db'));
   dbs.exec('PRAGMA busy_timeout = 5000;');
@@ -219,7 +219,7 @@ try {
   const mergedDeal = (await G1.call('POST', '/api/contracts', { clientId: mergedClient.id, supplierId: oldName.id, commodity: 'LUCE', mandateId: oldDirect.id })).body.contract;
   await A.call('POST', `/api/suppliers/${oldName.id}/merge-into/${newName.id}`);
   const channel = (await G1.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === mergedDeal.id)?.mandateChannel;
-  check(channel === 'Diretto Fornitore Nuovo', 'unione fornitori: canale delle pratiche aggiornato', channel);
+  check(channel === 'Diretto FORNITORE NUOVO', 'unione fornitori: canale delle pratiche aggiornato', channel);
   await G1.call('DELETE', `/api/contracts/${mergedDeal.id}`);
 
   // Unione di due fornitori: il piano segue il fornitore che resta
@@ -228,7 +228,7 @@ try {
   check(r.status === 200 && r.body.counts.pianiProvvigionali === 1, 'unione fornitori: piano spostato', JSON.stringify(r.body.counts));
 
   // Livelli (#58): importi per livello, livello per fornitore nel mandato, dal giorno indicato
-  const three = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Livelli' })).body.supplier;
+  const three = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE LIVELLI' })).body.supplier;
   const lvMandate = async (who, levels) => (await who.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: three.id, levels }));
   r = await lvMandate(G1, [{ level: 'Livello 4.50', validFrom: '2026-01-01' }, { level: '5', validFrom: '2026-06-01' }]);
   const lm = r.body.mandate;
@@ -276,7 +276,7 @@ try {
   check(r.body.copied === 0 && r.body.otherSuppliers === 3, 'fornitori fuori dal mandato di arrivo saltati', JSON.stringify(r.body));
 
   // Unione di fornitori: codici e livelli passano al fornitore che resta
-  const four = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Doppio' })).body.supplier;
+  const four = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE DOPPIO' })).body.supplier;
   await G2.call('PUT', `/api/mandates/${crmMandate.id}`, { codes: [{ code: 'D-1', supplierId: four.id }], levels: [{ level: '9', supplierId: four.id }] });
   await A.call('POST', `/api/suppliers/${four.id}/merge-into/${beta.id}`);
   const afterMerge = (await G2.call('GET', '/api/mandates')).body.mandates.find((m) => m.id === crmMandate.id);

@@ -66,29 +66,29 @@ try {
   check(estero.status === 200, 'residenza all\'estero: CAP non italiano ammesso', JSON.stringify(estero.body).slice(0, 160));
 
   // Controlli della pratica
-  const alfa = (await A.call('POST', '/api/suppliers', { name: 'Alfa Prova', partitaIva: 'IT12345678903', email: 'Info@Example.com' })).body.supplier;
+  const alfa = (await A.call('POST', '/api/suppliers', { name: 'ALFA PROVA', partitaIva: 'IT12345678903', email: 'Info@Example.com' })).body.supplier;
   const contract = (b) => U1.call('POST', '/api/contracts', { clientId: cl.id, supplierId: alfa.id, commodity: 'LUCE', ...b });
   await refused('scadenza prima dell\'attivazione', contract({ activationDate: '2026-06-01', expiryDate: '2020-01-01' }), 'expiryDate');
   await refused('stato inventato', contract({ status: 'PIPPO' }), 'status');
   await refused('data scritta a parole', contract({ activationDate: 'domani' }), 'activationDate');
   await refused('durata negativa', contract({ durationMonths: -5 }), 'durationMonths');
   const k = (await contract({ status: 'BOZZA' })).body.contract;
-  check(k.supplierName === 'Alfa Prova', 'nome del fornitore preso dall\'elenco', k.supplierName);
+  check(k.supplierName === 'ALFA PROVA', 'nome del fornitore preso dall\'elenco', k.supplierName);
 
   // Fornitore: recapiti, nome nuovo anche nelle pratiche, regole
   const sup = async (id) => (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === id);
-  check((await sup(alfa.id)).partitaIva === '12345678903' && (await sup(alfa.id)).email === 'info@example.com', 'fornitore: recapiti in forma standard');
+  check((await sup(alfa.id)).partitaIva === '12345678903' && (await sup(alfa.id)).email === 'INFO@EXAMPLE.COM', 'fornitore: recapiti in forma standard');
   await refused('P.IVA del fornitore', A.call('PUT', `/api/suppliers/${alfa.id}`, { partitaIva: '123' }), 'partitaIva');
   check((await U1.call('PUT', `/api/suppliers/${alfa.id}`, { name: 'X' })).status === 403, 'fornitore: l\'agente non lo modifica');
-  await A.call('PUT', `/api/suppliers/${alfa.id}`, { name: 'Alfa Nuova', rules: { excludedRegions: ['SICILIA'], maxAgeYears: 80, excludedCaps: [' 90100 ', ''] } });
+  await A.call('PUT', `/api/suppliers/${alfa.id}`, { name: 'ALFA NUOVA', rules: { excludedRegions: ['SICILIA'], maxAgeYears: 80, excludedCaps: [' 90100 ', ''] } });
   const renamed = await sup(alfa.id);
-  check(renamed.name === 'Alfa Nuova' && renamed.rules.name === 'Alfa Nuova' && renamed.rules.maxAgeYears === 80 && renamed.rules.excludedCaps.join() === '90100' && renamed.rules.allowedProfiles.length > 0 && !JSON.stringify(renamed.rules).includes('ancora da completare'), 'fornitore: nome e regole modificati, le altre regole restano', JSON.stringify(renamed.rules));
-  check((await U1.call('GET', `/api/clients/${cl.id}`)).body.contracts[0].supplierName === 'Alfa Nuova', 'fornitore: nome nuovo nelle pratiche');
+  check(renamed.name === 'ALFA NUOVA' && renamed.rules.name === 'ALFA NUOVA' && renamed.rules.maxAgeYears === 80 && renamed.rules.excludedCaps.join() === '90100' && renamed.rules.allowedProfiles.length > 0 && !JSON.stringify(renamed.rules).includes('ancora da completare'), 'fornitore: nome e regole modificati, le altre regole restano', JSON.stringify(renamed.rules));
+  check((await U1.call('GET', `/api/clients/${cl.id}`)).body.contracts[0].supplierName === 'ALFA NUOVA', 'fornitore: nome nuovo nelle pratiche');
   await refused('regola con un valore che non c\'è', A.call('PUT', `/api/suppliers/${alfa.id}`, { rules: { excludedRegions: ['ATLANTIDE'] } }), 'excludedRegions');
   check((await A.call('DELETE', `/api/suppliers/${alfa.id}`)).status === 409, 'fornitore con pratiche: non si elimina');
 
   // Documenti: permessi, file, scadenza in Oggi e nello Scadenzario
-  const agency = (await U1.call('POST', '/api/mandates/agencies', { name: 'Agenzia Prova', partitaIva: '12345678903' })).body.agency;
+  const agency = (await U1.call('POST', '/api/mandates/agencies', { name: 'AGENZIA PROVA', partitaIva: '12345678903' })).body.agency;
   await refused('P.IVA dell\'agenzia', U1.call('PUT', `/api/mandates/agencies/${agency.id}`, { partitaIva: '123' }), 'partitaIva');
   const mandate = (await U1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, endDate: localDay(20) })).body.mandate;
   const send = (who, owner, id, name = 'lettera.pdf', extra = {}) => {
@@ -119,21 +119,21 @@ try {
   check((await U1.call('DELETE', `/api/record-files/${fileId}`)).status === 200 && stored(path.join(DATA, 'uploads', 'mandati')) === 0 && stored(path.join(DATA, 'uploads', '_eliminati')) === 1, 'documento eliminato: file messo da parte');
 
   // Chi segue tutto vede anche i documenti di agenzie e fornitori senza mandato, con il loro nome
-  const lone = { agency: (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Senza Mandato' })).body.agency, supplier: (await A.call('POST', '/api/suppliers', { name: 'Fornitore Senza Mandato' })).body.supplier };
+  const lone = { agency: (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA SENZA MANDATO' })).body.agency, supplier: (await A.call('POST', '/api/suppliers', { name: 'FORNITORE SENZA MANDATO' })).body.supplier };
   const loneFiles = [];
   for (const [kind, x] of Object.entries(lone)) loneFiles.push(...(await send(A, kind, x.id, `${kind}.pdf`, { expiryDate: localDay(5) })).body.ids);
   const owners = async (who, url) => (await who.call('GET', url)).body.recordFiles.map((f) => f.owner).sort().join();
   const seenBy = [await owners(A, '/api/dashboard/today'), await owners(A, '/api/contracts?onlySchedule=1')];
-  check(seenBy.every((x) => x.includes('Agenzia Senza Mandato') && x.includes('Fornitore Senza Mandato')), 'documenti in scadenza di agenzie e fornitori senza mandato, con il nome', JSON.stringify(seenBy));
+  check(seenBy.every((x) => x.includes('AGENZIA SENZA MANDATO') && x.includes('FORNITORE SENZA MANDATO')), 'documenti in scadenza di agenzie e fornitori senza mandato, con il nome', JSON.stringify(seenBy));
   check(!(await owners(U2, '/api/dashboard/today')).includes('Senza Mandato'), 'l\'agente che non li segue non li vede');
   for (const id of loneFiles) await A.call('DELETE', `/api/record-files/${id}`);
   await A.call('DELETE', `/api/suppliers/${lone.supplier.id}`);
 
   // Unione: pratiche e documenti passano, il doppione non torna
-  const doppio = (await A.call('POST', '/api/suppliers', { name: 'Alfa Doppio' })).body.supplier;
+  const doppio = (await A.call('POST', '/api/suppliers', { name: 'ALFA DOPPIO' })).body.supplier;
   await send(A, 'supplier', doppio.id, 'listino.pdf');
   check((await A.call('POST', `/api/suppliers/${doppio.id}/merge-into/${alfa.id}`)).status === 200 && (await A.call('GET', `/api/record-files?owner=supplier&ownerId=${alfa.id}`)).body.files.length === 2, 'unione: i documenti passano al fornitore che resta');
-  const solo = (await A.call('POST', '/api/suppliers', { name: 'Da Eliminare' })).body.supplier;
+  const solo = (await A.call('POST', '/api/suppliers', { name: 'DA ELIMINARE' })).body.supplier;
   // `canDelete` dice in anticipo ciò che DELETE accetta, e solo a chi gestisce i fornitori
   const deletable = async (who) => (await who.call('GET', '/api/suppliers')).body.suppliers.filter((s) => s.canDelete).map((s) => s.id);
   const [byAdmin, byAgent] = [await deletable(A), await deletable(U1)];
@@ -141,7 +141,7 @@ try {
   await send(A, 'supplier', solo.id, 'listino.pdf');
   check((await A.call('DELETE', `/api/suppliers/${solo.id}`)).status === 200 && !(await sup(solo.id)) && query('SELECT 1 FROM record_files WHERE supplier_id = ?', solo.id).length === 0, 'fornitore senza pratiche eliminato con i suoi documenti');
   // Fornitore usato solo da un livello provvigionale di un mandato: non si elimina finché il livello c'è (#291)
-  const soloLiv = (await A.call('POST', '/api/suppliers', { name: 'Con Solo Livello' })).body.supplier;
+  const soloLiv = (await A.call('POST', '/api/suppliers', { name: 'CON SOLO LIVELLO' })).body.supplier;
   const livMandate = (await U1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: lone.agency.id, levels: [{ supplierId: soloLiv.id, level: 'L1' }] })).body.mandate;
   const delLiv = await A.call('DELETE', `/api/suppliers/${soloLiv.id}`);
   check(!(await deletable(A)).includes(soloLiv.id) && delLiv.status === 409 && delLiv.body.code === 'FORNITORE_IN_USO' && query('SELECT 1 FROM mandate_levels WHERE supplier_id = ?', soloLiv.id).length === 1, 'fornitore con solo un livello del mandato: non si elimina e il livello resta', `${delLiv.status} ${JSON.stringify(delLiv.body)}`);
@@ -220,7 +220,7 @@ try {
   A = session(srv.base, 'Archivi/1.0');
   await A.call('POST', '/api/auth/login', { login: 'admin', password: 'AdminProva2027' });
   const names = query('SELECT name FROM suppliers').map((s) => s.name);
-  check(query('SELECT 1 FROM portals').length === 1 && !names.includes('Alfa Doppio') && !names.includes('Da Eliminare'), 'dopo il riavvio i fornitori tolti non tornano e il portale resta uno', names.join());
+  check(query('SELECT 1 FROM portals').length === 1 && !names.includes('ALFA DOPPIO') && !names.includes('DA ELIMINARE'), 'dopo il riavvio i fornitori tolti non tornano e il portale resta uno', names.join());
 } catch (e) {
   console.error(e);
   c.fail();

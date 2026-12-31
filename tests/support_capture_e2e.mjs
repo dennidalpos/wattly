@@ -33,7 +33,7 @@ try {
   browser = await openBrowser();
   await adminSession(srv.base, 'Supporto/1.0');
 
-  const p = await browser.newPage({ width: 1280, height: 800 });
+  const p = await browser.newPage({ width: 1920, height: 1080 });
   await p.signIn(srv.base, 'admin', PASSWORD);
 
   // Mock degli appunti per verificare la copia HTML+immagini e solo testo senza toccare gli appunti del sistema

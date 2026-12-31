@@ -260,6 +260,8 @@ describe('database', () => {
     assert.equal(sqlite.prepare('SELECT agency_name AS name FROM pdf_template_settings').get()!.name, '');
   });
   test('base alla versione 1: l\'aggiornamento aggiunge la residenza del rappresentante e tiene i dati', async () => {
+    // Da qui si rifanno gli aggiornamenti dei dati: nell'uso vero vengono prima dell'obbligo sulla scrittura dei campi
+    (await import('../src/db/text-case.js')).releaseTextCase();
     const { applyVersionedMigrations, checkSchema, currentVersion } = await import('../src/db/versions.js');
     const { sqlite } = await import('../src/db/connection.js');
     const cols = ['via', 'civ', 'cap', 'comune', 'prov'].map((c) => `rapp_res_${c}`);
@@ -914,7 +916,7 @@ describe('PDA: dati e correzioni in revisione', async () => {
   test('azienda: contatti aggiornati in Anagrafica, forma giuridica leggibile, conto del titolare', () => {
     const company = { client_type: 'BUSINESS', assigned_agent_id: 1, ragione_sociale: 'Prova S.r.l.', display_name: 'PROVA S.R.L.', forma_giuridica: 'SRL_SPA', partita_iva: '12345678903', email: 'vecchia@example.com', email_amm: 'nuova@example.com', cellulare: '3330000000', rapp_cellulare: '3339999999', rapp_nome: 'Anna', rapp_cognome: 'Bianchi', rapp_cf: 'BNCNNA75E50L736X', cc_intestatario_tipo: 'DITTA_PF' };
     const d = build(company);
-    assert.deepEqual([d.email, d.cellulare, d.formaGiuridica, d.sepaNome, d.sepaCf], ['nuova@example.com', '3339999999', 'SRL', 'ANNA BIANCHI', 'BNCNNA75E50L736X']);
+    assert.deepEqual([d.email, d.cellulare, d.formaGiuridica, d.sepaNome, d.sepaCf], ['NUOVA@EXAMPLE.COM', '3339999999', 'SRL', 'ANNA BIANCHI', 'BNCNNA75E50L736X']);
     assert.equal(applyOverrides(d, { cellulare: '3331112222' }).rappCellulare, '3331112222');
     assert.deepEqual(['ALFA SPA', 'ALFA', 'ALFA SRLS'].map((n) => legalForm('SRL_SPA', n)), ['SPA', 'SRL / SPA', 'SRLS']);
     assert.deepEqual([legalForm('SNC_SAS', 'ROSSI S.A.S.'), legalForm('DITTA_IND', ''), legalForm(null, 'X')], ['SAS', 'DITTA INDIVIDUALE', '']);

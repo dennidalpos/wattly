@@ -275,7 +275,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
         </>
       }
     >
-      <form id="agency-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
+      <form id="agency-form" onSubmit={save} className="campi-scritti grid grid-cols-2 gap-3 text-xs">
         <Field className="col-span-2" label={tr('Ragione sociale dell\'agenzia')} error={err?.field === 'name' && err.text}><Input required placeholder={tr('Es. Agenzia Prova Srl')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <div className="col-span-2">
           <div className="font-semibold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
@@ -305,7 +305,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
         <Field label={tr('Referente')}><Input placeholder={tr('Es. Mario Rossi')} value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })} /></Field>
         <Field label={tr('Email')} error={errOf('email')}><Input type="email" placeholder={EXAMPLE.email} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <Field label={tr('Telefono')} error={errOf('telefono')}><Input placeholder={EXAMPLE.telefono} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
-        <Field className="col-span-2" label={tr('Sito web')} info={tr('Il sito o il CRM dell\'agenzia: si apre dall\'elenco, in una nuova scheda.')} error={errOf('website')}><Input type="text" inputMode="url" placeholder={tr('Es. https://www.example.com')} value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} /></Field>
+        <Field className="col-span-2" label={tr('Sito web')} info={tr('Il sito o il CRM dell\'agenzia: si apre dall\'elenco, in una nuova scheda.')} error={errOf('website')}><Input type="text" inputMode="url" className="come-scritto" placeholder={tr('Es. https://www.example.com')} value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} /></Field>
         <Field className="col-span-2" label={tr('Note')}><Input placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         {a && <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="col-span-2 font-semibold text-slate-600">{tr('Agenzia attiva')}</Checkbox>}
         {err && !['name', 'supplier', 'partitaIva', 'email', 'telefono', 'website'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}

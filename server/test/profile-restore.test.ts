@@ -65,14 +65,14 @@ function fill(owner: number): void {
   const rossi = client('ROSSI ANNA', { codice_fiscale: 'RSSNNA80A41H501X' });
   client('ROSSI ANNA MARIA', { codice_fiscale: 'RSSNNA80A41H501X' });
   const supply = add('supply_points', { client_id: rossi, commodity: 'LUCE', code: 'IT001E00000001' });
-  const k1 = contract(rossi, 'Di Rossi', { crm_contract_code: 'R1', supply_point_id: supply, expiry_date: '2025-01-01' });
+  const k1 = contract(rossi, 'DI ROSSI', { crm_contract_code: 'R1', supply_point_id: supply, expiry_date: '2025-01-01' });
   put(UPLOADS_DIR, `${rossi}/pda.pdf`, 'pda di Rossi');
   add('media_files', { client_id: rossi, contract_id: k1, supply_point_id: null, original_name: 'pda.pdf', stored_path: `${rossi}/pda.pdf`, size_bytes: 12, uploaded_by_user_id: owner, issue_date: null, expiry_date: null });
   add('timeline_events', { client_id: rossi, contract_id: k1, supply_point_id: null, event_date: '2026-01-01', title: 'Firma', created_by_user_id: owner });
   // Senza codice fiscale, senza POD, senza codice pratica: niente per riconoscerli se non quando sono stati creati
   const verdi = client('VERDI DA COMPLETARE');
   add('supply_points', { client_id: verdi, commodity: 'GAS', code: null });
-  const k2 = contract(verdi, 'Di Verdi', { expiry_date: '2025-02-02' });
+  const k2 = contract(verdi, 'DI VERDI', { expiry_date: '2025-02-02' });
   const neri = client('NERI SRL', { client_type: 'BUSINESS', partita_iva: '00000000000' });
   contract(neri, 'Di Neri');
   add('accepted_issues', { client_id: verdi, issue_key: `praticaScaduta:${k2}:2025-02-02`, user_id: owner });
@@ -139,7 +139,7 @@ const links = (id: number) => ({
   lines: rows('SELECT pc.line_key AS l, k.supplier_name AS linked, h.supplier_name AS checked, c.display_name AS client FROM portal_contracts pc LEFT JOIN contracts k ON k.id = pc.contract_id LEFT JOIN contracts h ON h.id = pc.check_contract_id LEFT JOIN clients c ON c.id = pc.client_id WHERE pc.user_id = ? ORDER BY l', id).map((r) => Object.values(r)),
   accepted: rows("SELECT k.supplier_name AS s FROM accepted_issues a JOIN clients c ON c.id = a.client_id JOIN contracts k ON a.issue_key = 'praticaScaduta:' || k.id || ':' || k.expiry_date AND k.client_id = c.id WHERE c.assigned_agent_id = ?", id).map((r) => r.s)
 });
-const LINKS = { lines: [['riga-rossi', 'Di Rossi', null, 'ROSSI ANNA'], ['riga-verdi', null, 'Di Verdi', 'VERDI DA COMPLETARE']], accepted: ['Di Verdi'] };
+const LINKS = { lines: [['riga-rossi', 'DI ROSSI', null, 'ROSSI ANNA'], ['riga-verdi', null, 'DI VERDI', 'VERDI DA COMPLETARE']], accepted: ['DI VERDI'] };
 
 test('su un utente nuovo torna tutto, e ogni riga ritrova la pratica del suo cliente', async () => {
   const file = await exported(anna);
@@ -173,7 +173,7 @@ test('unire due volte lo stesso profilo non fa doppioni e non cambia ciò che c\
 
 test('unire rimette ciò che manca, anche dentro un cliente e un mandato che ci sono', async () => {
   const file = await exported(anna);
-  sqlite.exec("DELETE FROM record_files; DELETE FROM timeline_events; DELETE FROM media_files; DELETE FROM contracts WHERE supplier_name = 'Di Verdi'; DELETE FROM agent_mandates WHERE status = 'CESSATO'; DELETE FROM clients WHERE display_name = 'ROSSI ANNA MARIA'; DELETE FROM portal_contracts; DELETE FROM accepted_issues");
+  sqlite.exec("DELETE FROM record_files; DELETE FROM timeline_events; DELETE FROM media_files; DELETE FROM contracts WHERE supplier_name = 'DI VERDI'; DELETE FROM agent_mandates WHERE status = 'CESSATO'; DELETE FROM clients WHERE display_name = 'ROSSI ANNA MARIA'; DELETE FROM portal_contracts; DELETE FROM accepted_issues");
   await restore(file);
   assert.deepEqual([count(), links(anna)], [FULL, LINKS]);
   assert.deepEqual(rows('SELECT status FROM agent_mandates ORDER BY status').map((r) => r.status), ['ATTIVO', 'CESSATO']);
@@ -287,8 +287,8 @@ test('file di profilo di una versione precedente: senza dbVersion/ref, con colon
   assert.equal(created.createdUser, true);
   assert.deepEqual(count(created.targetUserId), FULL);
   assert.deepEqual(links(created.targetUserId), {
-    lines: [['riga-rossi', 'Di Rossi', null, 'ROSSI ANNA'], ['riga-verdi', null, 'Di Verdi', 'VERDI DA COMPLETARE']],
-    accepted: ['Di Verdi']
+    lines: [['riga-rossi', 'DI ROSSI', null, 'ROSSI ANNA'], ['riga-verdi', null, 'DI VERDI', 'VERDI DA COMPLETARE']],
+    accepted: ['DI VERDI']
   });
   // 2) Merge ripetuto sullo stesso utente: nessun duplicato
   const merged = await restore(older, { mode: 'existing', targetUserId: created.targetUserId, strategy: 'merge' });

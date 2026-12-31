@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/connection.js';
+import { styledField } from '../db/text-case.js';
 import { supplyPoints, timelineEvents } from '../db/schema.js';
 import { checkSupplyCode } from '../services/clients/client-identity.js';
 import { assertClientAccess, HttpError, requireAuth } from '../middleware/auth.js';
@@ -13,7 +14,6 @@ supplyPointsRouter.use(requireAuth);
 const TEXT_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provincia', 'titoloImmobile', 'catastoFoglio', 'catastoParticella', 'catastoSubalterno',
   'tipologiaCliente', 'mercatoAttuale', 'fornitoreAttuale', 'distributore', 'tensione', 'fasi', 'gasUsiJson', 'gasMatricola', 'gasClasseCalibro', 'gasRemi',
   'gasProfiloPrelievo', 'gasLettura', 'opzioneTariffaria', 'codiceUso', 'notes'] as const;
-const UPPER_KEYS: readonly string[] = ['provincia', 'gasProfiloPrelievo', 'codiceUso'];
 const NUMBER_KEYS = { potenzaImpegnataKw: 'Potenza impegnata', potenzaDisponibileKw: 'Potenza disponibile', consumoAnnuo: 'Consumo annuo', spesaAnnua: 'Spesa annua' } as const;
 /** Usi del gas: riscaldamento, cottura, acqua calda, tecnologico, processo produttivo (come nella Scheda raccolta dati). */
 const GAS_USES = ['risc', 'cottura', 'acqua', 'tec', 'proc'] as const;
@@ -40,7 +40,7 @@ export function readSupplyFields(b: Record<string, unknown>, previous: Record<st
   for (const k of TEXT_KEYS) {
     if (b[k] === undefined) continue;
     const v = String(b[k] ?? '').trim();
-    out[k] = (UPPER_KEYS.includes(k) ? v.toUpperCase() : v) || null;
+    out[k] = styledField('supply_points', k, v) || null;
   }
   if (b.gasUsi !== undefined) {
     const uses = (b.gasUsi || {}) as Record<string, unknown>;

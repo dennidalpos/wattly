@@ -1,3 +1,4 @@
+import { styled } from '../../db/text-case.js';
 import { sqlite } from '../../db/connection.js';
 import { preserveSupplierOverridesForFirstAgency } from '../../db/rule-levels.js';
 import { HttpError } from '../../middleware/auth.js';
@@ -291,7 +292,7 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
         .prepare('INSERT INTO agencies (name, portal_id, notes, created_by_user_id, active, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
         .run(p.name, portalId, 'Creata al primo accesso: completare ragione sociale e fornitori.', userId, ts, ts).lastInsertRowid
     );
-    agency = { id, name: p.name };
+    agency = { id, name: styled('NOME', p.name) };
     preserveSupplierOverridesForFirstAgency(portalId, id);
   }
   const existing = sqlite

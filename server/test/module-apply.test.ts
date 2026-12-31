@@ -58,15 +58,15 @@ test('fornitori: quelli propri, di un altro modulo o eliminati restano com\'eran
 });
 
 test('agenzia che qui non c\'è, o con un nome che hanno in due: regole, zone e abbinamenti restano fuori; nessuna agenzia nuova', () => {
-  for (const name of ['Doppia', 'doppia', 'Una']) add('agencies', { name });
+  for (const name of ['Doppia', 'doppia', 'UNA']) add('agencies', { name });
   const zone = { direct: 0, rule_kind: 'comuni', comune_display: 'Comune', servizio_ee: null, servizio_gas: null };
   const o = apply({
-    regole: { suppliers: [supplier('nuovo', 'Nuovo', { agencies: ['Manca', 'Doppia', 'UNA'].map((agency) => ({ agency, direct: 0, rules: { maxAgeYears: 70 } })), zones: ['Manca', 'Una'].map((agency) => ({ ...zone, agency })) })] },
-    impostazioni: settings({ agencies: ['Una', 'Manca'] })
+    regole: { suppliers: [supplier('nuovo', 'Nuovo', { agencies: ['Manca', 'Doppia', 'UNA'].map((agency) => ({ agency, direct: 0, rules: { maxAgeYears: 70 } })), zones: ['Manca', 'UNA'].map((agency) => ({ ...zone, agency })) })] },
+    impostazioni: settings({ agencies: ['UNA', 'Manca'] })
   });
-  assert.deepEqual(rows('SELECT a.name FROM affiliation_supplier_rules r JOIN agencies a ON a.id = r.agency_id'), [['Una']]);
-  assert.deepEqual(rows('SELECT a.name FROM territorial_rules z JOIN agencies a ON a.id = z.agency_id'), [['Una']]);
-  assert.deepEqual(rows('SELECT a.name, p.name AS portal FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id ORDER BY a.id'), [['Doppia', null], ['doppia', null], ['Una', 'Portale Uno']]);
+  assert.deepEqual(rows('SELECT a.name FROM affiliation_supplier_rules r JOIN agencies a ON a.id = r.agency_id'), [['UNA']]);
+  assert.deepEqual(rows('SELECT a.name FROM territorial_rules z JOIN agencies a ON a.id = z.agency_id'), [['UNA']]);
+  assert.deepEqual(rows('SELECT a.name, p.name AS portal FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id ORDER BY a.id'), [['DOPPIA', null], ['DOPPIA', null], ['UNA', 'Portale Uno']]);
   assert.deepEqual(left(o), [['agencies', 4, 'Manca', 'Doppia']]);
 });
 
@@ -77,8 +77,8 @@ test('portale di un altro modulo e agenzia di un altro portale: non si toccano',
   assert.deepEqual([rows('SELECT * FROM portals'), rows('SELECT * FROM portal_contracts')], [before_, []]);
   sqlite.exec('DELETE FROM portals');
   const other = add('portals', { slug: 'q', name: 'Altro', base_url: 'https://q.example.com', adapter: 'tipo-due' });
-  add('agencies', { name: 'Una', portal_id: other });
-  assert.deepEqual(left(apply({ impostazioni: settings({ agencies: ['Una'] }) }, 'file')), [['agencyTaken', 1, 'Una']]);
+  add('agencies', { name: 'UNA', portal_id: other });
+  assert.deepEqual(left(apply({ impostazioni: settings({ agencies: ['UNA'] }) }, 'file')), [['agencyTaken', 1, 'UNA']]);
   assert.deepEqual(rows('SELECT portal_id FROM agencies'), [[other]]);
 });
 

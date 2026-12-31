@@ -58,14 +58,14 @@ try {
   check(stBlocked.blockedForNewWork === true && stBlocked.complete === false && stBlocked.inGrace === false, 'stato: nuovo agente incompleto bloccato', JSON.stringify(stBlocked));
 
   const cl = (await G.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Cliente', nome: 'Uno' })).body.client;
-  const blockedCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE' });
+  const blockedCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE' });
   check(blockedCt.status === 403 && blockedCt.body.code === 'AGENT_PROFILE_INCOMPLETE' && blockedCt.body.firstField === 'agentFigure' && blockedCt.body.link === '/impostazioni/profilo?campo=agentFigure#account', 'POST /api/contracts bloccato per profilo incompleto', JSON.stringify(blockedCt.body));
 
   const blockedPda = await G.call('POST', '/api/pda/fill', { clientId: cl.id, templateId: 'inesistente' });
   check(blockedPda.status === 403 && blockedPda.body.code === 'AGENT_PROFILE_INCOMPLETE', 'POST /api/pda/fill bloccato per profilo incompleto', JSON.stringify(blockedPda.body));
 
   // Admin che agisce per un cliente di un altro agente NON è bloccato
-  const adminCt = await A.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE', status: 'BOZZA' });
+  const adminCt = await A.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', status: 'BOZZA' });
   check(adminCt.status === 201, 'admin può creare pratica per cliente di agente bloccato', JSON.stringify(adminCt.body));
 
   // Modifica pratica esistente (PUT) e import scheda raccolta dati (pdf-forms) NON sono bloccati
@@ -79,15 +79,15 @@ try {
   withDb((db) => db.prepare('UPDATE users SET profile_grace_until = ? WHERE id = ?').run(localDay(30), newAg.body.user.id));
   const stGrace = (await G.call('GET', '/api/users/me/status')).body;
   check(stGrace.inGrace === true && stGrace.blockedForNewWork === false && stGrace.warnings.some((w) => w.code === 'PROFILE_GRACE'), 'in tolleranza: non blocca e avvisa', JSON.stringify(stGrace));
-  const graceCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE', status: 'BOZZA' });
+  const graceCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', status: 'BOZZA' });
   check(graceCt.status === 201, 'in tolleranza: creazione pratica consentita', graceCt.status);
 
   // Fine tolleranza -> admin sblocca con profileUnlocked
   withDb((db) => db.prepare('UPDATE users SET profile_grace_until = NULL WHERE id = ?').run(newAg.body.user.id));
-  check((await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE' })).status === 403, 'tolleranza scaduta: di nuovo bloccato');
+  check((await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE' })).status === 403, 'tolleranza scaduta: di nuovo bloccato');
   const unlockRes = await A.call('PATCH', `/api/users/${newAg.body.user.id}`, { profileUnlocked: true });
   check(unlockRes.status === 200 && unlockRes.body.user.profileUnlocked === true, 'admin attiva deroga profileUnlocked');
-  const unlockedCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE', status: 'BOZZA' });
+  const unlockedCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', status: 'BOZZA' });
   check(unlockedCt.status === 201, 'con deroga admin: creazione pratica consentita', unlockedCt.status);
 
   // 3. Non-admin (users.manage) non può impostare o modificare profileUnlocked -> 403
@@ -101,8 +101,8 @@ try {
   check(denyPatch.status === 403, 'non-admin: PATCH /api/users/:id con profileUnlocked -> 403', denyPatch.status);
 
   // 4. Agente monomandatario: massimo un mandato attivo/sospeso -> 409 sul secondo
-  const s1 = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Mono 1' })).body.supplier;
-  const s2 = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Mono 2' })).body.supplier;
+  const s1 = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE MONO 1' })).body.supplier;
+  const s2 = (await A.call('POST', '/api/suppliers', { name: 'FORNITORE MONO 2' })).body.supplier;
   const monoRes = await A.call('POST', '/api/users', {
     ...COMMON,
     ...VAT,

@@ -45,6 +45,18 @@ test('offerta della pratica, anche vecchia; l\'altra fornitura resta come propos
   assert.equal(offers(noOffer), ' | GAS RECENTE', 'pratica senza offerta: non si mette quella di un\'altra');
 });
 
+test('voce di provvigione del portale: non è un\'offerta e non si stampa; un\'offerta scritta a mano sì', () => {
+  const owner = newClient();
+  const sp = insert("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) VALUES (?, 'LUCE', 'IT001E33333333', ?, ?)", owner, now, now);
+  const id = contract(alfa, 'LUCE', sp, 'Alfa Consumer Power Switch (Domiciliazione)', '2026-03-10', owner);
+  const portal = insert("INSERT INTO portals (slug, name, base_url, created_at, updated_at) VALUES ('prova', 'Prova', 'x', ?, ?)", now, now);
+  insert("INSERT INTO portal_contracts (portal_id, user_id, line_key, gestore, profilo, tipologia, offerta, contract_id, first_seen_at, last_seen_at) VALUES (?, 1, 'r1', 'Alfa', 'Consumer', 'Power', 'Alfa Consumer Power Switch (Domiciliazione)', ?, ?, ?)", portal, id, now, now);
+  const offer = () => buildPdaData(loadPdaContext(owner), { clientId: owner, template, contractId: id }, user).offertaLuce;
+  assert.equal(offer(), '');
+  sqlite.prepare("UPDATE contracts SET offer_name = 'Casa Sicura' WHERE id = ?").run(id);
+  assert.equal(offer(), 'CASA SICURA');
+});
+
 test('pratica dual: la sua offerta vale per luce e gas', () => assert.equal(offers(dual, luce1), 'INSIEME | INSIEME'));
 
 test('fornitura cambiata nella pagina o fornitore diverso: l\'offerta della pratica non si usa', () => {

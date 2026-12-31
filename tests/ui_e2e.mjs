@@ -17,6 +17,8 @@ import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
+/** Con SOLO_GRUPPI la prova si divide in più processi insieme: a ognuno la sua porta. */
+const PORTA = Number(process.env.UI_PORTA) || 3430;
 // Servizio di mappe finto: conosce le vie di Mantova, delle altre città solo il comune
 const askedMap = [];
 const mapServer = http.createServer((req, res) => {
@@ -35,10 +37,10 @@ const mapServer = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + spot : 45.4), lon: inMantova ? '10.79' : '10.99', address: q.get('street') ? { house_number: /\d+/.exec(q.get('street'))?.[0] } : {} }]));
 });
-await new Promise((ok) => mapServer.listen(3431, '127.0.0.1', ok));
+await new Promise((ok) => mapServer.listen(PORTA + 1, '127.0.0.1', ok));
 /** Portale di un modulo finto, a cui appartengono le righe inventate. */
 const PORTAL = addPortalModule(DATA, { name: 'Portale Dati' });
-const srv = startServer(DATA, 3430, { ...MODULES_ON, WATTLY_GEOCODER_URL: 'http://127.0.0.1:3431/search' });
+const srv = startServer(DATA, PORTA, { ...MODULES_ON, WATTLY_GEOCODER_URL: `http://127.0.0.1:${PORTA + 1}/search` });
 const c = checker();
 const { check } = c;
 let browser;
@@ -55,7 +57,7 @@ function portalData(clients) {
   const states = ['In lavorazione', 'KO', 'Da fatturare', 'Pagato'];
   // Una transazione sola: riga per riga ogni scrittura aspetta il disco e ferma la prova, con le sue connessioni aperte
   db.exec('BEGIN');
-  db.prepare("INSERT INTO agencies (name, portal_id, active, created_at, updated_at) VALUES ('Agenzia Portale Dati', ?, 1, ?, ?)").run(portal, now, now);
+  db.prepare("INSERT INTO agencies (name, portal_id, active, created_at, updated_at) VALUES ('AGENZIA PORTALE Dati', ?, 1, ?, ?)").run(portal, now, now);
   db.prepare("INSERT INTO portal_accounts (portal_id, user_id, username, secret_enc, created_at, updated_at) VALUES (?, ?, 'admin-portale', 'x', ?, ?)").run(portal, user, now, now);
   for (let i = 0; i < 60; i++) {
     const cl = clients[i % clients.length];
@@ -171,37 +173,37 @@ try {
   const A = await adminSession(srv.base, 'UiTest/1.0');
   const { clients, suppliers } = await createDemoData(A);
   portalData(clients);
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', password: 'AgenteProva2027', fullName: 'AGENTE PROVA' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'aspetto', password: 'AgenteProva2027', fullName: 'ASPETTO PROVA', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('aspetto', 'AgenteProva2027', PASSWORD);
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'colori', password: 'AgenteProva2027', fullName: 'COLORI PROVA', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('colori', 'AgenteProva2027', PASSWORD);
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'imprevisti', password: 'AgenteProva2027', fullName: 'Imprevisti Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'imprevisti', password: 'AgenteProva2027', fullName: 'IMPREVISTI PROVA', roleId: await roleId(A, 'admin') });
   const X = session(srv.base, 'UiTest/1.0');
   await X.login('imprevisti', 'AgenteProva2027', PASSWORD);
   // Il mandato scelto vale per tutte le pagine di un utente: chi lo cambia ne usa uno suo
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'modifiche', password: 'AgenteProva2027', fullName: 'Modifiche Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'modifiche', password: 'AgenteProva2027', fullName: 'MODIFICHE PROVA', roleId: await roleId(A, 'admin') });
   const M = session(srv.base, 'UiTest/1.0');
   await M.login('modifiche', 'AgenteProva2027', PASSWORD);
   // Vende lo stesso fornitore con due agenzie
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'affiliato', password: 'AgenteProva2027', fullName: 'Affiliato Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'affiliato', password: 'AgenteProva2027', fullName: 'AFFILIATO PROVA', roleId: await roleId(A, 'admin') });
   const F = session(srv.base, 'UiTest/1.0');
   await F.login('affiliato', 'AgenteProva2027', PASSWORD);
   // Agente con una sola pratica KO, arrivata dal portale: il totale delle righe del portale non cambia
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'soloportale', password: 'AgenteProva2027', fullName: 'Portale Solo' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'soloportale', password: 'AgenteProva2027', fullName: 'PORTALE SOLO' });
   await session(srv.base, 'UiTest/1.0').login('soloportale', 'AgenteProva2027', PASSWORD);
   const owner = new DatabaseSync(path.join(DATA, 'wattly.db'));
   owner.exec('PRAGMA busy_timeout = 5000;');
   owner.exec("UPDATE portal_contracts SET user_id = (SELECT id FROM users WHERE username = 'soloportale') WHERE line_key = 'riga-1'");
   owner.close();
   // Agente per la prova con più di 30 KO: le sue righe si aggiungono alla fine, per non cambiare i numeri degli altri gruppi
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tanteko', password: 'AgenteProva2027', fullName: 'Tante Pratiche' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tanteko', password: 'AgenteProva2027', fullName: 'TANTE PRATICHE' });
   const K = session(srv.base, 'UiTest/1.0');
   await K.login('tanteko', 'AgenteProva2027', PASSWORD);
   // Gestisce gli utenti senza essere Amministratore
   const { role: managers } = (await A.call('POST', '/api/roles', { name: 'Gestore utenti', permissions: ['users.manage'] })).body;
-  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', password: 'AgenteProva2027', fullName: 'Gestore Prova', roleId: managers.id });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', password: 'AgenteProva2027', fullName: 'GESTORE PROVA', roleId: managers.id });
   await session(srv.base, 'UiTest/1.0').login('gestore', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
   // Chi può vedere i dati di tutti entra vedendo i propri (agent_view_e2e.mjs): qui si guardano sempre quelli di tutti
@@ -224,7 +226,7 @@ try {
 
   await Promise.all([
     // Giro delle pagine diviso in due metà per formato, che si aprono insieme
-    ...[['computer', { width: 1280, height: 800 }], ['telefono', { width: 390, height: 780, mobile: true }]].flatMap(([label, size]) => [0, 1].map((half) => group(`Pagine ${label}`, async () => {
+    ...[['computer', { width: 1920, height: 1080 }], ['telefono', { width: 390, height: 780, mobile: true }]].flatMap(([label, size]) => [0, 1].map((half) => group(`Pagine ${label}`, async () => {
       const p = await browser.newPage(size);
       await p.signIn(srv.base, 'admin', PASSWORD);
       await tour(p, allPages.filter((_, i) => i % 2 === half), label);
@@ -347,7 +349,7 @@ try {
       check(boxes > 0 && open === 0 && !(await p.eval("!!__t.button('Crea ruolo') || !!__t.button('Salva permessi') || !!document.querySelector('main [aria-label^=\"Elimina il ruolo\"]')")), 'gestore: ruoli in sola lettura', `${boxes} caselle, ${open} attive`);
       await p.goto(`${srv.base}/impostazioni/utenti`);
       const row = (name) => p.eval(`(() => { const r = [...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')); return [r.querySelectorAll('button').length, r.querySelector('select').disabled, [...r.querySelectorAll('option')].map((o) => o.textContent).join()].join(' | '); })()`);
-      const [boss, agent] = [await row('Aspetto Prova'), await row('Tante Pratiche')];
+      const [boss, agent] = [await row('ASPETTO PROVA'), await row('TANTE PRATICHE')];
       check(boss === '0 | true | Amministratore,Agente,Gestore utenti' && agent === '3 | false | Agente,Gestore utenti', 'gestore: nessuna azione su un amministratore, solo i ruoli che può dare', `${boss} — ${agent}`);
       // Le voci di «Altre azioni» sono in pagina solo a menu aperto
       const actions = async (name) => {
@@ -358,7 +360,7 @@ try {
         await p.eval(`${row}.querySelector('[popover]').hidePopover()`);
         return items;
       };
-      const [other, self] = [await actions('Tante Pratiche'), await actions('Gestore Prova')];
+      const [other, self] = [await actions('TANTE PRATICHE'), await actions('GESTORE PROVA')];
       check(other === 'Disattiva,Elimina' && self === 'Reset password', 'gestore: nuova password solo per sé, non per un agente di cui non vede i clienti', `${other} — ${self}`);
       check(await p.eval("!!__t.link('Utenti') && !!__t.button('Ruoli e permessi') && !__t.button('Passaggio clienti')"), 'gestore: Passaggio clienti non si vede');
       await p.goto(`${srv.base}/impostazioni/utenti#passaggio`);
@@ -374,7 +376,7 @@ try {
         return Object.assign(s, { id: user.id });
       };
       await add('sportello', 'Sportello Prova', 'backoffice');
-      const [gives, takes] = [await add('cedente', 'Cedente Prova', 'agent'), await add('ricevente', 'Ricevente Prova', 'agent')];
+      const [gives, takes] = [await add('cedente', 'CEDENTE PROVA', 'agent'), await add('ricevente', 'RICEVENTE PROVA', 'agent')];
       const { client } = (await gives.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PASSAMANO', nome: 'PROVA' })).body;
       const p = await browser.newPage();
       await p.signIn(srv.base, 'sportello', PASSWORD);
@@ -394,20 +396,20 @@ try {
       await p.click('button', 'Annulla');
       await p.eval("document.querySelector('main form input[type=checkbox]').click()");
       const withMandates = await asks();
-      check(!plain.includes('password') && withMandates.includes('Nome utente e password del portale non passano: Ricevente Prova dovrà accedere con i suoi'), 'passaggio con i mandati: la conferma avvisa della password del portale', withMandates);
+      check(!plain.includes('password') && withMandates.includes('Nome utente e password del portale non passano: RICEVENTE PROVA dovrà accedere con i suoi'), 'passaggio con i mandati: la conferma avvisa della password del portale', withMandates);
       // Rifiuto perché il portale si sta aggiornando (simulato: l'aggiornamento vero è nei moduli privati, il server è provato in portfolio-portal.test.ts)
-      const busy = 'Il portale «Portale Prova» si sta aggiornando per Cedente Prova: riprova quando l\'aggiornamento è finito. Non è stato spostato niente.';
+      const busy = 'Il portale «Portale Prova» si sta aggiornando per CEDENTE PROVA: riprova quando l\'aggiornamento è finito. Non è stato spostato niente.';
       await p.eval(`(() => { const real = window.fetch; window.fetch = (url, o) => (String(url).includes('/transfer-portfolio')
         ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify({ error: busy }))}, { status: 409, headers: { 'Content-Type': 'application/json' } }))
         : real(url, o)); })()`);
       await p.click('button', 'Conferma');
       await p.see(busy);
       const kept = await p.eval(`[...['Da', 'A'].map((l) => document.querySelector('main select[aria-label="' + l + '"]').value), document.querySelector('main form input[type=checkbox]').checked, __t.field('Da').selectedOptions[0].textContent, __t.text().includes('Trasferiti')].join()`);
-      check(kept === `${gives.id},${takes.id},true,Cedente Prova (1),false`, 'passaggio rifiutato: il motivo si legge, le scelte restano e niente risulta spostato', kept);
+      check(kept === `${gives.id},${takes.id},true,CEDENTE PROVA (1),false`, 'passaggio rifiutato: il motivo si legge, le scelte restano e niente risulta spostato', kept);
       // Scheda già aperta mentre il cliente passa a un altro: salvandola non torna indietro
       await p.goto(`${srv.base}/clienti/${client.id}`);
-      await p.see('Agente titolare: Cedente Prova');
-      check(await p.eval("![...document.querySelectorAll('main select')].some((s) => [...s.options].some((o) => o.textContent.includes('Cedente Prova')))"), 'scheda cliente: l\'agente si legge soltanto');
+      await p.see('Agente titolare: CEDENTE PROVA');
+      check(await p.eval("![...document.querySelectorAll('main select')].some((s) => [...s.options].some((o) => o.textContent.includes('CEDENTE PROVA')))"), 'scheda cliente: l\'agente si legge soltanto');
       await A.call('PATCH', `/api/clients/${client.id}/assign`, { assignedAgentId: takes.id });
       await p.fill('Nome', 'PROVATO');
       await p.click('button', 'Salva');
@@ -501,7 +503,7 @@ try {
       await p.click('button', 'Salva');
       await p.until("!document.querySelector('dialog[open]')", 'pannello di modifica chiuso');
       await p.see('Pratica aggiornata.');
-      const row = (await contracts()).find((x) => x.notes === 'Nota di collaudo');
+      const row = (await contracts()).find((x) => x.notes === 'NOTA DI COLLAUDO');
       check(row?.commissionExpected === 1234.5 && row.clientName === first, 'modifica rapida: importo e note salvati sulla pratica giusta', `${first} ${row?.clientName}`);
       await p.goto(`${srv.base}/pratiche`);
       check(await p.eval("__t.text().includes('1.234,50 €')"), 'importi da 1.000 a 9.999 con il punto delle migliaia');
@@ -624,12 +626,12 @@ try {
           check(got.ok && got.columns && got.rows >= got.shown && got.rows >= minimum && got.name && got.left, `${url}: «Esporta questa vista» scarica righe e colonne che si vedono`, JSON.stringify(got));
         }
       }
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'capoazioni', password: 'AgenteProva2027', fullName: 'Capo Azioni', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'capoazioni', password: 'AgenteProva2027', fullName: 'CAPO AZIONI', roleId: await roleId(A, 'admin') });
       for (const [username, role] of [['agenteazioni', 'agent'], ['ufficioazioni', 'backoffice']]) await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: username, roleId: await roleId(A, role) });
       for (const username of ['capoazioni', 'agenteazioni', 'ufficioazioni']) {
         await session(srv.base, 'UiTest/1.0').login(username, 'AgenteProva2027', PASSWORD);
         const bad = [];
-        for (const [width, mobile] of [[1280, false], [375, true]]) {
+        for (const [width, mobile] of [[1920, false], [375, true]]) {
           const p = await controlledPage(username, { width, height: 780, mobile });
           const head = "[...document.querySelector('.app-topbar > div:last-child > div:last-child').querySelectorAll('a, button')].filter((x) => x.checkVisibility() && !x.closest('[popover]')).map((x) => x.getAttribute('aria-label') || x.textContent.trim()).join()";
           const wide = "Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('.app-topbar > div:last-child > div:last-child a, .app-topbar > div:last-child > div:last-child button, main button, main a')].filter((x) => x.checkVisibility() && x.closest('.contents')).map((x) => x.getBoundingClientRect().right)) - innerWidth > 1";
@@ -815,7 +817,7 @@ try {
       for (const type of ['BUSINESS', 'PRIVATE']) {
         await p.choose('Tipo cliente', type);
         const seen = [];
-        for (const width of [390, 768, 1024, 1280, 1440]) {
+        for (const width of [390, 768, 1024, 1280, 1440, 1920]) {
           await p.size(width, 800, 1, width === 390);
           seen.push(await p.eval(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done({
             width: ${width}, over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -824,11 +826,11 @@ try {
           }))))`));
         }
         const who = type === 'PRIVATE' ? 'privato' : 'azienda';
-        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 375, 768, 1024, 1280 e 1440 px`, JSON.stringify(seen));
+        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 375, 768, 1024, 1280, 1440 e 1920 px`, JSON.stringify(seen));
         check(seen[0].narrowest >= 120, `nuovo cliente da documento, ${who}: al telefono i campi dell'anagrafica sono larghi almeno 120 px`, String(seen[0].narrowest));
         check(seen[0].code >= 200, `nuovo cliente da documento, ${who}: al telefono il codice POD o PDR ha una riga intera`, String(seen[0].code));
       }
-      await p.size(1280, 800);
+      await p.size(1920, 1080);
       await p.fill('Cognome', 'Nonriconosciuto');
       await p.fill('Fornitura 1: codice', 'IT001E55556666');
       await p.choose('Tipo di documento', '');
@@ -936,7 +938,7 @@ try {
     }),
     group('Stati da file', async () => {
       // Un agente suo, con i soli fornitori diretti: gli altri gruppi non cambiano le sue pratiche
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'statifile', password: 'AgenteProva2027', fullName: 'Stati Prova' });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'statifile', password: 'AgenteProva2027', fullName: 'STATI PROVA' });
       const S = session(srv.base, 'UiTest/1.0');
       await S.login('statifile', 'AgenteProva2027', PASSWORD);
       const { mandate } = (await S.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: suppliers[0].id })).body;
@@ -968,12 +970,12 @@ try {
       check(text.includes('Stato: In lavorazione → Pagato · Provvigione pagata: — → 45,50 €') && text.includes('resta Attivo, nel file è Pagato') && text.includes('riga 4: — · UI-9 nessuna pratica corrispondente'),
         'stati da file: la simulazione dice cosa cambia, cosa resta e cosa non si applica', text);
       check((await now(open)).status === 'IN_LAVORAZIONE', 'stati da file: la simulazione non salva');
-      for (const [width, mobile] of [[390, true], [1024, false], [1440, false]]) {
+      for (const [width, mobile] of [[390, true], [1024, false], [1920, false]]) {
         await p.size(width, 800, 1, mobile);
         const wide = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
         check(wide <= 1, `stati da file: nessuno scorrimento di lato a ${width} px`, String(wide));
       }
-      await p.size(1280, 800);
+      await p.size(1920, 1080);
       await p.click('button', '2. Aggiorna le pratiche');
       await p.see('Aggiornare le pratiche?');
       await p.click('button', 'Aggiorna');
@@ -1031,7 +1033,7 @@ try {
       check(true, 'stati da file: confermando si cambia affiliazione');
       // La pratica pagata diventa KO: in Provvigioni è uno storno, con importo e data, e si corregge dalla pratica
       await S.call('PUT', `/api/contracts/${open}`, { status: 'KO' });
-      for (const [width, mobile] of [[390, true], [1280, false]]) {
+      for (const [width, mobile] of [[390, true], [1920, false]]) {
         await p.size(width, 800, 1, mobile);
         await p.goto(`${srv.base}/provvigioni`);
         await p.see('Storni');
@@ -1145,7 +1147,7 @@ try {
       const mobileFit = await p.eval("(() => { const pop = document.querySelector('.app-topbar [popover]:popover-open, main [popover]:popover-open').getBoundingClientRect(); return { pageOk: document.documentElement.scrollWidth <= innerWidth + 1, popOk: pop.left >= 0 && pop.right <= innerWidth + 1 }; })()");
       check(mobileFit.pageOk && mobileFit.popOk, 'clienti a 390 px: menu Scheda PDF senza scorrimento laterale', JSON.stringify(mobileFit));
       await p.press('Escape');
-      await p.size(1280, 780);
+      await p.size(1920, 1080);
       await p.eval("window.__pdfDl = []; if (!window.__pdfFetch) { window.__pdfFetch = window.fetch; window.fetch = async (u, o) => { const r = await window.__pdfFetch(u, o); if (String(u).includes('/api/pdf-forms/templates/')) window.__pdfDl.push({ url: String(u), status: r.status, type: r.headers.get('content-type') || '' }); return r; }; } true");
       for (const [label, kind] of [['Scarica vuota — Privati', 'privati'], ['Scarica vuota — Condomini', 'condomini'], ['Scarica vuota — Aziende / P.IVA', 'business']]) {
         await p.click('button', 'Scheda PDF');
@@ -1210,7 +1212,7 @@ try {
       [s] = await supplies();
       check(s.indirizzoUgualePrincipale && !s.via && !s.comune && s.consumoAnnuo === 3200, 'modifica: di nuovo all\'indirizzo di residenza', JSON.stringify(s));
       await p.see('VIA ROMA 1, MANTOVA (MN)');
-      await A.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'GAS', code: '00889999888877', fornitoreAttuale: 'Prova Gas', consumoAnnuo: 900 });
+      await A.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'GAS', code: '00889999888877', fornitoreAttuale: 'PROVA GAS', consumoAnnuo: 900 });
       await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
       await p.click('button', 'Modifica la fornitura 00889999888877');
       await p.eval(`__t.field('Cottura').click()`);
@@ -1309,7 +1311,7 @@ try {
         hints.push(await p.eval(`!!${hint}`));
       }
       check(hints.join() === 'false,true', 'modulo di una pratica: avviso sul tipo di contatto', hints.join());
-      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+      for (const [w, h, m] of [[390, 780, true], [1920, 1080, false]]) {
         await p.size(w, h, 1, m);
         await p.settled();
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${hint}.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
@@ -1334,7 +1336,7 @@ try {
       await p.see('Allegato classificato e caricato.');
       const linked = (await M.call('GET', `/api/clients/${owner}`)).body.media.map((m) => `${m.category} ${m.contractId === deal}`).join();
       check(linked === 'SCHEDA_SINTETICA true', 'Scheda sintetica caricata dal riquadro della pratica, già collegata', linked);
-      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+      for (const [w, h, m] of [[390, 780, true], [1920, 1080, false]]) {
         await p.size(w, h, 1, m);
         await p.settled();
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${uploadBtn}.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
@@ -1375,8 +1377,8 @@ try {
       for (const [label, value] of [['Scheda sintetica consegnata il', localDay(-5)], ['Copia del contratto consegnata il', localDay(-4)]]) {
         await p.eval(`(() => { const e = __t.field(${JSON.stringify(label)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
       }
-      check(await p.eval(`${panel}.textContent.includes('La Scheda sintetica si consegna prima di concludere il contratto')`), 'pratica: riga sulla consegna dei documenti');
-      for (const [w, h, m] of [[1280, 800, false], [390, 780, true]]) {
+      check(await p.eval(`${panel}.textContent.includes('Wattly registra le date di consegna richieste per legge')`), 'pratica: riga sulla consegna dei documenti');
+      for (const [w, h, m] of [[1920, 1080, false], [390, 780, true]]) {
         await p.size(w, h, 1, m);
         await p.settled();
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ...[...${panel}.querySelectorAll('select, input, p')].map((e) => e.getBoundingClientRect().right - innerWidth)].filter((x) => x > 1).length`);
@@ -1389,7 +1391,7 @@ try {
       await p.see('Modifiche non salvate');
       await p.click('button', 'Annulla');
       await p.until(`!!${panel} && location.pathname.endsWith('/pratiche')`, 'pannello rimasto aperto');
-      await p.size(1280, 800);
+      await p.size(1920, 1080);
       await p.click('button', 'Salva');
       await p.until("!document.querySelector('dialog[open]')", 'pannello di modifica chiuso');
       await p.see('Pratica aggiornata.');
@@ -1402,7 +1404,7 @@ try {
       await p.eval("document.querySelector('main form details.group').open = true");
       await p.choose('Come è stato contattato', 'CONTATTO_CLIENTE');
       await p.eval("__t.field('Richiesta di esecuzione anticipata').click()");
-      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+      for (const [w, h, m] of [[390, 780, true], [1920, 1080, false]]) {
         await p.size(w, h, 1, m);
         await p.settled();
         const wide = await p.eval("[document.documentElement.scrollWidth - innerWidth, __t.field('Richiesta di esecuzione anticipata').closest('div').getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length");
@@ -1418,11 +1420,11 @@ try {
       await p.choose('Stato', 'FIRMATO');
       const newNote = await p.eval("document.querySelector('dialog[open] #new-contract').textContent");
       check(proposed === 'VISITA_RICHIESTA,1' && newNote.includes(`Il cliente può ripensarci fino al ${ends('VISITA_RICHIESTA', localDay())}`), 'pratica nuova: valori proposti dalla scheda cliente, con il termine', proposed);
-      await p.size(1280, 800);
+      await p.size(1920, 1080);
       await p.click('button', 'Annulla');
       await p.click('button', 'Chiudi senza salvare');
       await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
-      await p.size(1280, 800);
+      await p.size(1920, 1080);
       await p.click('button', 'Modifica');
       await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
       await p.choose('Stato', 'KO');
@@ -1450,7 +1452,7 @@ try {
       // Fornitore: nuovo, regole, eliminato
       await p.goto(`${srv.base}/fornitori`);
       await p.click('button', 'Nuovo fornitore');
-      await p.fill('Nome del fornitore', 'Fornitore Di Prova');
+      await p.fill('Nome del fornitore', 'FORNITORE DI PROVA');
       await p.click('button', 'Salva fornitore');
       await p.see('Fornitore salvato.');
       await p.click('button', 'Modifica regole');
@@ -1466,25 +1468,25 @@ try {
       await p.click('button', 'Salva regole');
       await p.see('Regole salvate.');
       await p.see('oltre 75 anni');
-      const made = (await M.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.name === 'Fornitore Di Prova');
+      const made = (await M.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.name === 'FORNITORE DI PROVA');
       check(made?.rules.maxAgeYears === 75 && made.rules.allowedProfiles.length > 0, 'regole del fornitore scritte dalla pagina', JSON.stringify(made?.rules));
       await p.click('button', 'Altre azioni');
       await p.click('button', 'Elimina fornitore');
       await p.click('button', 'Elimina');
       await p.see('Fornitore eliminato.');
-      check(!(await M.call('GET', '/api/suppliers')).body.suppliers.some((s) => s.name === 'Fornitore Di Prova'), 'fornitore eliminato');
+      check(!(await M.call('GET', '/api/suppliers')).body.suppliers.some((s) => s.name === 'FORNITORE DI PROVA'), 'fornitore eliminato');
       check(p.errors.length === 0, 'eliminare e correggere: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Affiliazioni', async () => {
-      const sold = (await F.call('POST', '/api/suppliers', { name: 'Fornitore Conteso' })).body.supplier;
+      const sold = (await F.call('POST', '/api/suppliers', { name: 'FORNITORE CONTESO' })).body.supplier;
       const agencies = [];
-      for (const name of ['Agenzia Rossa', 'Agenzia Verde']) agencies.push((await F.call('POST', '/api/mandates/agencies', { name, supplierIds: [sold.id] })).body.agency);
+      for (const name of ['AGENZIA ROSSA', 'AGENZIA VERDE']) agencies.push((await F.call('POST', '/api/mandates/agencies', { name, supplierIds: [sold.id] })).body.agency);
       const mandates = [];
       for (const g of agencies) mandates.push((await F.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: g.id })).body.mandate);
       await F.call('PUT', `/api/suppliers/${sold.id}`, { rules: { maxAgeYears: 60, billingFrequency: 'Mensile' } });
       const old = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ANZIANA', nome: 'PROVA', birthDate: `${new Date().getFullYear() - 70}-01-01` })).body.client;
-      const differences = async () => (await F.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === sold.id).affiliations.find((a) => a.name === 'Agenzia Rossa').differences;
+      const differences = async () => (await F.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === sold.id).affiliations.find((a) => a.name === 'AGENZIA ROSSA').differences;
       const openAll = () => p.eval("[...document.querySelectorAll('dialog[open] details')].forEach((d) => { d.open = true; })");
       const p = await controlledPage('affiliato');
       /** La scelta cambia mentre la verifica è in corso: il suo esito, arrivato dopo, non si mostra. */
@@ -1501,18 +1503,24 @@ try {
       // Regole di una sola affiliazione: si parte da quelle generali, le voci diverse lo dicono
       await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       const options = await p.eval("[...__t.field('Regole di').options].map((o) => o.text).join()");
-      check(options === 'Fornitore (regole ufficiali),Agenzia Rossa,Agenzia Verde,Agenzia Portale Dati,Fornitori diretti', 'regole: scelta tra il fornitore e le affiliazioni', options);
+      check(options === 'Fornitore (regole ufficiali),AGENZIA ROSSA,AGENZIA VERDE,AGENZIA PORTALE Dati,Fornitori diretti', 'regole: scelta tra il fornitore e le affiliazioni', options);
       const top = await p.eval("[__t.field('Regole di'), __t.button('Modifica regole'), document.querySelector('main dl'), __t.button('Modifica dati')].map((x) => x.getBoundingClientRect().top).every((y, i, all) => !i || y > all[i - 1])");
       check(top, 'fornitore: prima di chi sono le regole, poi le regole, poi i dati');
       const inList = () => p.eval("[...document.querySelectorAll('main button[class*=text-left]')].filter((x) => x.innerText.includes('prat.')).length");
       const everyone = await inList();
+      // I filtri dell'elenco stanno chiusi: il pulsante li apre e dice quanti sono in uso
+      const filters = () => p.eval("[document.querySelector('#supplier-filters').hidden, document.querySelector('[aria-controls=supplier-filters]').getAttribute('aria-expanded'), document.querySelector('[aria-controls=supplier-filters]').textContent.trim()].join()");
+      const folded = await filters();
+      await p.click('button', 'Filtri');
+      const unfolded = await filters();
       await p.choose('Agenzia', `a:${agencies[0].id}`);
-      check(await inList() >= 1 && await inList() <= everyone && await p.eval("[...document.querySelectorAll('main button[class*=text-left]')].filter((x) => x.innerText.includes('prat.')).every((x) => x.innerText.includes('Agenzia Rossa') || x.innerText.includes('altre'))"), 'fornitori: filtro per agenzia, con le agenzie in ogni riga', String(await inList()));
+      check(folded === 'true,false,Filtri' && unfolded === 'false,true,Filtri' && await filters() === 'false,true,Filtri (1)', 'fornitori: filtri chiusi finché non servono, con il numero di quelli in uso', [folded, unfolded, await filters()].join(' | '));
+      check(await inList() >= 1 && await inList() <= everyone && await p.eval("[...document.querySelectorAll('main button[class*=text-left]')].filter((x) => x.innerText.includes('prat.')).every((x) => x.innerText.includes('AGENZIA ROSSA') || x.innerText.includes('altre'))"), 'fornitori: filtro per agenzia, con le agenzie in ogni riga', String(await inList()));
       await p.choose('Agenzia', '');
       await p.choose('Regole di', `a:${agencies[0].id}`);
       await p.see('Nessuna differenza: valgono le regole del fornitore.');
       await p.click('button', 'Modifica regole');
-      await p.see('regole di Agenzia Rossa');
+      await p.see('regole di AGENZIA ROSSA');
       await openAll();
       check(await p.eval("__t.field('Età massima del cliente (anni)').value === '60' && !__t.text().includes('Diversa.')"), 'regole di un\'affiliazione: i campi partono dalle generali');
       await p.fill('Età massima del cliente (anni)', '75');
@@ -1544,13 +1552,13 @@ try {
         await p.see(text);
         return p.eval("/60 anni/.test(document.querySelector('dialog[open]').innerText)");
       };
-      const blocked = [await verdict(mandates[0], 'Regole di Agenzia Rossa'), await verdict(mandates[1], 'Regole di Agenzia Verde'), await verdict(null, 'Regole del fornitore')];
+      const blocked = [await verdict(mandates[0], 'Regole di AGENZIA ROSSA'), await verdict(mandates[1], 'Regole di AGENZIA VERDE'), await verdict(null, 'Regole del fornitore')];
       check(blocked.join() === 'false,true,true', 'verifica dalla pratica: regole del mandato scelto, senza mandato le generali', blocked.join());
       await p.choose('Mandato', String(mandates[0].id));
       await outdated('verifica dalla pratica', '/validate-rules/', () => p.click('button', 'Verifica regole'), () => p.choose('Mandato', String(mandates[1].id)), 'Regole di Agenzia');
       // Vede tutti i clienti ma non gestisce i mandati: sul cliente di un altro sceglie tra quelli del suo agente, non tra i propri
       const { role: viewer } = (await A.call('POST', '/api/roles', { name: 'Vede tutti', permissions: ['clients.all'] })).body;
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'vedetutti', password: 'AgenteProva2027', fullName: 'Vede Tutti', roleId: viewer.id });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'vedetutti', password: 'AgenteProva2027', fullName: 'VEDE TUTTI', roleId: viewer.id });
       const V = session(srv.base, 'UiTest/1.0');
       await V.login('vedetutti', 'AgenteProva2027', PASSWORD);
       await V.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agencies[1].id });
@@ -1561,7 +1569,7 @@ try {
       await v.settled();
       const choices = "[...__t.field('Mandato').options].map((o) => o.text).join()";
       const offered = await v.eval(choices);
-      check(offered === 'Nessun mandato,Agenzia Rossa,Agenzia Verde' && await v.eval("__t.field('Mandato').value === ''"), 'cliente di un altro agente: si sceglie tra i mandati del suo agente', offered);
+      check(offered === 'Nessun mandato,AGENZIA ROSSA,AGENZIA VERDE' && await v.eval("__t.field('Mandato').value === ''"), 'cliente di un altro agente: si sceglie tra i mandati del suo agente', offered);
       await v.choose('Fornitore', String(sold.id));
       await v.click('button', 'Verifica regole');
       await v.see('Regole del fornitore');
@@ -1569,25 +1577,25 @@ try {
       const theirs = (await F.call('POST', '/api/contracts', { clientId: old.id, supplierId: sold.id, commodity: 'LUCE', status: 'BOZZA' })).body.contract;
       await v.goto(`${srv.base}/clienti/${old.id}/pratiche?pratica=${theirs.id}`);
       await v.until("__t.field('Mandato')?.options.length > 1", 'mandati della pratica');
-      check(await v.eval(choices) === 'Nessun mandato,Agenzia Rossa,Agenzia Verde', 'pratica di un altro agente: mandati del suo agente', await v.eval(choices));
+      check(await v.eval(choices) === 'Nessun mandato,AGENZIA ROSSA,AGENZIA VERDE', 'pratica di un altro agente: mandati del suo agente', await v.eval(choices));
       await v.goto(`${srv.base}/pratiche`);
       await v.fill('Cerca pratiche', 'ANZIANA');
       await v.until("document.querySelectorAll('main tbody tr').length === 1 && !!__t.css('main tbody input[type=checkbox]')", 'pratica trovata');
       await v.click('css', 'main tbody input[type=checkbox]');
       await v.until("!!__t.field('Mandato a cui collegare')", 'collegamento in blocco');
       const bulk = await v.eval("[...__t.field('Mandato a cui collegare').options].map((o) => o.text).join('|')");
-      check(bulk.includes('Affiliato Prova · Agenzia Rossa|Affiliato Prova · Agenzia Verde') && !(await v.eval("__t.text().includes('Nessun mandato attivo')")), 'collegamento in blocco: mandati di tutti gli agenti, con il nome', bulk);
+      check(bulk.includes('AFFILIATO PROVA · AGENZIA ROSSA|AFFILIATO PROVA · AGENZIA VERDE') && !(await v.eval("__t.text().includes('Nessun mandato attivo')")), 'collegamento in blocco: mandati di tutti gli agenti, con il nome', bulk);
       await F.call('DELETE', `/api/contracts/${theirs.id}`);
       // Verifica prima della firma: stessa scelta, solo perché le regole cambiano
       await p.goto(`${srv.base}/pratiche/verifica?clientId=${old.id}`);
       await p.choose('Fornitore', String(sold.id));
       await p.choose('Agenzia o fornitori diretti', `a:${agencies[0].id}`);
       await p.click('button', 'Verifica');
-      await p.see('Regole di Agenzia Rossa');
+      await p.see('Regole di AGENZIA ROSSA');
       await outdated('verifica prima della firma', '/validate-rules/', () => p.click('button', 'Verifica'), () => p.choose('Agenzia o fornitori diretti', `a:${agencies[1].id}`), 'Regole di Agenzia');
       // Zone proprie: la fonte è quella dell'unica affiliazione con cui vende l'utente, anche se può sceglierne altre
-      const zoned = (await F.call('POST', '/api/suppliers', { name: 'Fornitore Con Zone' })).body.supplier;
-      const blue = (await F.call('POST', '/api/mandates/agencies', { name: 'Agenzia Blu', supplierIds: [zoned.id] })).body.agency;
+      const zoned = (await F.call('POST', '/api/suppliers', { name: 'FORNITORE CON ZONE' })).body.supplier;
+      const blue = (await F.call('POST', '/api/mandates/agencies', { name: 'AGENZIA BLU', supplierIds: [zoned.id] })).body.agency;
       await F.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: blue.id });
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
@@ -1598,7 +1606,7 @@ try {
       const source = () => p.eval("[...document.querySelectorAll('main p')].find((x) => x.textContent.startsWith('Fonte:'))?.textContent.match(/\\w+\\.xlsx/g)?.join() || ''");
       const sources = [await source()];
       await p.click('button', 'Controlla');
-      await p.see('Regole di Agenzia Blu');
+      await p.see('Regole di AGENZIA BLU');
       sources.push(await source());
       await p.choose('Agenzia o fornitori diretti', 'diretti');
       sources.push(await source());
@@ -1653,11 +1661,11 @@ try {
       const { s: S, id: me } = await own('spazi');
       const { s: T, id: other } = await own('spazidue');
       const made = async (who, url, body) => { const r = await who.call('POST', url, body); if (r.status >= 300) throw new Error(`${url}: ${JSON.stringify(r.body)}`); return Object.values(r.body)[0]; };
-      const [uno, due, tre] = [await made(A, '/api/suppliers', { name: 'Spazio Uno' }), await made(A, '/api/suppliers', { name: 'Spazio Due' }), await made(A, '/api/suppliers', { name: 'Spazio Tre' })];
+      const [uno, due, tre] = [await made(A, '/api/suppliers', { name: 'SPAZIO UNO' }), await made(A, '/api/suppliers', { name: 'SPAZIO DUE' }), await made(A, '/api/suppliers', { name: 'SPAZIO TRE' })];
       const [portal, alone] = ['Portale Spazi', 'Portale Spaiato'].map((name) => addDataPortal(DATA, { name }));
-      const nord = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi dal nome davvero molto lungo per la vendita di energia elettrica e gas nelle province del Nord', supplierIds: [uno.id], portalId: portal, email: 'spazi@example.com' });
-      const sud = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi Sud', supplierIds: [uno.id] });
-      const empty = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi Vuota', supplierIds: [uno.id] });
+      const nord = await made(A, '/api/mandates/agencies', { name: 'AGENZIA SPAZI DAL NOME DAVVERO MOLTO LUNGO PER LA VENDITA DI ENERGIA ELETTRICA E GAS NELLE PROVINCE DEL NORD', supplierIds: [uno.id], portalId: portal, email: 'spazi@example.com' });
+      const sud = await made(A, '/api/mandates/agencies', { name: 'AGENZIA SPAZI SUD', supplierIds: [uno.id] });
+      const empty = await made(A, '/api/mandates/agencies', { name: 'AGENZIA SPAZI VUOTA', supplierIds: [uno.id] });
       const mandate = {};
       for (const [k, body] of Object.entries({ nord: { kind: 'AGENZIA', agencyId: nord.id, notes: 'nota riservata' }, sud: { kind: 'AGENZIA', agencyId: sud.id }, due: { kind: 'DIRETTO', supplierId: due.id }, tre: { kind: 'DIRETTO', supplierId: tre.id } })) mandate[k] = (await made(S, '/api/mandates', body)).id;
       await made(T, '/api/mandates', { kind: 'AGENZIA', agencyId: nord.id, codes: [{ code: 'CODICE-ALTRUI' }] });
@@ -1676,7 +1684,7 @@ try {
       const read = await sale(null, uno, 'ATTIVO', 300);
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
-      const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, gestore, tipologia, stato, provvigione, contract_id, first_seen_at, last_seen_at) VALUES (?, ?, ?, 'Spazio Uno', 'Luce', ?, ?, ?, '2026-01-01', '2026-01-01')");
+      const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, gestore, tipologia, stato, provvigione, contract_id, first_seen_at, last_seen_at) VALUES (?, ?, ?, 'SPAZIO UNO', 'Luce', ?, ?, ?, '2026-01-01', '2026-01-01')");
       [[portal, me, 'Pagato', 60.6, linked.id], [portal, me, 'KO', 9.9, null], [portal, me, 'In lavorazione', 0.2, read.id], [alone, me, 'Da fatturare', 5.05, null], [portal, other, 'Pagato', 1000, null]]
         .forEach(([id, who, ...rest], i) => line.run(id, who, `spazi-${i}`, ...rest));
       db.close();
@@ -1725,7 +1733,7 @@ try {
       check(await p.eval("!__t.button('Modifica dati') && !__t.text().includes(\"Dati dell'agenzia\")"), 'fornitori diretti: nessun dato di un\'agenzia da modificare');
       await p.click('link', 'Provvigioni e piani');
       await p.see('Offerta Spaziale');
-      check(await p.eval("__t.text().includes('Spazio Due') && __t.text().includes('Spazio Tre') && !__t.text().includes('Spazio Uno')"), 'spazio: solo i fornitori di quella affiliazione');
+      check(await p.eval("__t.text().includes('SPAZIO DUE') && __t.text().includes('SPAZIO TRE') && !__t.text().includes('SPAZIO UNO')"), 'spazio: solo i fornitori di quella affiliazione');
       // Con un'altra scelta in alto le richieste valgono per lo spazio e la scelta salvata non cambia
       await S.call('PUT', '/api/preferences/scope', { value: `a:${sud.id}` });
       await p.goto(`${srv.base}/fornitori/agenzie/diretti/provvigioni`);
@@ -1734,15 +1742,15 @@ try {
       check(/^diretti(,diretti)*$/.test(await asked('/api/portal/commissions')) && await p.eval("__t.text().includes('Offerta Spaziale')"), 'spazio: le richieste usano la sua affiliazione', await asked('/api/portal/commissions'));
       await p.click('link', 'Fornitori e regole');
       await p.see('Regola del fornitore: 60');
-      await p.click('link', 'Apri le regole di Spazio Tre');
+      await p.click('link', 'Apri le regole di SPAZIO TRE');
       await p.until("__t.field('Regole di')?.value === 'diretti'", 'regole aperte su quella affiliazione');
-      check(await p.eval("location.pathname === '/fornitori' && document.querySelector('main button[aria-current=true]')?.textContent.includes('Spazio Tre') && __t.text().includes('oltre 75 anni') && !__t.text().includes('oltre 60 anni')"), 'spazio: il collegamento apre le regole del fornitore per quella affiliazione');
+      check(await p.eval("location.pathname === '/fornitori' && document.querySelector('main button[aria-current=true]')?.textContent.includes('SPAZIO TRE') && __t.text().includes('oltre 75 anni') && !__t.text().includes('oltre 60 anni')"), 'spazio: il collegamento apre le regole del fornitore per quella affiliazione');
       await p.goto(`${srv.base}/fornitori/agenzie/diretti/documenti`);
       check(/^diretti(,diretti)*$/.test(await asked('/api/modulistica')) && await p.eval("__t.text().includes('Nessun documento')"), 'spazio: documenti della sua affiliazione', await asked('/api/modulistica'));
       const saved = (await S.call('GET', '/api/preferences')).body;
       check(JSON.stringify(saved).includes(`"scope":"a:${sud.id}"`), 'spazio: la scelta salvata non cambia', JSON.stringify(saved).slice(0, 300));
       await p.goto(`${srv.base}/fornitori/agenzie/a:${nord.id}/accesso`);
-      check(await p.eval("__t.text().includes('spazi@example.com') && __t.text().includes('Portale Spazi') && !__t.text().includes('CODICE-ALTRUI') && !__t.text().includes('Prova spazidue')"), 'spazio: contatti e portale, niente degli altri agenti');
+      check(await p.eval("__t.text().includes('SPAZI@EXAMPLE.COM') && __t.text().includes('Portale Spazi') && !__t.text().includes('CODICE-ALTRUI') && !__t.text().includes('PROVA SPAZIDUE')"), 'spazio: contatti e portale, niente degli altri agenti');
       await p.goto(`${srv.base}/fornitori/agenzie/none`);
       check(await p.eval("!!__t.link('Collega le pratiche') && !document.querySelector('.app-topbar [role=navigation], main [role=navigation]')"), 'senza mandato: collegamento per assegnarle, nessuna scheda');
       // In alto è scelta l'agenzia Sud: il collegamento passa a "Senza mandato", altrimenti l'elenco sarebbe vuoto
@@ -1755,7 +1763,7 @@ try {
       check(await p.eval("__t.text().includes('Lo abbina l') && !__t.link('Vai alle agenzie')"), 'portale senza agenzia: chi non può abbinarlo sa a chi rivolgersi');
       // Un'agenzia senza un suo mandato: i dati, che sono di tutti, e niente altro
       await p.goto(`${srv.base}/fornitori/agenzie/a:${empty.id}/regole`);
-      check(await p.eval("document.querySelector('h1').textContent === 'Agenzia Spazi Vuota' && __t.text().includes('Spazio Uno') && __t.text().includes('Nessun mandato e nessuna pratica') && !__t.button('Modifica dati') && !__t.button('Elimina agenzia') && !document.querySelector('.app-topbar [role=navigation], main [role=navigation]') && !__t.text().includes(\"Documenti dell'agenzia\")"), 'agenzia senza un proprio mandato: solo i dati, da leggere');
+      check(await p.eval("document.querySelector('h1').textContent === 'AGENZIA SPAZI VUOTA' && __t.text().includes('SPAZIO UNO') && __t.text().includes('Nessun mandato e nessuna pratica') && !__t.button('Modifica dati') && !__t.button('Elimina agenzia') && !document.querySelector('.app-topbar [role=navigation], main [role=navigation]') && !__t.text().includes(\"Documenti dell'agenzia\")"), 'agenzia senza un proprio mandato: solo i dati, da leggere');
       for (const key of ['a:999999', 'boh', '%25']) {
         await p.goto(`${srv.base}/fornitori/agenzie/${key}/regole`);
         check(await p.eval("__t.text().includes('Agenzia non trovata') && !!__t.link('Tutte le agenzie')"), `spazio non visibile (${key}): messaggio e via d'uscita`);
@@ -1774,10 +1782,10 @@ try {
       // Agenzia → mandato → fornitore: i mandati in vista, i fornitori aprendoli
       const parts = () => p.eval(`[...${block}.querySelectorAll('tbody tr')].map((r) => r.cells[1].innerText.split('\\n')[0].trim() + ' ' + r.cells[3].innerText.split('\\n')[0].replace(/\\s/g, ' '))`);
       const closed = await parts();
-      check(closed.includes('Mandato di Prova spazi 0,10 €') && closed.includes('Diretto Spazio Tre 20,15 €') && !closed.includes('Spazio Uno 0,10 €'), 'Riepilogo: i mandati sotto la loro agenzia', closed.join('; '));
+      check(closed.includes('Mandato di PROVA SPAZI 0,10 €') && closed.includes('Diretto SPAZIO TRE 20,15 €') && !closed.includes('SPAZIO UNO 0,10 €'), 'Riepilogo: i mandati sotto la loro agenzia', closed.join('; '));
       await p.click('button', 'Apri tutto');
       const opened = await parts();
-      check(opened.includes('Spazio Uno 0,10 €') && opened.length > closed.length && await p.eval("!!__t.button('Chiudi tutto')"), 'Riepilogo: i fornitori dentro i mandati', opened.join('; '));
+      check(opened.includes('SPAZIO UNO 0,10 €') && opened.length > closed.length && await p.eval("!!__t.button('Chiudi tutto')"), 'Riepilogo: i fornitori dentro i mandati', opened.join('; '));
       await p.click('button', 'Chiudi tutto');
       check((await parts()).length === 5, 'Riepilogo: chiuse, restano le agenzie');
       // Importi: con una scelta in alto il totale resta quello di tutti, e la pagina lo dice
@@ -1789,7 +1797,7 @@ try {
       // Piani: agenzia e mandato valgono per tutte e due le parti
       const plan = new DatabaseSync(path.join(DATA, 'wattly.db'));
       plan.exec('PRAGMA busy_timeout = 5000;');
-      plan.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, importo, synced_at) VALUES (?, ?, 'Spazio Uno', 'Offerta dal Nord', 50, '2026-01-01')").run(portal, me);
+      plan.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, importo, synced_at) VALUES (?, ?, 'SPAZIO UNO', 'Offerta dal Nord', 50, '2026-01-01')").run(portal, me);
       plan.close();
       await p.goto(`${srv.base}/provvigioni/piani`);
       const plans = () => p.eval("['Offerta Spaziale', 'Offerta dal Nord'].filter((x) => __t.text().includes(x)).join()");
@@ -1804,7 +1812,7 @@ try {
       check([both, ...north, await plans()].join(' | ') === 'Offerta Spaziale,Offerta dal Nord | Offerta dal Nord | 2 | Offerta Spaziale', 'Piani: agenzia e mandato filtrano i piani a mano e quelli del portale', [both, ...north, await plans()].join(' | '));
       await p.choose('Agenzia', '');
       const wide = [];
-      for (const [w, h] of [[375, 780], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) {
+      for (const [w, h] of [[375, 780], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
         await p.size(w, h, 1, w === 375);
         for (const url of ['', `/a:${empty.id}`, ...['provvigioni', 'regole', 'documenti', 'accesso'].map((t) => `/a:${nord.id}/${t}`), '/diretti/provvigioni', '/none', `/p:${alone}`]) {
           await p.goto(`${srv.base}/fornitori/agenzie${url}`);
@@ -1812,7 +1820,7 @@ try {
           if (over > 1) wide.push(`${w} ${url}: ${over}`);
         }
       }
-      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 375, 768, 1024, 1280 e 1440', wide.join('; '));
+      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 375, 768, 1024, 1280, 1440 e 1920', wide.join('; '));
       // Scheda Documenti: un file caricato a mano per un fornitore dell'agenzia si apre in anteprima. Poi si toglie, gli altri gruppi non lo vedono più
       const sheet = new FormData();
       for (const [k, v] of Object.entries({ supplierSlug: uno.slug, category: 'ALTRO' })) sheet.append(k, v);
@@ -1929,7 +1937,7 @@ try {
     }),
 
     group('Selezione delle righe', async () => {
-      const p = await browser.newPage({ width: 1280, height: 900 });
+      const p = await browser.newPage({ width: 1920, height: 1080 });
       await p.signIn(srv.base, 'aspetto', PASSWORD);
       const made = [];
       for (const nome of ['UNO', 'DUE', 'TRE']) made.push((await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SCELTARIGHE', nome, email: `${nome.toLowerCase()}@example.com` })).body.client);
@@ -1964,7 +1972,7 @@ try {
       await p.until(`${bar}?.innerText.includes('1 riga selezionata')`, 'scheda scelta');
       check(await p.eval('document.documentElement.scrollWidth <= innerWidth'), 'telefono: la barra della selezione non allarga la pagina');
       // «Ignora avviso» in blocco: le voci del cliente scelto passano tra le accettate, poi tornano
-      await p.size(1280, 900);
+      await p.size(1920, 1080);
       await p.goto(`${srv.base}/clienti/da-sistemare`);
       const issues = async () => (await A.call('GET', `/api/issues?clientId=${made[2].id}`)).body.issues;
       const mine = "[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('SCELTARIGHE TRE'))";
@@ -1982,7 +1990,7 @@ try {
     group('Azioni in blocco', async () => {
       const B = session(srv.base, 'UiTest/1.0');
       await B.login('admin', PASSWORD);
-      const p = await browser.newPage({ width: 1280, height: 900 });
+      const p = await browser.newPage({ width: 1920, height: 1080 });
       await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
       await p.signIn(srv.base, 'admin', PASSWORD);
       const bar = `document.querySelector('[role=region][aria-label="Righe selezionate"]')`;
@@ -2075,9 +2083,9 @@ try {
     }),
 
     group('Da completare', async () => {
-      const p = await browser.newPage({ width: 1280, height: 900 });
+      const p = await browser.newPage({ width: 1920, height: 1080 });
       // Utente suo: i filtri si ricordano, e altri gruppi aprono la stessa pagina
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'sanare', password: 'AgenteProva2027', fullName: 'Sanare Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'sanare', password: 'AgenteProva2027', fullName: 'SANARE PROVA', roleId: await roleId(A, 'admin') });
       await session(srv.base, 'UiTest/1.0').login('sanare', 'AgenteProva2027', PASSWORD);
       await p.signIn(srv.base, 'sanare', PASSWORD);
       const { client } = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SANARE', nome: 'PROVA', email: 'sanare@example.com' })).body;
@@ -2118,7 +2126,7 @@ try {
     }),
 
     group('Mappa', async () => {
-      const p = await browser.newPage({ width: 1280, height: 900 });
+      const p = await browser.newPage({ width: 1920, height: 1080 });
       await p.signIn(srv.base, 'colori', PASSWORD);
       // Gli altri gruppi aggiungono forniture: contano solo gli indirizzi presenti prima e dopo l'apertura, che la pagina ha di sicuro
       const listed = async () => (await A.call('GET', '/api/map/supplies')).body.places;
@@ -2529,7 +2537,7 @@ try {
       const opened = () => p.eval('window.__opened.join()');
       const fits = () => p.eval("document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1 && (() => { const d = document.querySelector('dialog[open]'); return !d || d.scrollWidth - d.clientWidth <= 1; })()");
       const step = async (what, run) => { try { await run(); } catch (e) { check(false, what, e.message); await p.goto(`${srv.base}/clienti`); } };
-      for (const width of [390, 1280]) {
+      for (const width of [390, 1920]) {
         await p.size(width, width === 390 ? 780 : 850, 1, width === 390);
         await step(`avviso a ${width} px, Chiama`, async () => {
           await open(noConsent);
@@ -2632,7 +2640,7 @@ try {
       check(await says('Ancora nessun evento in cronologia'), 'cronologia vuota: detto');
 
       // La notifica di errore non copre il Salva della scheda, a nessuna larghezza
-      for (const width of [390, 1024, 1280, 1440]) {
+      for (const width of [390, 1024, 1280, 1440, 1920]) {
         await p.size(width, width === 390 ? 780 : 850, 1, width === 390);
         await p.goto(`${srv.base}/clienti/${home.id}`);
         await p.eval('window.__fail = /^PUT .api.clients/; true');
@@ -2658,7 +2666,7 @@ try {
       // Utenti: tutti i pulsanti in vista senza scorrere di lato
       const t = await browser.newPage();
       await t.signIn(srv.base, 'tabella', PASSWORD);
-      for (const width of [1280, 1440]) {
+      for (const width of [1280, 1440, 1920]) {
         await t.size(width, 850);
         await t.goto(`${srv.base}/impostazioni/utenti`);
         await t.until("document.querySelectorAll('main tbody tr').length > 3", 'elenco utenti');
@@ -2672,7 +2680,7 @@ try {
       }
       // Con dati lunghi ma possibili la pagina sta comunque nello schermo: nessuno scorrimento di lato, azioni in vista, testo intero
       const longRole = (await A.call('POST', '/api/roles', { name: 'Responsabile commerciale dell\'area Lombardia orientale', permissions: [] })).body.role;
-      const longName = 'Utente Di Prova Con Un Nome Molto Lungo Per La Tabella Degli Utenti';
+      const longName = 'Utente Di Prova Con Un Nome Molto Lungo Per La Tabella Degli Utenti'.toUpperCase();
       const longMail = 'indirizzo.di.prova.molto.lungo.per.la.tabella.degli.utenti@example.com';
       const long = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'utente.di_prova_con_nome_lungo_0001', password: 'AgenteProva2027', fullName: longName, email: longMail, codiceFiscale: 'RSSMRA80A01F205X', roleId: longRole.id })).body.user;
       const longMandate = (await A.call('POST', '/api/mandates', { userId: long.id, kind: 'DIRETTO', supplierId: suppliers[0].id, codes: [{ code: 'AGENZIA-MANTOVA-000000123456789012' }] })).status;
@@ -2690,7 +2698,7 @@ try {
           const hidden = [...document.querySelectorAll('main button, main select')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || (box && box.contains(b) && r.right > box.getBoundingClientRect().right + 1)); }).length;
           return [hidden, box ? box.scrollWidth - box.clientWidth : 0, document.documentElement.scrollWidth - innerWidth].join();
         })()`);
-      for (const width of [390, 1024, 1280, 1440]) {
+      for (const width of [390, 1024, 1280, 1440, 1920]) {
         await openLong(width);
         const out = await outside();
         check(out === '0,0,0', `utenti a ${width} px con dati lunghi: nessuno scorrimento di lato e comandi in vista`, out);
@@ -2718,12 +2726,12 @@ try {
       check(withPortal === 'true,0,true,0', 'utenti a 1024 px con la colonna Portale: la pagina non scorre di lato e i pulsanti delle righe si raggiungono', withPortal);
       accounts.prepare('DELETE FROM portal_accounts WHERE user_id = ?').run(long.id);
       accounts.close();
-      await t.click('button', 'Altre azioni per Prova fissi');
+      await t.click('button', 'Altre azioni per PROVA FISSI');
       await t.until("!!__t.button('Disattiva')", 'menu aperto');
       check(await t.eval("['Reset password', 'Disattiva', 'Elimina'].every((x) => !!__t.button(x))"), 'utenti: password, disattiva ed elimina in «Altre azioni»');
 
       // Fornitori senza elenco del mandato: se il catalogo non si carica lo si dice
-      const { agency } = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia senza elenco', supplierIds: [] })).body;
+      const { agency } = (await A.call('POST', '/api/mandates/agencies', { name: 'AGENZIA SENZA ELENCO', supplierIds: [] })).body;
       const { mandate } = (await A.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, userId: agentId })).body;
       const m = await controlledPage('fissi');
       await m.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__fail = /^GET .api.suppliers$/' });
@@ -2745,7 +2753,7 @@ try {
       const stranger = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ALTRUI', nome: 'IDA', telefonoFisso: '333.765.4321', pec: 'ripetuta@example.com' })).body.client;
       const notes = "[...document.querySelectorAll('main form [role=status]')].map((e) => e.textContent).filter((t) => t.includes('usato anche')).join(' | ')";
       const wanted = '333 7654321 è usato anche da: GEMELLO UGO e da altri clienti che non puoi vedere.';
-      for (const width of [390, 1280]) {
+      for (const width of [390, 1920]) {
         await p.size(width, width === 390 ? 780 : 850, 1, width === 390);
         await p.goto(`${srv.base}/clienti/${mobile.id}`);
         const got = await p.until(notes, 'avviso dei recapiti', 5000).catch((e) => e.message);
@@ -2759,9 +2767,9 @@ try {
       await p.click('button', 'Salva');
       await p.click('button', 'Salva comunque');
       const after = await p.until(notes, 'avviso dopo il salvataggio', 5000).catch((e) => e.message);
-      check(after === 'ripetuta@example.com è usato anche da altri clienti che non puoi vedere.', 'recapito ripetuto: detto dopo il salvataggio, senza nomi', after);
+      check(after === 'RIPETUTA@EXAMPLE.COM è usato anche da altri clienti che non puoi vedere.', 'recapito ripetuto: detto dopo il salvataggio, senza nomi', after);
       await p.goto(`${srv.base}/clienti/${mobile.id}`);
-      check(await p.until("document.querySelector('main form details.group')?.open && __t.text().includes('ripetuta@example.com è usato')", 'Altri dati aperti', 5000).then(() => true, () => false), 'recapito ripetuto in «Altri dati»: riaprendo la scheda si vede senza aprirli');
+      check(await p.until("document.querySelector('main form details.group')?.open && __t.text().includes('RIPETUTA@EXAMPLE.COM è usato')", 'Altri dati aperti', 5000).then(() => true, () => false), 'recapito ripetuto in «Altri dati»: riaprendo la scheda si vede senza aprirli');
       await A.call('DELETE', `/api/clients/${stranger.id}`);
       await F.call('DELETE', `/api/clients/${twin.id}`);
 
@@ -2794,7 +2802,7 @@ try {
       await p.fill('Note', 'Nota dopo');
       await p.click('button', 'Salva');
       await outcome('Pratica aggiornata.', 'pratica modificata');
-      check((await card()).contracts.length === 1 && (await card()).contracts[0].notes === 'Nota dopo', 'pratica: creata una volta sola e modificata');
+      check((await card()).contracts.length === 1 && (await card()).contracts[0].notes === 'NOTA DOPO', 'pratica: creata una volta sola e modificata');
       await open('utenze');
       await p.click('button', 'Aggiungi fornitura');
       await p.fill('Codice POD / PDR', 'IT001E77778888');
@@ -2849,10 +2857,10 @@ try {
       check((await p.eval(lines)).join() === others.join(), 'da sistemare: aggiornamento non riuscito, l\'elenco resta');
 
       // Utenti: la password provvisoria resta anche se l'elenco non si ricarica
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'smemorato', password: 'AgenteProva2027', fullName: 'Ugo Smemorato' });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'smemorato', password: 'AgenteProva2027', fullName: 'UGO SMEMORATO' });
       await p.goto(`${srv.base}/impostazioni/utenti`);
       await fail('/^GET .api.users$/');
-      await p.click('button', 'Altre azioni per Ugo Smemorato');
+      await p.click('button', 'Altre azioni per UGO SMEMORATO');
       await p.click('button', 'Reset password');
       await p.click('button', 'Conferma');
       const both = (text) => `[...document.querySelectorAll('main [role=alert]')].some((e) => e.textContent.includes('Errore di prova')) && [...document.querySelectorAll('main [role=status]')].some((e) => /${text}/.test(e.textContent))`;
@@ -3068,13 +3076,13 @@ try {
       }
       // Un documento in Modulistica citato come fonte delle regole di un fornitore
       const module = new FormData();
-      for (const [k, v] of Object.entries({ supplierSlug: 'fonte-scarico', supplierLabel: 'Fonte Scarico', category: 'MODULI' })) module.append(k, v);
+      for (const [k, v] of Object.entries({ supplierSlug: 'fonte-scarico', supplierLabel: 'FONTE SCARICO', category: 'MODULI' })) module.append(k, v);
       module.append('file', new Blob(['prova']), 'fonte-scarico.csv');
       check((await A.call('POST', '/api/modulistica/upload', module)).status < 300, 'download: documento in Modulistica');
-      await A.call('POST', '/api/suppliers', { name: 'Fonte Scarico' });
+      await A.call('POST', '/api/suppliers', { name: 'FONTE SCARICO' });
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
-      db.prepare("UPDATE suppliers SET slug = 'fonte-scarico', rules_json = ? WHERE name = 'Fonte Scarico'").run(JSON.stringify({ maxBillAgeMonths: 3, sources: [{ file: 'fonte-scarico.csv', docDate: '2026-12-01', readAt: '2026-12-01' }] }));
+      db.prepare("UPDATE suppliers SET slug = 'fonte-scarico', rules_json = ? WHERE name = 'FONTE SCARICO'").run(JSON.stringify({ maxBillAgeMonths: 3, sources: [{ file: 'fonte-scarico.csv', docDate: '2026-12-01', readAt: '2026-12-01' }] }));
       db.close();
 
       const p = await controlledPage('imprevisti');
@@ -3095,7 +3103,7 @@ try {
       const preview = async () => { await open(`${card}/allegati`)(); await p.click('button', 'Anteprima altro-scarico.pdf'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta'); };
       const moduleRow = () => p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('fonte-scarico.csv')).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Scarica').click()");
       const exportMenu = async (url = '/pratiche') => { await open(url)(); await p.click('button', 'Esporta'); };
-      const rules = async () => { await open('/fornitori')(); await p.click('button', 'Fonte Scarico'); await p.click('button', 'fonte-scarico.csv'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima fonte aperta'); };
+      const rules = async () => { await open('/fornitori')(); await p.click('button', 'FONTE SCARICO'); await p.click('button', 'fonte-scarico.csv'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima fonte aperta'); };
       const downloads = [
         ['riquadro allegati', open(card), press('Scarica documento-scarico.pdf'), 'documento-scarico.pdf'],
         ['riga degli allegati', open(`${card}/allegati`), press('Scarica altro-scarico.pdf'), 'altro-scarico.pdf'],
@@ -3247,7 +3255,7 @@ try {
       await p.settled();
       const firstStepsOverflow = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
       check(firstStepsOverflow <= 1, 'primi passi a 390 px: tabella agenti non allarga la pagina', `${firstStepsOverflow} px`);
-      await p.size(1280, 800, 1, false);
+      await p.size(1920, 1080, 1, false);
       // Dall'utente nuovo alla scheda da consegnare
       await p.goto(`${srv.base}/impostazioni/utenti`);
       await p.click('button', 'Nuovo utente');
@@ -3290,7 +3298,7 @@ try {
       if (before) await q.see('Prossimo:');
       check(true, 'primi passi: in Oggi una riga con il prossimo, da aprire per vederli tutti');
       await q.goto(`${srv.base}/impostazioni/profilo#preferenze`);
-      await q.size(1440, 900, 1, false);
+      await q.size(1920, 1080, 1, false);
       const side = "[...document.querySelectorAll('.app-topbar [role=navigation], main nav, main [role=navigation]')].filter((n) => n.checkVisibility()).map((n) => [...n.querySelectorAll('a')].map((a) => a.innerText.trim()).join())";
       const wideNav = await q.eval(side);
       await q.size(1024, 768, 1, false);
@@ -3316,7 +3324,7 @@ try {
         const far = await browser.newPage();
         await far.cmd('Network.setExtraHTTPHeaders', { headers: { 'X-Forwarded-For': '192.0.2.7' } });
         const places = [];
-        for (const [address, w, h] of [[fresh.base, 1280, 800], [fresh.base, 390, 780], ['http://sito.localhost:3446', 1280, 800]]) {
+        for (const [address, w, h] of [[fresh.base, 1920, 1080], [fresh.base, 390, 780], ['http://sito.localhost:3446', 1920, 1080]]) {
           if (address !== fresh.base) await far.cmd('Network.setExtraHTTPHeaders', { headers: {} });
           await far.size(w, h);
           await far.goto(address);
@@ -3324,7 +3332,7 @@ try {
           places.push(await far.eval(`${FITS} && !document.querySelector('input') && !__t.button('Accedi') && document.body.innerText.includes('http://localhost:3446')`));
         }
         const asked = await far.eval("fetch('/api/auth/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'DaFuori2027', confirm: 'DaFuori2027' }) }).then((r) => r.status)");
-        check(places.every(Boolean) && asked === 403, 'prima password: da un altro PC, a 1280 e 390 px, e da un sito che punta qui si legge solo dove sceglierla; il server rifiuta', `${places} ${asked}`);
+        check(places.every(Boolean) && asked === 403, 'prima password: da un altro PC, a 1920 e 390 px, e da un sito che punta qui si legge solo dove sceglierla; il server rifiuta', `${places} ${asked}`);
         // Un altro sito aperto nel browser di questo PC: la risposta non si legge, ma la richiesta potrebbe arrivare lo stesso
         await far.goto(srv.base);
         for (const type of ['text/plain', 'application/json']) await far.eval(`fetch('${fresh.base}/api/auth/setup', { method: 'POST', mode: '${type === 'text/plain' ? 'no-cors' : 'cors'}', headers: { 'Content-Type': '${type}' }, body: JSON.stringify({ password: 'DaFuori2027', confirm: 'DaFuori2027' }) }).catch(() => 0).then(() => 0)`);
@@ -3447,21 +3455,21 @@ try {
         await p.see('Nessun fornitore inserito.');
         check(await p.eval('location.pathname') === '/fornitori' && (await steps()).includes('Da inserire'), 'base vuota: Fornitori e agenzie si apre dai fornitori, da inserire', await steps());
         await p.click('button', 'Nuovo fornitore');
-        await p.fill('Nome del fornitore', 'Diretto Prova');
+        await p.fill('Nome del fornitore', 'DIRETTO PROVA');
         await p.fill('Referente', 'Rita Prova');
         await p.fill('Email', 'rita@example.com');
         await look('nuovo fornitore');
         await p.click('button', 'Salva fornitore');
         await closed();
-        await p.see('rita@example.com');
+        await p.see('RITA@EXAMPLE.COM');
         check((await steps()).includes('1 inserito'), 'base vuota: fornitore inserito, passo fatto', await steps());
 
         await p.goto(`${empty.base}/fornitori/agenzie`);
         await p.click('button', 'Nuova agenzia');
-        await p.fill('Ragione sociale dell\'agenzia', 'Agenzia Prova');
-        await p.fill('Altro fornitore…', 'Offerto Prova');
+        await p.fill('Ragione sociale dell\'agenzia', 'AGENZIA PROVA');
+        await p.fill('Altro fornitore…', 'OFFERTO PROVA');
         await p.click('button', 'Aggiungi');
-        await p.until("[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('Offerto Prova') && x.querySelector('input').checked)", 'fornitore dell\'agenzia');
+        await p.until("[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('OFFERTO PROVA') && x.querySelector('input').checked)", 'fornitore dell\'agenzia');
         await look('nuova agenzia');
         await p.fill('Sito web', 'www.example.com');
         await p.click('button', 'Salva agenzia');
@@ -3474,26 +3482,26 @@ try {
         const site = await p.eval("(() => { const a = __t.link('https://crm.example.com/entra'); return a && [a.getAttribute('href'), a.target, a.rel].join(' '); })()");
         check(site === 'https://crm.example.com/entra _blank noreferrer', 'agenzia: il sito si apre dall\'elenco in una nuova scheda', site);
         // La pagina dell'agenzia: dati, sito e documenti; chi può la modifica da lì. Si elimina solo senza mandati
-        const agencyRow = "[...document.querySelectorAll('main tbody tr')].find((r) => r.innerText.includes('Agenzia Prova'))";
-        check(await p.eval(`/Offerto Prova/.test(${agencyRow}?.innerText) && /nessun mandato|0 mandati/i.test(${agencyRow}.innerText)`), 'agenzie: l\'elenco dice fornitori e mandati di ognuna', await p.eval(`${agencyRow}?.innerText`));
-        await p.click('link', 'Agenzia Prova');
-        await p.until("document.querySelector('h1')?.textContent === 'Agenzia Prova'", 'pagina dell\'agenzia');
+        const agencyRow = "[...document.querySelectorAll('main tbody tr')].find((r) => r.innerText.includes('AGENZIA PROVA'))";
+        check(await p.eval(`/OFFERTO PROVA/.test(${agencyRow}?.innerText) && /nessun mandato|0 mandati/i.test(${agencyRow}.innerText)`), 'agenzie: l\'elenco dice fornitori e mandati di ognuna', await p.eval(`${agencyRow}?.innerText`));
+        await p.click('link', 'AGENZIA PROVA');
+        await p.until("document.querySelector('h1')?.textContent === 'AGENZIA PROVA'", 'pagina dell\'agenzia');
         await p.click('button', 'Modifica dati');
-        await p.fill('Referente', 'Sara Prova');
+        await p.fill('Referente', 'SARA PROVA');
         await p.fill('Note', 'Nota dell\'agenzia');
         await p.fill('Sito web', 'https://crm.example.com/nuovo');
         await p.click('button', 'Salva agenzia');
         await closed();
-        await p.see('Sara Prova');
-        check(await p.eval("!!__t.link('https://crm.example.com/nuovo') && __t.text().includes(\"Nota dell'agenzia\") && !!__t.button('Elimina agenzia')"), 'agenzia: dati e sito si modificano dalla sua pagina');
-        await E.call('POST', '/api/mandates/agencies', { name: 'Agenzia Di Troppo' });
+        await p.see('SARA PROVA');
+        check(await p.eval("!!__t.link('https://crm.example.com/nuovo') && __t.text().includes(\"NOTA DELL'AGENZIA\") && !!__t.button('Elimina agenzia')"), 'agenzia: dati e sito si modificano dalla sua pagina');
+        await E.call('POST', '/api/mandates/agencies', { name: 'AGENZIA DI TROPPO' });
         await p.goto(`${empty.base}/fornitori/agenzie`);
-        await p.click('link', 'Agenzia Di Troppo');
+        await p.click('link', 'AGENZIA DI TROPPO');
         await p.click('button', 'Elimina agenzia');
         await p.until("!!document.querySelector('dialog[open]')", 'conferma');
         await p.click('button', 'Elimina');
         await p.until("location.pathname === '/fornitori/agenzie' && !__t.text().includes('Di Troppo')", 'elenco senza l\'agenzia eliminata');
-        check((await E.call('GET', '/api/mandates/agencies')).body.agencies.map((a) => a.name).join() === 'Agenzia Prova', 'agenzia: eliminata dalla sua pagina, si torna all\'elenco');
+        check((await E.call('GET', '/api/mandates/agencies')).body.agencies.map((a) => a.name).join() === 'AGENZIA PROVA', 'agenzia: eliminata dalla sua pagina, si torna all\'elenco');
 
         // Gli indirizzi di prima non ci sono più: chi li ha nei preferiti trova una pagina che lo dice, con la strada per Oggi
         const old = [];
@@ -3512,14 +3520,14 @@ try {
         await p.goto(`${empty.base}/fornitori/mandati`);
         await p.click('button', 'Nuovo mandato');
         await p.click('button', 'Diretto');
-        const direct = (await E.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.name === 'Diretto Prova');
+        const direct = (await E.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.name === 'DIRETTO PROVA');
         await p.choose('Fornitore', String(direct.id));
         await look('nuovo mandato');
         await p.click('button', 'Salva mandato');
         await closed();
         const made = (await E.call('GET', '/api/mandates')).body.mandates;
         const agency = (await E.call('GET', '/api/mandates/agencies')).body.agencies[0];
-        check(made.length === 1 && made[0].kind === 'DIRETTO' && agency.suppliers.map((s) => s.name).join() === 'Offerto Prova', 'base vuota: fornitore diretto, agenzia con i suoi fornitori e mandato registrati dalle pagine', JSON.stringify([made, agency]));
+        check(made.length === 1 && made[0].kind === 'DIRETTO' && agency.suppliers.map((s) => s.name).join() === 'OFFERTO PROVA', 'base vuota: fornitore diretto, agenzia con i suoi fornitori e mandato registrati dalle pagine', JSON.stringify([made, agency]));
         check(found.length === 0, 'base vuota: nessuna voce di un portale preciso lungo la strada', found.join('; '));
 
         // Un fornitore aggiunto da un'agenzia si modifica senza perdere ciò che ha
@@ -3536,46 +3544,46 @@ try {
           await p.press('Escape');
           return items;
         };
-        const actions = [await more('Offerto Prova'), await more('Diretto Prova')];
+        const actions = [await more('OFFERTO PROVA'), await more('DIRETTO PROVA')];
         check(actions.join(' ') === 'Unisci a un altro fornitore|Elimina fornitore Unisci a un altro fornitore', 'fornitori: Elimina solo dove si può', actions.join(' '));
-        check(await p.eval("['rita@example.com', 'Nota da tenere', 'Documenti', 'Mandato attivo'].every((x) => __t.text().includes(x)) && ['Modifica regole', 'Modifica dati', 'Carica logo', 'Carica'].every((x) => !!__t.button(x))"), 'fornitore, amministratore: recapiti, documenti e regole in una sola pagina, con tutti i comandi');
+        check(await p.eval("['RITA@EXAMPLE.COM', 'NOTA DA TENERE', 'Documenti', 'Mandato attivo'].every((x) => __t.text().includes(x)) && ['Modifica regole', 'Modifica dati', 'Carica logo', 'Carica'].every((x) => !!__t.button(x))"), 'fornitore, amministratore: recapiti, documenti e regole in una sola pagina, con tutti i comandi');
         await p.click('button', 'Modifica dati');
         await p.fill('Telefono', '3331234567');
         await p.click('button', 'Salva fornitore');
         await closed();
         const kept = (await E.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === direct.id);
-        check(kept.telefono?.includes('3331234567') && kept.notes === 'Nota da tenere' && kept.email === 'rita@example.com', 'fornitori: una modifica lascia il resto com\'è', JSON.stringify(kept));
+        check(kept.telefono?.includes('3331234567') && kept.notes === 'NOTA DA TENERE' && kept.email === 'RITA@EXAMPLE.COM', 'fornitori: una modifica lascia il resto com\'è', JSON.stringify(kept));
 
         // Il fornitore scelto resta nell'indirizzo: ricaricando e tornando indietro si ritrova
         await p.reload();
-        await current('Diretto Prova');
+        await current('DIRETTO PROVA');
         check(await p.eval("location.pathname + location.search") === '/fornitori?supplier=diretto-prova', 'fornitori: ognuno ha il suo indirizzo', await p.eval('location.href'));
         await p.click('link', 'Verifica');
         await p.until("location.pathname === '/pratiche/verifica'", 'verifica');
         await p.click('link', 'Leggi le regole del fornitore');
-        await current('Diretto Prova');
+        await current('DIRETTO PROVA');
         await p.goto(`${empty.base}/fornitori?supplier=offerto-prova`);
-        await current('Offerto Prova');
-        await p.click('button', 'Diretto Prova');
-        await current('Diretto Prova');
+        await current('OFFERTO PROVA');
+        await p.click('button', 'DIRETTO PROVA');
+        await current('DIRETTO PROVA');
         await p.click('link', 'Apri i mandati');
         await p.until("location.pathname === '/fornitori/mandati'", 'mandati');
         await p.eval('history.back()');
-        await current('Diretto Prova');
+        await current('DIRETTO PROVA');
         check(await p.eval('location.search') === '?supplier=diretto-prova', 'fornitori: quello scelto si ritrova tornando indietro', await p.eval('location.href'));
 
         // Un agente aggiunge fornitori e legge tutto, ma non vede pulsanti che non può usare
-        await E.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
+        await E.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', password: 'AgenteProva2027', fullName: 'AGENTE PROVA' });
         await session(empty.base, 'UiTest/1.0').login('agente', 'AgenteProva2027', PASSWORD);
         const q = await browser.newPage();
         await q.signIn(empty.base, 'agente', PASSWORD);
         await q.goto(`${empty.base}/fornitori?supplier=diretto-prova`);
         const commands = "[...document.querySelectorAll('main button')].map((x) => x.getAttribute('aria-label') || x.innerText.trim()).filter((x) => /^(Nuov|Modifica|Altre|Unisci|Elimina|Carica|Cambia|Prendi|Togli|Loghi)/.test(x)).join('|')";
-        check(await q.eval(commands) === 'Nuovo fornitore' && await q.eval("['rita@example.com', 'Nota da tenere', 'Documenti', 'Nessun mandato registrato'].every((x) => __t.text().includes(x)) && __t.text().includes('Nessuna regola registrata')"), 'fornitore, agente: legge recapiti, documenti e regole; può solo aggiungerne', await q.eval(commands));
+        check(await q.eval(commands) === 'Nuovo fornitore' && await q.eval("['RITA@EXAMPLE.COM', 'NOTA DA TENERE', 'Documenti', 'Nessun mandato registrato'].every((x) => __t.text().includes(x)) && __t.text().includes('Nessuna regola registrata')"), 'fornitore, agente: legge recapiti, documenti e regole; può solo aggiungerne', await q.eval(commands));
         await q.goto(`${empty.base}/fornitori/agenzie`);
         check(await q.eval(commands) === 'Nuova agenzia', 'agenzie, agente: può solo aggiungerne', await q.eval(commands));
-        await q.click('link', 'Agenzia Prova');
-        await q.see('Sara Prova');
+        await q.click('link', 'AGENZIA PROVA');
+        await q.see('SARA PROVA');
         check(await q.eval(commands) === '' && await q.eval("!!__t.link('https://crm.example.com/nuovo') && !__t.text().includes(\"Documenti dell'agenzia\")"), 'agenzia di altri, agente: dati e sito da leggere, nessun comando', await q.eval(commands));
 
         // Sul telefono elenco e fornitore uno alla volta; niente scorre di lato, per tutti e due i ruoli
@@ -3583,7 +3591,7 @@ try {
           await page.size(375, 780, 1, true);
           await page.goto(`${empty.base}/fornitori`);
           const list = await page.eval("[!!__t.field('Filtra fornitore...'), [...document.querySelectorAll('main a[href^=\"/pratiche/verifica\"]')].some((x) => x.offsetParent)].join()");
-          await page.click('button', 'Offerto Prova');
+          await page.click('button', 'OFFERTO PROVA');
           await page.until("!!__t.link('Tutti i fornitori') && !__t.field('Filtra fornitore...')", 'fornitore aperto sul telefono');
           const top = await page.eval("document.querySelector('main a[href^=\"/pratiche/verifica\"]').getBoundingClientRect().top");
           const over = [];
@@ -3596,7 +3604,7 @@ try {
           await page.click('link', 'Tutti i fornitori');
           await page.until("location.search === '' && !!__t.field('Filtra fornitore...') && ![...document.querySelectorAll('main a[href^=\"/pratiche/verifica\"]')].some((x) => x.offsetParent)", 'ritorno all\'elenco');
           check(list === 'true,false' && top > 40 && top < 400 && over.length === 0, `fornitori a 375 px, ${who}: prima l'elenco, poi il fornitore scelto, e ritorno`, JSON.stringify([list, top, over]));
-          await page.size(1280, 800);
+          await page.size(1920, 1080);
         }
 
         check(p.errors.length === 0 && q.errors.length === 0, 'da una base vuota: nessun errore JavaScript', p.errors[0] || q.errors[0]);
@@ -3617,37 +3625,37 @@ try {
         await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
         await p.signIn(own.base, 'admin', PASSWORD);
         const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
-        const supplier = (await E.call('POST', '/api/suppliers', { name: 'Fornitore Prova' })).body.supplier;
-        const longName = 'Agenzia dal nome davvero molto lungo per la vendita di energia elettrica e gas naturale nelle province del Nord';
+        const supplier = (await E.call('POST', '/api/suppliers', { name: 'FORNITORE PROVA' })).body.supplier;
+        const longName = 'Agenzia dal nome davvero molto lungo per la vendita di energia elettrica e gas naturale nelle province del Nord'.toUpperCase();
         const agencies = [];
         for (const name of [longName, 'Agenzia Breve']) agencies.push((await E.call('POST', '/api/mandates/agencies', { name, supplierIds: [supplier.id] })).body.agency);
         const mandates = [];
         for (const g of agencies) mandates.push((await E.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: g.id })).body.mandate);
 
         // Fornitore aggiunto da un pannello: l'elenco non si rilegge, ma si vede già scelto e il resto del pannello non si perde
-        const picked = "[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('Aggiunto Uno') && x.querySelector('input')?.checked)";
+        const picked = "[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('AGGIUNTO UNO') && x.querySelector('input')?.checked)";
         await p.goto(`${own.base}/fornitori/agenzie`);
         await p.click('button', 'Nuova agenzia');
-        await p.fill('Ragione sociale dell\'agenzia', 'Agenzia Interrotta');
-        await p.fill('Altro fornitore…', 'Aggiunto Uno');
+        await p.fill('Ragione sociale dell\'agenzia', 'AGENZIA INTERROTTA');
+        await p.fill('Altro fornitore…', 'AGGIUNTO UNO');
         await p.eval('window.__fail = /^GET .api.suppliers$/; true');
         await p.click('button', 'Aggiungi');
         await p.until(picked, 'fornitore aggiunto e scelto nell\'agenzia');
         await p.settled();
-        check(await p.eval(`${picked} && __t.field('Ragione sociale dell\\'agenzia').value === 'Agenzia Interrotta' && __t.field('Altro fornitore…').value === ''`), 'agenzia: fornitore aggiunto già scelto anche se l\'elenco non si rilegge');
+        check(await p.eval(`${picked} && __t.field('Ragione sociale dell\\'agenzia').value === 'AGENZIA INTERROTTA' && __t.field('Altro fornitore…').value === ''`), 'agenzia: fornitore aggiunto già scelto anche se l\'elenco non si rilegge');
         await p.click('button', 'Salva agenzia');
         await closed();
-        const saved = (await E.call('GET', '/api/mandates/agencies')).body.agencies.find((a) => a.name === 'Agenzia Interrotta');
-        check(saved?.suppliers.map((s) => s.name).join() === 'Aggiunto Uno', 'agenzia: salvata con il fornitore aggiunto', JSON.stringify(saved));
+        const saved = (await E.call('GET', '/api/mandates/agencies')).body.agencies.find((a) => a.name === 'AGENZIA INTERROTTA');
+        check(saved?.suppliers.map((s) => s.name).join() === 'AGGIUNTO UNO', 'agenzia: salvata con il fornitore aggiunto', JSON.stringify(saved));
         await p.goto(`${own.base}/fornitori/mandati`);
         await p.click('button', 'Nuovo mandato');
         await p.click('button', 'Diretto');
         await p.fill('Note (provvigioni concordate, referente…)', 'Nota scritta prima');
         await p.click('button', '+ Nuovo');
-        await p.fill('Nome del nuovo fornitore', 'Aggiunto Due');
+        await p.fill('Nome del nuovo fornitore', 'AGGIUNTO DUE');
         await p.eval('window.__fail = /^GET .api.suppliers$/; true');
         await p.click('button', 'Aggiungi');
-        await p.until("__t.field('Fornitore')?.selectedOptions?.[0].text === 'Aggiunto Due'", 'fornitore aggiunto e scelto nel mandato');
+        await p.until("__t.field('Fornitore')?.selectedOptions?.[0].text === 'AGGIUNTO DUE'", 'fornitore aggiunto e scelto nel mandato');
         check(await p.eval("__t.field('Note (provvigioni concordate, referente…)').value === 'Nota scritta prima'"), 'mandato: fornitore aggiunto già scelto, il resto del pannello resta');
         await p.eval('window.__fail = null; true');
         await p.click('button', 'Salva mandato');
@@ -3686,7 +3694,7 @@ try {
           };
         })()` });
         // PDA aperta da una pratica: la sua fornitura è già scelta, l'affiliazione si legge per intero
-        const model = (id, commodities) => ({ id, supplierSlug: supplier.slug, supplierLabel: 'Fornitore Prova', label: `Modulo ${id}`, segment: 'privati', commodities, mode: 'overlay', notes: [], sourceFileName: `${id}.pdf`, available: true });
+        const model = (id, commodities) => ({ id, supplierSlug: supplier.slug, supplierLabel: 'FORNITORE PROVA', label: `Modulo ${id}`, segment: 'privati', commodities, mode: 'overlay', notes: [], sourceFileName: `${id}.pdf`, available: true });
         await answer('/\\/api\\/pda\\/templates$/', `() => (${JSON.stringify({ templates: [model('luce', ['LUCE']), model('gas', ['GAS']), model('dual', ['LUCE', 'GAS'])] })})`);
         await answer('/\\/api\\/pda\\/context\\//', `(x) => ({ ...x, affiliations: ${JSON.stringify({ [supplier.slug]: agencies.map((a) => ({ key: `a:${a.id}`, name: a.name })) })} })`);
         const client = (await E.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'DUE', nome: 'FORNITURE' })).body.client;
@@ -3708,7 +3716,7 @@ try {
         await p.choose('Fornitura luce', 'auto');
         await p.until("__t.field('POD')?.value === 'IT001E11112222'", 'fornitura cambiata a mano');
         check(await p.eval("__t.field('Fornitura luce').value === 'auto'"), 'PDA di una pratica: la fornitura si può cambiare');
-        for (const width of [390, 1024, 1280, 1440]) {
+        for (const width of [390, 1024, 1280, 1440, 1920]) {
           await p.size(width, 800);
           const [whole, wide] = await p.eval(`(() => {
             const line = [...document.querySelectorAll('main p span')].find((x) => x.textContent === ${JSON.stringify(`Della pratica: ${longName}`)});
@@ -3744,7 +3752,7 @@ try {
           await p.click('button', 'Annulla');
           await p.until(`!(${ask})`, 'domanda chiusa');
         };
-        for (const [width, mobile] of [[1280, false], [375, true]]) {
+        for (const [width, mobile] of [[1920, false], [375, true]]) {
           await p.size(width, 800, 1, mobile);
           await p.goto(`${own.base}/pratiche/moduli?clientId=${client.id}&pratica=${power}`);
           await p.until(pdaReady, 'PDA dal suo indirizzo');
@@ -3805,7 +3813,7 @@ try {
 
         // Barra dei passi con gli stati più lunghi: si leggono per intero e la pagina non scorre di lato
         for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'AGENZIA')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
-        const inactive = (await E.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId: readId })).body.agency;
+        const inactive = (await E.call('POST', '/api/mandates/agencies', { name: 'AGENZIA CON PORTALE', portalId: readId })).body.agency;
         await E.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: inactive.id });
         for (const a of (await E.call('GET', '/api/mandates/agencies')).body.agencies) await E.call('PUT', `/api/mandates/agencies/${a.id}`, { active: false });
         const bar = "document.querySelector('nav[aria-label=\"Passi da seguire\"]')";
@@ -3818,7 +3826,7 @@ try {
         for (const [change, agencyStep, status] of states) {
           await answer('/\\/api\\/portal$/', change);
           if (agencyStep === 'Da inserire') for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'DIRETTO')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
-          for (const width of [390, 1024, 1280, 1440]) {
+          for (const width of [390, 1024, 1280, 1440, 1920]) {
             await p.size(width, 800);
             await p.goto(`${own.base}/fornitori/mandati`);
             await p.until(`!!${bar}`, 'barra dei passi');
@@ -3842,7 +3850,7 @@ try {
       fs.mkdirSync(folder, { recursive: true });
       fs.mkdirSync(path.join(dir, 'moduli', 'cartella-vuota'));
       fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo Prova', version: '1.2.3', wattly: '1.0.0', description: 'Fatto per la prova.' }));
-      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }, { slug: 'sparito', name: 'Sparito Prova', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }], portal: { adapter: 'finto-prova', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };");
+      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }, { slug: 'sparito', name: 'SPARITO PROVA', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }], portal: { adapter: 'finto-prova', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };");
       const start = () => startOrderly(dir, 3443, { WATTLY_NO_PRIVATE: '' });
       let own = start();
       try {
@@ -3878,7 +3886,7 @@ try {
         // I suoi portali, con le impostazioni nella scheda
         let M = session(own.base, 'UiTest/1.0');
         await M.login('admin', PASSWORD);
-        await M.call('POST', '/api/mandates/agencies', { name: 'Agenzia Portale' });
+        await M.call('POST', '/api/mandates/agencies', { name: 'AGENZIA PORTALE' });
         const strip = (id) => `(document.querySelector('[data-module="prova"] [data-portal="${id}"]')?.innerText || '')`;
         const portalNow = async (id) => (await M.call('GET', '/api/portal/admin/portals')).body.portals.find((x) => x.id === id);
         const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
@@ -3894,7 +3902,7 @@ try {
         const cards = [await p.eval(strip(full)), await p.eval(strip(bare))];
         check(cards[0].includes('https://portale.example.com') && cards[0].includes('Si aggiorna ogni giorno dalle 06:00') && cards[0].includes('0 agenti collegati') && !cards[0].includes('Indirizzo da inserire') && cards[1].includes('Indirizzo da inserire') && cards.every((x) => x.includes('Non ancora abbinato')),
           'portali nella scheda del modulo: tutti e due, con indirizzo, orario, accessi e quello da completare', JSON.stringify(cards));
-        for (const width of [375, 1280]) {
+        for (const width of [375, 1920]) {
           await p.size(width, 800);
           check(await p.eval('document.documentElement.scrollWidth <= window.innerWidth'), `portali nella scheda del modulo a ${width} px: la pagina non scorre di lato`);
         }
@@ -3910,10 +3918,10 @@ try {
         await p.fill('Pagine report pratiche (separate da virgola)', '/una, /due');
         await p.click('field', 'Tutte le sezioni della modulistica');
         await p.choose('dalle ore', '9');
-        await p.click('field', 'Agenzia Portale');
+        await p.click('field', 'AGENZIA PORTALE');
         await p.click('button', 'Salva portale');
         await closed();
-        await p.until(`${strip(full)}.includes('Agenzie: Agenzia Portale') && ${strip(full)}.includes('dalle 09:00')`, 'scheda aggiornata');
+        await p.until(`${strip(full)}.includes('Agenzie: AGENZIA PORTALE') && ${strip(full)}.includes('dalle 09:00')`, 'scheda aggiornata');
         const [changed, other] = [await portalNow(full), await portalNow(bare)];
         check(!('plansPage' in changed.config) && !('documentSections' in changed.config) && changed.config.contractPages.join() === '/una,/due' && changed.config.loginPath === '/entra' && changed.schedule.hour === 9 && other.schedule.hour === 6,
           'portale: un campo vuotato torna al valore del modulo, l\'ora cambia solo qui', JSON.stringify([changed, other]));
@@ -3941,12 +3949,13 @@ try {
         await p.fill('Età massima', '66');
         await p.click('button', 'Salva regole');
         await p.see('1 voce cambiata a mano');
+        await p.eval("document.querySelector('[data-rules-origin] details').open = true; true");
         check(await p.eval("document.querySelector('[data-rules-origin]').innerText.includes('66') && document.querySelector('[data-rules-origin]').innerText.includes('80') && document.documentElement.scrollWidth <= window.innerWidth"), 'regole: la voce a mano si vede accanto al valore del modulo');
         await p.click('button', 'Usa il valore del modulo: Età massima');
         await p.until("!!document.querySelector('dialog[open]')", 'conferma del ritorno al modulo');
         await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Usa il valore del modulo').click()");
         await p.until("!document.querySelector('[data-rules-origin]')?.innerText.includes('66') && !document.body.innerText.includes('1 voce cambiata a mano')", 'voce tornata al valore del modulo');
-        const listed = "[...document.querySelectorAll('main button')].some((b) => b.textContent.includes('Sparito Prova'))";
+        const listed = "[...document.querySelectorAll('main button')].some((b) => b.textContent.includes('SPARITO PROVA'))";
         check(await p.eval(listed), 'regole: ci sono i fornitori del modulo');
         // Spento: le regole di un fornitore scritto a mano restano, segnate; quello del modulo sparisce
         await p.goto(`${own.base}/impostazioni/moduli`);
@@ -4009,9 +4018,9 @@ try {
 
     group('Aspetto e menu a icone', async () => {
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'icone', password: 'AgenteProva2027', fullName: 'Icone Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'icone', password: 'AgenteProva2027', fullName: 'ICONE PROVA', roleId: await roleId(A, 'admin') });
       await own.login('icone', 'AgenteProva2027', PASSWORD);
-      const p = await browser.newPage({ width: 1280, height: 800 });
+      const p = await browser.newPage({ width: 1920, height: 1080 });
       await p.signIn(srv.base, 'icone', PASSWORD);
       const root = 'document.documentElement.dataset';
       const pick = (text) => p.eval(`[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => (b.getAttribute('aria-label') || b.textContent.trim()) === '${text}').click()`);
@@ -4056,7 +4065,7 @@ try {
     group('Pagina iniziale', async () => {
       // Scelta su un altro PC: vale già al primo accesso da un browser senza copia delle preferenze
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'avvio', password: 'AgenteProva2027', fullName: 'AVVIO PROVA', roleId: await roleId(A, 'admin') });
       await own.login('avvio', 'AgenteProva2027', PASSWORD);
       await own.call('PUT', '/api/preferences/ui.startPage', { value: '/pratiche' });
       const p = await browser.newPage();
@@ -4065,7 +4074,7 @@ try {
       check(true, 'pagina iniziale: vale anche al primo accesso da un altro browser');
       // Una pagina che non c'è più, o che il ruolo non fa vedere: si apre Oggi, senza un errore
       const agent = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'avvioagente', password: 'AgenteProva2027', fullName: 'Avvio Agente' });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'avvioagente', password: 'AgenteProva2027', fullName: 'AVVIO AGENTE' });
       await agent.login('avvioagente', 'AgenteProva2027', PASSWORD);
       const starts = [];
       for (const value of ['/impostazioni/azienda', '/pratiche/contratti']) {
@@ -4146,7 +4155,7 @@ try {
     group('Barra e portali', async () => {
       // Due portali con l'accesso di un utente solo: uno riuscito, uno no
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'portali', password: 'AgenteProva2027', fullName: 'PORTALI PROVA', roleId: await roleId(A, 'admin') });
       await own.login('portali', 'AgenteProva2027', PASSWORD);
       const me = (await own.call('GET', '/api/auth/me')).body.user.id;
       const add = (name, hour) => addDataPortal(DATA, { name, config: { schedule: { enabled: true, hour } } });
@@ -4209,7 +4218,7 @@ try {
       await p.size(375, 700, 1, true);
       await p.goto(srv.base);
       const fits = [];
-      for (const menu of ['Nuovo', 'Avvisi', 'Utente: Portali Prova']) {
+      for (const menu of ['Nuovo', 'Avvisi', 'Utente: PORTALI PROVA']) {
         await p.click('button', menu);
         await p.until(`document.querySelector('.app-topbar [popover]:popover-open')?.getAttribute('aria-label').startsWith(${JSON.stringify(menu)})`, `menu ${menu} su telefono`);
         fits.push(await p.eval("(() => { const r = document.querySelector('.app-topbar [popover]:popover-open').getBoundingClientRect(); return { left: r.left, right: r.right, wide: document.documentElement.scrollWidth, bar: Math.max(...[...document.querySelectorAll('.app-topbar > *, .app-topbar > div > button')].map((e) => e.getBoundingClientRect().right)) }; })()"));
@@ -4262,7 +4271,7 @@ try {
         for (const [username, { sees, modules }] of Object.entries(roles)) {
           const allowed = [...EVERYONE, ...sees];
           const bad = [];
-          for (const [width, mobile] of [[1280, false], [375, true]]) {
+          for (const [width, mobile] of [[1920, false], [375, true]]) {
             const p = await browser.newPage({ width, height: 780, mobile });
             await p.signIn(own.base, username, PASSWORD);
             for (const [page, names] of Object.entries(ALL)) {
@@ -4290,7 +4299,7 @@ try {
         }
 
         // Tutti aperti insieme: nessun identificativo doppio, niente esce di lato
-        const p = await browser.newPage({ width: 1280, height: 800 });
+        const p = await browser.newPage({ width: 1920, height: 1080 });
         await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
         await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: "(() => { const real = window.fetch; window.__asked = []; window.fetch = (url, o) => { window.__asked.push((o?.method || 'GET') + ' ' + String(url?.url || url)); return real(url, o); }; })()" });
         await p.signIn(own.base, 'capo', PASSWORD);
@@ -4299,13 +4308,13 @@ try {
           await p.goto(`${own.base}/impostazioni/${page}`);
           await p.eval("document.querySelectorAll('main section[id] > h2 > button[aria-expanded=false]').forEach((b) => b.click()); true");
           await p.settled();
-          for (const [w, h, m] of [[1280, 800, false], [375, 780, true]]) {
+          for (const [w, h, m] of [[1920, 1080, false], [375, 780, true]]) {
             await p.size(w, h, 1, m);
             await p.settled();
             const now = await p.eval("(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { twice: ids.filter((x, i) => ids.indexOf(x) !== i), wide: document.documentElement.scrollWidth - innerWidth, closed: document.querySelectorAll('main section[id] > h2 > button[aria-expanded=false]').length }; })()");
             if (now.twice.length || now.wide > 1 || now.closed) messy.push(`${page} a ${w} px: ${JSON.stringify(now)}`);
           }
-          await p.size(1280, 800);
+          await p.size(1920, 1080);
         }
         check(messy.length === 0, 'impostazioni: con tutti i riquadri aperti niente esce di lato e nessun identificativo è doppio', messy.join('; '));
 
@@ -4374,7 +4383,7 @@ try {
         check(await value('Copie di sicurezza da tenere') === '21' && await p.eval(marked) === 'copie', 'copie di sicurezza: «Esegui copia ora» non perde le impostazioni non salvate');
 
         // Utenti: quello che cambia in un riquadro si vede negli altri già aperti
-        const added = (await O.call('POST', '/api/users', { profileUnlocked: true, username: 'lascia', password: 'AgenteProva2027', fullName: 'Lascia Prova', roleId: await roleId(O, 'agent') })).body.user;
+        const added = (await O.call('POST', '/api/users', { profileUnlocked: true, username: 'lascia', password: 'AgenteProva2027', fullName: 'LASCIA PROVA', roleId: await roleId(O, 'agent') })).body.user;
         const L = session(own.base, 'UiTest/1.0');
         await L.login('lascia', 'AgenteProva2027', PASSWORD);
         await L.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ORFANO', nome: 'PROVA' });
@@ -4384,11 +4393,25 @@ try {
         await p.click('button', 'Crea ruolo');
         await p.until("[...document.querySelectorAll('#elenco select')].some((x) => [...x.options].some((o) => o.textContent === 'Ruolo Nuovo'))", 'ruolo nuovo nell\'elenco degli utenti');
         check(await p.eval(marked) === '', 'utenti: un ruolo creato si può dare subito dall\'elenco già aperto');
-        await p.click('button', 'Altre azioni per Lascia Prova');
+        await p.click('button', 'Altre azioni per LASCIA PROVA');
         await p.click('button', 'Disattiva');
         await p.click('link', 'Trasferisci i clienti');
         await p.until(`__t.field('Da')?.value === '${added.id}'`, 'agente già scelto');
         check(await p.eval("location.pathname + location.search + location.hash") === `/impostazioni/utenti?da=${added.id}#passaggio`, 'utenti: disattivato chi ha clienti, il collegamento porta al passaggio con l\'agente già scelto, anche se era già aperto');
+        // Scrittura dei campi: tutto maiuscolo finché non si sceglie altro; salvando si riscrive anche ciò che c'è già
+        const written = async (id) => { const x = (await O.call('GET', `/api/clients/${id}`)).body.client; return [x.cognome, x.notes, x.codiceFiscale].join(' | '); };
+        const scritto = (await O.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'de luca', nome: 'anna', codiceFiscale: 'rssmra80a01f205x', cellulare: '3331112222', notes: 'prima frase. seconda frase' })).body.client.id;
+        const cases = [await written(scritto)];
+        for (const next of ['NATURALE', 'MINUSCOLO', 'MAIUSCOLO']) {
+          await p.goto(`${own.base}/impostazioni/azienda#organizzazione`);
+          await p.until("!!__t.field('Scrittura dei campi')", 'impostazione della scrittura');
+          await p.choose('Scrittura dei campi', next);
+          await p.click('button', 'Salva');
+          await p.until(`document.documentElement.dataset.textCase === '${next}'`, `scrittura ${next}`);
+          cases.push(await written(scritto));
+        }
+        check(cases.join(' / ') === 'DE LUCA | PRIMA FRASE. SECONDA FRASE | RSSMRA80A01F205X / De Luca | Prima frase. Seconda frase | RSSMRA80A01F205X / de luca | prima frase. seconda frase | RSSMRA80A01F205X / DE LUCA | PRIMA FRASE. SECONDA FRASE | RSSMRA80A01F205X',
+          'scrittura dei campi: maiuscolo di partenza, naturale e minuscolo dalle impostazioni, codici sempre uguali', cases.join(' / '));
         check(p.errors.every((e) => /Errore di prova|500/.test(e)), 'impostazioni a riquadri: nessun errore JavaScript', p.errors.join('; '));
       } finally {
         own.stop();
@@ -4472,9 +4495,9 @@ try {
       fs.writeFileSync(logoFile, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#0a7"/></svg>');
       await p.goto(`${srv.base}/fornitori`);
       const current = () => p.eval("[...document.querySelectorAll('main button[aria-current=true]')].map((b) => b.textContent).join()");
-      await p.eval("[...document.querySelectorAll('main button')].find((b) => b.textContent.includes('Beta Gas')).click()");
-      await p.until("document.querySelector('main')?.textContent.includes('Beta Gas')", 'fornitore scelto');
-      check((await current()).includes('Beta Gas') && await p.eval("document.querySelectorAll('main button[aria-current]').length === 1"), 'regole: il fornitore scelto è detto ai lettori di schermo', await current());
+      await p.eval("[...document.querySelectorAll('main button')].find((b) => b.textContent.includes('BETA GAS')).click()");
+      await p.until("document.querySelector('main')?.textContent.includes('BETA GAS')", 'fornitore scelto');
+      check((await current()).includes('BETA GAS') && await p.eval("document.querySelectorAll('main button[aria-current]').length === 1"), 'regole: il fornitore scelto è detto ai lettori di schermo', await current());
       await p.upload('main input[type=file][accept*=svg]', [logoFile]);
       await p.until("document.querySelectorAll('main img[src*=\"/api/suppliers/logo/\"]').length >= 2 && [...document.querySelectorAll('main img[src*=\"/api/suppliers/logo/\"]')].some((i) => i.naturalWidth === 80)", 'logo del fornitore');
       await p.click('button', 'Togli il logo');
@@ -4505,7 +4528,7 @@ try {
       check((await events())[0]?.description === 'Richiamare lunedì', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
       // Portali e mandati: la scelta filtra le pagine, si vede e si toglie; il server rifiuta una scelta scritta male
       // «Senza mandato» si può scegliere solo se c'è una pratica senza mandato
-      const loose = (await A.call('POST', '/api/contracts', { clientId: person.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'CHIUSO' })).body.contract;
+      const loose = (await A.call('POST', '/api/contracts', { clientId: person.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'CHIUSO' })).body.contract;
       const offered = (await A.call('GET', '/api/mandates/scope')).body.choices;
       check(offered.length >= 2 && offered.some((x) => x.kind === 'nessuno'), 'selettore: almeno due provenienze nei dati di prova', JSON.stringify(offered));
       const listFor = async (scope) => (await A.call('GET', '/api/contracts', undefined, { 'X-Wattly-Scope': scope })).body.contracts.map((x) => x.id);
@@ -4559,7 +4582,7 @@ try {
       check(await p.eval("document.documentElement.dataset.theme === 'dark'"), 'tema scuro ricordato');
       check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 4).map((r) => r.cells[1].textContent.trim()).join()") === 'Electron,Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
       // Riferimenti: la voce chiesta nell'indirizzo, con i testi ufficiali che si aprono a parte
-      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+      for (const [w, h, m] of [[390, 780, true], [1920, 1080, false]]) {
         await p.size(w, h, 1, m);
         await p.goto(`${srv.base}/impostazioni/informazioni#riferimenti/preavviso-rinnovo`);
         await p.until("!!document.querySelector('#fonte-preavviso-rinnovo[aria-current]')", 'voce dei riferimenti');
@@ -4572,7 +4595,7 @@ try {
         check(page.all && page.seen && page.wide <= 1, `riferimenti: voce in vista e testi ufficiali in un'altra scheda a ${w} px`, JSON.stringify(page));
       }
       // Inglese scelto dal menu utente
-      await p.click('button', 'Utente: Aspetto Prova');
+      await p.click('button', 'Utente: ASPETTO PROVA');
       await p.until("!!document.querySelector('.app-topbar select')", 'menu utente aperto');
       await p.eval("__t.choose(document.querySelector('.app-topbar select'), 'en')");
       await p.until("document.documentElement.lang === 'en' && !!__t.link('Clients')", 'interfaccia in inglese');
@@ -4581,7 +4604,7 @@ try {
       await p.goto(`${srv.base}/impostazioni/profilo#preferenze`);
       await p.click('button', 'Violet');
       await p.until("document.documentElement.dataset.accent === 'violet'", 'colore principale viola');
-      await p.click('button', 'User: Aspetto Prova');
+      await p.click('button', 'User: ASPETTO PROVA');
       await p.click('button', 'Sign out');
       await p.until("!!document.querySelector('canvas') && document.documentElement.dataset.theme === 'dark'", 'pagina di accesso dopo l\'uscita');
       check(await p.eval("document.documentElement.dataset.accent === 'violet'"), 'uscita: la pagina di accesso tiene il colore principale scelto');
@@ -4611,7 +4634,7 @@ try {
     check(await menuCounts(p) === '-,Pratiche KO: 31', 'menu, KO solo dal portale: numero sulla linguetta Pratiche dal portale', await menuCounts(p));
     // Una KO inserita in Wattly, oltre le 30 righe mostrate: conta per il link
     const own = (await K.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'TANTE', nome: 'PROVA' })).body.client;
-    const made = await K.call('POST', '/api/contracts', { clientId: own.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'KO' });
+    const made = await K.call('POST', '/api/contracts', { clientId: own.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'KO' });
     check(made.status < 300, 'pratica KO inserita in Wattly', JSON.stringify(made.body));
     await p.goto(`${srv.base}/`);
     const contractsLink = '/pratiche?status=KO';
@@ -4622,7 +4645,7 @@ try {
 
   // Righe del portale che dopo un cambio di agente possono essere una pratica già in archivio: le segna il modulo, qui sono scritte a mano
   await group('Righe del portale da controllare', async () => {
-    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'subentro', password: 'AgenteProva2027', fullName: 'Agente Subentrato' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'subentro', password: 'AgenteProva2027', fullName: 'AGENTE SUBENTRATO' });
     const N = session(srv.base, 'UiTest/1.0');
     await N.login('subentro', 'AgenteProva2027', PASSWORD);
     const client = (await N.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PASSATO', nome: 'DI MANO' })).body.client;
@@ -4630,14 +4653,14 @@ try {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
     const deals = [];
     for (let i = 0; i < 3; i++) {
-      const { id } = (await N.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'IN_LAVORAZIONE' })).body.contract;
+      const { id } = (await N.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'IN_LAVORAZIONE' })).body.contract;
       db.prepare('UPDATE contracts SET crm_contract_code = ? WHERE id = ?').run(`VECCHIO-${i}`, id);
       db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, gestore, tipologia, stato, pod_pdr, provvigione, check_contract_id, first_seen_at, last_seen_at)
-        VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'subentro'), ?, ?, 'PASSATO DI MANO', 'Alfa Energia', 'Luce', 'Pagato', ?, 10, ?, '2026-12-01', '2026-12-01')`).run(`subentro-${i}`, `NUOVO-${i}`, `IT001E6000000${i}`, id);
+        VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'subentro'), ?, ?, 'PASSATO DI MANO', 'ALFA ENERGIA', 'Luce', 'Pagato', ?, 10, ?, '2026-12-01', '2026-12-01')`).run(`subentro-${i}`, `NUOVO-${i}`, `IT001E6000000${i}`, id);
       deals.push(id);
     }
     const saved = (i) => { const r = db.prepare('SELECT contract_id, check_contract_id, checked_at FROM portal_contracts WHERE line_key = ?').get(`subentro-${i}`); return [r.contract_id, r.check_contract_id, Boolean(r.checked_at)].join(); };
-    const p = await browser.newPage({ width: 1280, height: 800 });
+    const p = await browser.newPage({ width: 1920, height: 1080 });
     await p.signIn(srv.base, 'subentro', PASSWORD);
     await p.goto(`${srv.base}/portali/pratiche`);
     const box = (code) => `[...document.querySelectorAll('main tr, main [role=listitem]')].find((x) => x.textContent.includes('${code}'))`;
@@ -4666,8 +4689,8 @@ try {
     await p.eval("document.querySelectorAll('[role=alert] button, [role=status] button').forEach((b) => b.click())");
     // La stessa pratica nel portale di un altro agente: chi vede tutto la trova segnata, fuori dai numeri dei gruppi e dal loro elenco
     db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, gestore, tipologia, stato, pod_pdr, provvigione, contract_id, client_id, first_seen_at, last_seen_at)
-      VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'tanteko'), 'passata-0', 'PASSATA-0', 'PASSATO DI MANO', 'Alfa Energia', 'Luce', 'Pagato', 'IT001E60000000', 10, ?, ?, '2026-12-01', '2026-12-01')`).run(deals[0], client.id);
-    const all = await browser.newPage({ width: 1280, height: 800 });
+      VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'tanteko'), 'passata-0', 'PASSATA-0', 'PASSATO DI MANO', 'ALFA ENERGIA', 'Luce', 'Pagato', 'IT001E60000000', 10, ?, ?, '2026-12-01', '2026-12-01')`).run(deals[0], client.id);
+    const all = await browser.newPage({ width: 1920, height: 1080 });
     await all.signIn(srv.base, 'admin', PASSWORD);
     await all.goto(`${srv.base}/portali/pratiche`);
     const chip = (text) => all.eval(`Number([...document.querySelectorAll('main button[aria-pressed]')].find((b) => b.textContent.startsWith('${text}'))?.textContent.match(/[0-9]+/)?.[0] ?? -1)`);
@@ -4675,7 +4698,7 @@ try {
     const [leftOut, paidRows] = [await chip('Non contate'), await chip('Pagate')];
     await all.click('button', 'Non contate');
     await all.until(`document.querySelectorAll('main tbody tr').length === ${leftOut} && !!${box('PASSATA-0')}`, 'righe non contate: tante quante ne dice il numero');
-    check(await all.eval(`${box('PASSATA-0')}.textContent.includes('Non contata') && ${box('PASSATA-0')}.textContent.includes('conta quella di Agente Subentrato')`), 'riga non contata: etichetta e motivo', await all.eval(`${box('PASSATA-0')}.textContent`));
+    check(await all.eval(`${box('PASSATA-0')}.textContent.includes('Non contata') && ${box('PASSATA-0')}.textContent.includes('conta quella di AGENTE SUBENTRATO')`), 'riga non contata: etichetta e motivo', await all.eval(`${box('PASSATA-0')}.textContent`));
     await all.click('button', 'Pagate');
     await all.until(`document.querySelectorAll('main tbody tr').length === ${paidRows} && !!${box('NUOVO-0')}`, 'filtro per stato: tante righe quante ne dice il numero');
     check(await all.eval(`!${box('PASSATA-0')}`) && all.errors.length === 0, 'filtro per stato: senza le righe non contate', all.errors[0]);
@@ -4689,7 +4712,7 @@ try {
 
   // Alla fine: aggiunge una riga che chi vede tutto conterebbe tra le KO
   await group('Storni solo sul portale', async () => {
-    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'storni', password: 'AgenteProva2027', fullName: 'Agente Storni' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'storni', password: 'AgenteProva2027', fullName: 'AGENTE STORNI' });
     const S = session(srv.base, 'UiTest/1.0');
     await S.login('storni', 'AgenteProva2027', PASSWORD);
     const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'STORNATA', nome: 'PROVA' })).body.client;
@@ -4699,7 +4722,7 @@ try {
     db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, gestore, tipologia, stato, first_seen_at, last_seen_at, status_changed_at)
       VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'storni'), 'stornata-1', 'RIGA STORNATA', 'Mandante Uno', 'Residenziale', 'Storno', ?, ?, ?)`).run(now, now, now);
     db.close();
-    const p = await browser.newPage({ width: 1280, height: 800 });
+    const p = await browser.newPage({ width: 1920, height: 1080 });
     await p.signIn(srv.base, 'storni', PASSWORD);
     const koRow = "[...document.querySelectorAll('main section')].find((x) => x.querySelector('h2')?.textContent === 'Pratiche KO')?.textContent || ''";
     await p.until(`(${koRow}).includes('RIGA STORNATA')`, 'storno tra le pratiche KO di Oggi');
@@ -4716,7 +4739,7 @@ try {
     await p.click('button', 'Vedi gli storni');
     await p.until(shown, 'filtro KO del portale: lo storno si raggiunge');
     // Con una KO di Wattly il numero porta in Contratti
-    await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'KO' });
+    await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'KO' });
     await p.goto(`${srv.base}/pratiche?status=KO`);
     await p.until("__t.text().includes('1 storno solo sul portale')", 'Contratti: avviso dello storno');
     await p.click('link', 'Vedi gli storni');
@@ -4726,13 +4749,13 @@ try {
 
   // Preavviso di 100 giorni: la scadenza tra 90 è vicina, anche per chi non apre le impostazioni
   await group('Preavviso delle scadenze', async () => {
-    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'preavviso', password: 'AgenteProva2027', fullName: 'Agente Preavviso' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'preavviso', password: 'AgenteProva2027', fullName: 'AGENTE PREAVVISO' });
     const S = session(srv.base, 'UiTest/1.0');
     await S.login('preavviso', 'AgenteProva2027', PASSWORD);
     const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PREAVVISO', nome: 'LUNGO' })).body.client;
     const expiry = localDay(90);
-    const made = await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'ATTIVO', expiryDate: expiry });
-    const p = await browser.newPage({ width: 1280, height: 800 });
+    const made = await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', operationType: 'SWITCH', status: 'ATTIVO', expiryDate: expiry });
+    const p = await browser.newPage({ width: 1920, height: 1080 });
     await p.signIn(srv.base, 'preavviso', PASSWORD);
     const before = (await A.call('GET', '/api/settings')).body;
     const days = before.settings?.expiryWarningDays ?? before.expiryWarningDays;

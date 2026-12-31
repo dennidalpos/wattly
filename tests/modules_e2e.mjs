@@ -103,7 +103,7 @@ async function together() {
     check((await suppliersOf(A)).size === 0 && !fs.existsSync(path.join(DATA, 'moduli', 'node_modules')), 'spenti: nessun fornitore, nessun codice caricato');
 
     // Permessi
-    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', fullName: 'Agente Prova', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', fullName: 'AGENTE PROVA', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
     const G = session(srv.base, 'Agente/1.0');
     await G.login('agente', 'AgenteProva2027', 'AgenteProva2028');
     const denied = [await G.call('GET', '/api/modules'), await turn(G, 'uno', true), await session(srv.base).call('GET', '/api/modules')].map((r) => r.status);
@@ -127,7 +127,7 @@ async function together() {
     let s = await suppliersOf(A);
     const alfa = levelOf(s.get('alfa'), 'uno');
     check(same([...s.keys()].sort((x, y) => x.localeCompare(y)), ['alfa', 'beta', 'comune', 'tolto', 'unito']) && levelOf(s.get('beta'), 'due').rules.maxAgeYears === 75 && !('inventata' in levelOf(s.get('beta'), 'due').rules) && s.get('beta').rules.isActiveMandate === false, 'fornitori dei due moduli insieme, senza le voci che Wattly non conosce');
-    check(s.get('alfa').name === 'Alfa Mia' && s.get('alfa').notes === 'Nota mia' && alfa.rules.maxAgeYears === 70 && alfa.rules.maxBillAgeMonths === 2 && same(alfa.rulesOrigin.changed, { maxAgeYears: 80, maxBillAgeMonths: null }) && alfa.rules.sources[0].docDate === '2026-01-01',
+    check(s.get('alfa').name === 'ALFA MIA' && s.get('alfa').notes === 'NOTA MIA' && alfa.rules.maxAgeYears === 70 && alfa.rules.maxBillAgeMonths === 2 && same(alfa.rulesOrigin.changed, { maxAgeYears: 80, maxBillAgeMonths: null }) && alfa.rules.sources[0].docDate === '2026-01-01',
       'regole già in archivio: le diverse sono cambiate a mano e restano, le uguali sono del modulo', JSON.stringify([alfa.rules, alfa.rulesOrigin]));
     check(levelOf(s.get('comune'), 'uno').rules.maxAgeYears === 81 && s.get('comune').rulesOrigin.moduleId === 'uno', 'moduli senza agenzia: le regole valgono per tutti, del primo acceso', JSON.stringify(s.get('comune').rulesOrigin));
     // Da qui ogni portale ha la sua agenzia: le regole di un modulo valgono solo per lei
@@ -194,7 +194,7 @@ async function together() {
     const files = [await upload(p1), await upload(p2), await upload()];
     check(files[0].body.reader === 'uno' && files[1].body.reader === 'due' && files[2].status === 400 && files[2].body.field === 'portalId', 'file degli stati: letto dal modulo del portale scelto; con due portali si chiede', JSON.stringify(files.map((f) => f.body)));
     const from = async (who) => (await who.call('GET', '/api/io/import/status')).body.affiliations;
-    check(same((await from(A)).map((x) => [x.key[0], x.name, x.portalId]), [['a', 'Portale Due', p2], ['a', 'Portale Uno', p1]]) && same((await from(G)).map((x) => [x.key, x.portalId]), [[`p:${p1}`, p1], [`p:${p2}`, p2]]),
+    check(same((await from(A)).map((x) => [x.key[0], x.name, x.portalId]), [['a', 'PORTALE DUE', p2], ['a', 'PORTALE UNO', p1]]) && same((await from(G)).map((x) => [x.key, x.portalId]), [[`p:${p1}`, p1], [`p:${p2}`, p2]]),
       'file degli stati: con il modulo acceso lo legge lui, anche per chi non ha ancora un mandato', JSON.stringify([await from(A), await from(G)]));
     sql(DATA, (db) => {
       const add = db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, synced_at) VALUES (?, 1, 'Alfa Prova', ?, 'x')");
@@ -275,8 +275,8 @@ async function together() {
     const sources = Object.fromEntries((await from(A)).map((x) => [x.name, x]));
     const generic = new FormData();
     generic.append('file', new Blob(['Codice pratica;Stato\r\nMAI-1;KO']), 'stati.csv');
-    generic.append('affiliation', sources['Portale Uno'].key);
-    check(sources['Portale Uno'].portalId === null && sources['Portale Due'].portalId === p2 && (await A.call('POST', '/api/io/import/status/columns', generic)).body.mapping?.status === 1, 'modulo spento: il file degli stati si legge abbinando le colonne', JSON.stringify(sources));
+    generic.append('affiliation', sources['PORTALE UNO'].key);
+    check(sources['PORTALE UNO'].portalId === null && sources['PORTALE DUE'].portalId === p2 && (await A.call('POST', '/api/io/import/status/columns', generic)).body.mapping?.status === 1, 'modulo spento: il file degli stati si legge abbinando le colonne', JSON.stringify(sources));
     const kept = await A.call('PUT', `/api/portal/admin/portals/${p1}`, { name: 'Portale Uno Bis', baseUrl: 'https://finto-uno.example.com' });
     const stored = sql(DATA, (db) => ({ ...db.prepare('SELECT name, adapter FROM portals WHERE id = ?').get(p1) }));
     check(kept.status === 409 && !(await portals()).some((p) => p.id === p1) && same(stored, { name: 'Portale Uno', adapter: 'finto-uno' }) && await plans() === 'Nascosta uno', 'portale del modulo spento: non si modifica, resta salvato, i suoi piani non si vedono', JSON.stringify([kept.body, stored, await plans()]));
@@ -511,7 +511,7 @@ export default {
       for (const line of file.toString().trim().split('\\n')) {
         const [code, stato, amount] = line.split(';');
         const k = sqlite.prepare('SELECT id FROM contracts WHERE crm_contract_code = ?').get(code);
-        sqlite.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, gestore, stato, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'Gamma Prova', ?, ?, ?, ?) ON CONFLICT(portal_id, user_id, line_key) DO UPDATE SET stato = excluded.stato, provvigione = excluded.provvigione, last_seen_at = excluded.last_seen_at")
+        sqlite.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, gestore, stato, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'GAMMA PROVA', ?, ?, ?, ?) ON CONFLICT(portal_id, user_id, line_key) DO UPDATE SET stato = excluded.stato, provvigione = excluded.provvigione, last_seen_at = excluded.last_seen_at")
           .run(portalId, userId, code, k?.id ?? null, stato, Number(amount), now, now);
       }
       return { rows: 1, changes: [] };
@@ -530,7 +530,7 @@ async function fileAmounts() {
     await srv.ready();
     A = await adminSession(srv.base, 'Importi/1.0');
     await restart(true);
-    const supplierId = (await A.call('POST', '/api/suppliers', { name: 'Gamma Prova' })).body.supplier.id;
+    const supplierId = (await A.call('POST', '/api/suppliers', { name: 'GAMMA PROVA' })).body.supplier.id;
     const read = (await A.call('GET', '/api/portal/admin/portals')).body.portals[0].id;
     const link = addDataPortal(DATA, { name: 'Portale Collegato', adapter: 'solo-link' });
     const agency = async (name, portalId) => (await A.call('POST', '/api/mandates/agencies', { name, portalId })).body.agency.id;
@@ -541,7 +541,7 @@ async function fileAmounts() {
     const [viaRead, viaLink, direct] = [await mandate({ kind: 'AGENZIA', agencyId: north }), await mandate({ kind: 'AGENZIA', agencyId: linked }), await mandate({ kind: 'DIRETTO', supplierId })];
     const client = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'IMPORTI' })).body.client;
     const contract = (code, mandateId, expected) => sql(DATA, (db) => Number(db.prepare(`INSERT INTO contracts (client_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, commodity, status, crm_contract_code, commission_expected, created_at, updated_at)
-      VALUES (?, 1, ?, 'Gamma Prova', ?, 'LUCE', 'IN_LAVORAZIONE', ?, ?, 'x', 'x')`).run(client.id, supplierId, mandateId, code, expected).lastInsertRowid));
+      VALUES (?, 1, ?, 'GAMMA PROVA', ?, 'LUCE', 'IN_LAVORAZIONE', ?, ?, 'x', 'x')`).run(client.id, supplierId, mandateId, code, expected).lastInsertRowid));
     const alone = contract('SOLA', viaRead, 10);
     const lined = contract('RIGA', viaRead, 20);
     contract('LINK', viaLink, 5);
@@ -697,7 +697,7 @@ async function cycle() {
     await restart();
     const s = await suppliersOf(A);
     const [alfa, comune, tolto] = ['alfa', 'comune', 'tolto'].map((k) => s.get(k));
-    const hand = (await A.call('POST', '/api/suppliers', { name: 'A Mano' })).body.supplier;
+    const hand = (await A.call('POST', '/api/suppliers', { name: 'A MANO' })).body.supplier;
     await A.call('PUT', `/api/suppliers/${alfa.id}`, { rulesVersion: alfa.rulesVersion, rules: { ...alfa.rules, maxAgeYears: 66 } });
     const [{ id: portal }] = (await get('/api/portal/admin/portals')).portals;
     await A.call('PUT', `/api/portal/admin/portals/${portal}`, { name: 'Portale Uno', baseUrl: 'https://finto-uno.example.com' });
@@ -714,7 +714,7 @@ async function cycle() {
       for (const [key, state, amount, day] of [['a', 'Pagato', 30, '2026-02-01'], ['b', 'Da fatturare', 7, null], ['c', 'KO', 4, null]]) line.run(portal, key, state, amount, day);
       db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, importo, synced_at) VALUES (?, 1, 'Alfa Prova', 'Offerta', 50, 'x')").run(portal);
       const doc = db.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, portal_id) VALUES (?, ?, 'CTE', ?, 'CTE', '2026-01-01', ?)");
-      return [doc.run('Alfa Prova', 'alfa', 'cte alfa.pdf', portal), doc.run('A Mano', hand.slug, 'cte a mano.pdf', null)].map((r) => Number(r.lastInsertRowid));
+      return [doc.run('ALFA PROVA', 'alfa', 'cte alfa.pdf', portal), doc.run('A MANO', hand.slug, 'cte a mano.pdf', null)].map((r) => Number(r.lastInsertRowid));
     });
     const [on, sums, rest, count] = [await visible(), await totals(), await always(), suppliersInDb()];
     check(on.suppliers.length === 5 && on.portals.length === 1 && on.documents.length === 2 && on.pda.length === 1 && on.plans.length === 1 && sums.t.pagate === 50 && sums.t.daFatturare === 7, 'giro: acceso, ci sono fornitori, portale, CTE, PDA e piani', JSON.stringify([on, sums]));
@@ -722,7 +722,7 @@ async function cycle() {
     await turn(A, 'uno', false);
     await restart();
     const off = await visible();
-    check(same(off.suppliers.map((x) => x.name), ['A Mano']) && !off.portals.length && !off.pda.length && !off.plans.length && same(off.documents.map((x) => x.id), [byHand]) && same(off.agencies.map((a) => [a.name, a.portalId, a.suppliers.map((x) => x.name)]), [['Agenzia Giro', null, ['A Mano']]]),
+    check(same(off.suppliers.map((x) => x.name), ['A MANO']) && !off.portals.length && !off.pda.length && !off.plans.length && same(off.documents.map((x) => x.id), [byHand]) && same(off.agencies.map((a) => [a.name, a.portalId, a.suppliers.map((x) => x.name)]), [['AGENZIA GIRO', null, ['A MANO']]]),
       'giro: spento, resta solo ciò che è inserito a mano', JSON.stringify(off));
     check(!/portal[ei]/i.test(JSON.stringify([off.scope, off.agencies.map((a) => a.portalName), off.mandates.map((m) => m.portalName)])), 'giro: spento, nessuna provenienza nomina il portale', JSON.stringify(off.scope));
     check(same(await totals(), sums) && same(await always(), rest), 'giro: spento, totali, clienti e pratiche uguali', JSON.stringify([await totals(), sums]));
@@ -732,7 +732,7 @@ async function cycle() {
       'modificare il portale': ['PUT', `/api/portal/admin/portals/${portal}`, { name: 'Altro', baseUrl: 'https://altro.example.com' }],
       'cambiare le regole': ['PUT', `/api/suppliers/${alfa.id}`, { rules: { maxAgeYears: 40 } }], 'regole di un\'agenzia': ['PUT', `/api/suppliers/${alfa.id}/affiliations/a:${agency.id}`, { rules: { maxAgeYears: 40 } }],
       'eliminare un fornitore': ['DELETE', `/api/suppliers/${tolto.id}`], 'unire un fornitore': ['POST', `/api/suppliers/${comune.id}/merge-into/${hand.id}`],
-      'rifare un fornitore': ['POST', '/api/suppliers', { name: 'alfa prova' }], 'scaricare una CTE': ['GET', `/api/modulistica/${cte}/download`], 'aprire una CTE': ['GET', `/api/modulistica/${cte}/view`],
+      'rifare un fornitore': ['POST', '/api/suppliers', { name: 'ALFA PROVA' }], 'scaricare una CTE': ['GET', `/api/modulistica/${cte}/download`], 'aprire una CTE': ['GET', `/api/modulistica/${cte}/view`],
       'eliminare una CTE': ['DELETE', `/api/modulistica/${cte}`], 'caricare una CTE': ['POST', '/api/modulistica/upload', form({ supplierSlug: 'alfa', category: 'CTE' }, 'nuova.pdf')],
       'mandato nuovo': ['POST', '/api/mandates', { kind: 'DIRETTO', supplierId: comune.id }], 'pratica nuova': ['POST', '/api/contracts', { clientId: client.id, supplierId: alfa.id, commodity: 'LUCE' }]
     };

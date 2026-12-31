@@ -141,7 +141,7 @@ describe('migrazione database v28 -> v29', () => {
     const now = '2026-12-01T10:00:00.000Z';
     const uid = Number(
       sqlite
-        .prepare("INSERT INTO users (username, email, password_hash, full_name, role, nome, cognome, codice_fiscale, created_at) VALUES ('vecchio', 'vecchio@example.com', 'x', 'Vecchio Utente', 'agent', 'Vecchio', 'Utente', 'RSSMRA80A01F205X', ?)")
+        .prepare("INSERT INTO users (username, email, password_hash, full_name, role, nome, cognome, codice_fiscale, created_at) VALUES ('vecchio', 'vecchio@example.com', 'x', 'VECCHIO UTENTE', 'agent', 'Vecchio', 'Utente', 'RSSMRA80A01F205X', ?)")
         .run(now).lastInsertRowid
     );
     // Simula un DB arrivato solo alla 28: le colonne nuove sono null e db_version non ha 29
@@ -149,8 +149,8 @@ describe('migrazione database v28 -> v29', () => {
     applyVersionedMigrations();
 
     const row = sqlite.prepare('SELECT full_name, nome, cognome, codice_fiscale, agent_figure, work_methods_json FROM users WHERE id = ?').get(uid) as Record<string, unknown>;
-    assert.equal(row.full_name, 'Vecchio Utente');
-    assert.equal(row.nome, 'Vecchio');
+    assert.equal(row.full_name, 'VECCHIO UTENTE');
+    assert.equal(row.nome, 'VECCHIO');
     assert.equal(row.codice_fiscale, 'RSSMRA80A01F205X');
     assert.equal(row.agent_figure, null);
     assert.equal(row.work_methods_json, null);

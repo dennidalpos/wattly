@@ -86,8 +86,8 @@ try {
   await user('ufficio', 'backoffice');
   const made = async (who, url, body) => { const r = await who.call('POST', url, body); if (r.status >= 300) throw new Error(`${url}: ${r.status} ${JSON.stringify(r.body)}`); return Object.values(r.body)[0]; };
 
-  const supplier = await made(A, '/api/suppliers', { name: 'Alfa Prova' });
-  const agency = await made(A, '/api/mandates/agencies', { name: 'Agenzia Prova', portalId: portal, supplierIds: [supplier.id] });
+  const supplier = await made(A, '/api/suppliers', { name: 'ALFA PROVA' });
+  const agency = await made(A, '/api/mandates/agencies', { name: 'AGENZIA PROVA', portalId: portal, supplierIds: [supplier.id] });
   // L'accesso salvato di uno solo: agli altri Oggi chiedeva di collegare il proprio. L'agenzia c'è già: senza, prenderebbe il nome del portale
   check((await A.call('PUT', `/api/portal/${portal}/account`, { username: 'prova', password: 'PasswordDiProva1' })).status === 200, 'accesso al portale salvato');
   const mandate = await made(G, '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, codes: [{ code: 'A1' }] });
@@ -99,14 +99,14 @@ try {
   sql((db) => {
     const now = new Date().toISOString();
     const row = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, data_contratto, ragione_sociale, gestore, tipologia, stato, provvigione, data_pagamento, contract_id, client_id, first_seen_at, last_seen_at, status_changed_at, previous_stato)
-      VALUES (?, ?, ?, ?, ?, 'PROVA UNO', 'Alfa Prova', 'Luce', ?, ?, ?, ?, ?, ?, ?, ?, 'In lavorazione')`);
+      VALUES (?, ?, ?, ?, ?, 'PROVA UNO', 'ALFA PROVA', 'Luce', ?, ?, ?, ?, ?, ?, ?, ?, 'In lavorazione')`);
     [['KO', 12, null, linked.id], ['KO', 5, null, null], ['Pagato', 40, localDay(), null], ['Stornato', 8, localDay(), null], ['Stato mai visto', 3, null, null]]
       .forEach(([state, amount, paid, ct], i) => row.run(portal, agent, `riga-${i}`, `PRV-${i}`, localDay(), state, amount, paid, ct, ct ? client.id : null, now, now, now));
-    db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, tipologia, offerta, importo, synced_at) VALUES (?, ?, 'Alfa Prova', 'Luce', 'Offerta letta', 50, ?)").run(portal, agent, now);
-    db.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, expiry_date, portal_id) VALUES ('Alfa Prova', ?, 'CTE', 'cte letta.pdf', 'CTE', ?, ?, ?)").run(supplier.slug, now, localDay(5), portal);
+    db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, tipologia, offerta, importo, synced_at) VALUES (?, ?, 'ALFA PROVA', 'Luce', 'Offerta letta', 50, ?)").run(portal, agent, now);
+    db.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, expiry_date, portal_id) VALUES ('ALFA PROVA', ?, 'CTE', 'cte letta.pdf', 'CTE', ?, ?, ?)").run(supplier.slug, now, localDay(5), portal);
     // Cronologia come la scrive un modulo mentre legge
     const event = db.prepare("INSERT INTO timeline_events (client_id, contract_id, event_date, event_type, title, created_at) VALUES (?, ?, ?, 'CONTRATTO', ?, ?)");
-    for (const title of ['Portale: In lavorazione → KO', 'Pratica dal portale: Alfa Prova']) event.run(client.id, linked.id, localDay(), title, now);
+    for (const title of ['Portale: In lavorazione → KO', 'Pratica dal portale: ALFA PROVA']) event.run(client.id, linked.id, localDay(), title, now);
   });
   const pages = [...WITHOUT, ...['', '/utenze', '/pratiche', '/cronologia', '/allegati'].map((t) => `/clienti/${client.id}${t}`),
     ...[`a:${agency.id}`, 'diretti', 'none'].flatMap((k) => ['', '/regole', '/documenti', '/provvigioni', '/accesso'].map((t) => `/fornitori/agenzie/${k}${t}`))];

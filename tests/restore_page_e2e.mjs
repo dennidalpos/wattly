@@ -36,10 +36,10 @@ try {
   await until('server acceso', health);
   const A = await adminSession(base, 'Ripristino/1.0');
   const client = (name) => A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: name });
-  await A.call('POST', '/api/users', { username: 'agente', fullName: 'Prova Agente', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
+  await A.call('POST', '/api/users', { username: 'agente', fullName: 'PROVA AGENTE', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
   await session(base, 'Ripristino/1.0').login('agente', 'AgenteProva2027', 'AgenteProva2028');
   const permissions = (await A.call('GET', '/api/roles')).body.permissions.map((p) => p.key);
-  await A.call('POST', '/api/users', { username: 'delegato', fullName: 'Prova Delegato', password: 'AgenteProva2027', roleId: (await A.call('POST', '/api/roles', { name: 'Tutto tranne il ruolo', permissions })).body.role.id });
+  await A.call('POST', '/api/users', { username: 'delegato', fullName: 'PROVA DELEGATO', password: 'AgenteProva2027', roleId: (await A.call('POST', '/api/roles', { name: 'Tutto tranne il ruolo', permissions })).body.role.id });
   await session(base, 'Ripristino/1.0').login('delegato', 'AgenteProva2027', 'AgenteProva2028');
   await client('CLIENTE DELLA COPIA');
   // Avvisi email accesi, e un portale letto da un modulo: dopo il ripristino stanno fermi, e le loro pagine lo dicono

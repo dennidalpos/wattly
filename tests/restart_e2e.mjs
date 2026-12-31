@@ -155,7 +155,7 @@ async function common(w, { closeIt, second }) {
   const found = await A.call('GET', '/api/clients');
   check(me.status === 200 && JSON.stringify(found.body).includes('PROVA RIAVVIO'), 'stessa sessione e stessi dati', me.status);
   const audit = (await A.call('GET', '/api/audit?q=restart')).body.rows;
-  check(audit.length === 1 && audit[0].status === 200 && audit[0].userName === 'Amministratore', 'il riavvio è nel registro delle attività', JSON.stringify(audit));
+  check(audit.length === 1 && audit[0].status === 200 && audit[0].userName === 'AMMINISTRATORE', 'il riavvio è nel registro delle attività', JSON.stringify(audit));
   check(/Riavvio chiesto/.test(w.log()) && /Riavvio chiesto/.test(w.out) && /Wattly (riparte|is restarting)/.test(w.out), 'il riavvio è nel registro del server e nella finestra');
 
   // Ancora, subito dopo

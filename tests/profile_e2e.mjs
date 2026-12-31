@@ -53,7 +53,7 @@ try {
   await page.see('La password del file è sbagliata');
   await type(FILE_FIELD, ' Finestra-Verde-88 ');
   await page.click('button', 'Apri il file');
-  await page.see('Profilo originale: Prova anna');
+  await page.see('Profilo originale: PROVA ANNA');
   check(await page.eval("document.querySelector('input[name=\"profile-mode\"]').checked"), 'propone la stessa persona, che c\'è già');
   await page.eval("document.querySelectorAll('input[name=\"profile-mode\"]')[1].click()");
   await page.see('Ruolo: Agente');
@@ -70,7 +70,7 @@ try {
   await page.until("__t.text().includes('Password errata')", 'testo "Password errata"', 20000);
   await type(CONFIRM, PASSWORD);
   await page.click('button', 'Ripristina profilo');
-  await page.until("__t.text().includes('Nuovo utente «Prova anna» creato e profilo ripristinato.')", 'ripristino completato', 20000);
+  await page.until("__t.text().includes('Nuovo utente «PROVA ANNA» creato e profilo ripristinato.')", 'ripristino completato', 20000);
   const users = (await A.call('GET', '/api/users')).body.users;
   const copy = users.find((u) => u.username === 'anna.copia');
   check(copy?.role === 'agent' && copy.clients === 1 && users.find((u) => u.username === 'anna').clients === 1 && users.find((u) => u.username === 'admin').clients === 0, 'ripristinato su un utente nuovo, dopo una password sbagliata', JSON.stringify(copy));

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DATA_DIR, db, sqlite } from './connection.js';
 import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
+import { enforceTextCase } from './text-case.js';
 import { applyVersionedMigrations, checkSchema, currentVersion, LATEST_VERSION, readDatabaseState, StartupStop } from './versions.js';
 import { activeModules } from '../plugins/index.js';
 import { loadModules } from '../plugins/loader.js';
@@ -96,6 +97,8 @@ export async function initDatabase(): Promise<void> {
   const found = protectData();
   sqlite.exec('PRAGMA journal_mode = WAL;');
   updateDatabase(found);
+  const changed = enforceTextCase(() => console.log(`[Database] Scrittura dei campi: copia dei dati di prima in ${copyBeforeUpdate(LATEST_VERSION)}`));
+  if (changed) console.log(`[Database] Scrittura dei campi: ${changed} righe corrette`);
   const now = new Date().toISOString();
 
   // An import or a removal of a module interrupted by the end of the program is finished or undone before its folder is read

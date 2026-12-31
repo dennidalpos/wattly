@@ -45,7 +45,7 @@ try {
   await srv.ready();
   const A = await adminSession(srv.base);
   browser = await openBrowser();
-  const p = await browser.newPage({ width: 1280, height: 800 });
+  const p = await browser.newPage({ width: 1920, height: 1080 });
   const motion = (value) => p.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
   const remember = (choice, still = false) => p.eval(`localStorage.setItem('ui.loginScene', '${JSON.stringify({ choice, still })}'); true`);
   const scene = () => p.eval("document.querySelector('canvas').dataset.scene");

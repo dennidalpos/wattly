@@ -4,6 +4,7 @@
  * With the module off its row stays, and so do the rules of its agency.
  * `suppliers.module_id` = the supplier itself is the module's, so it is hidden with it (`module-scope.ts`): one added by hand only gets the rules.
  */
+import { styled } from '../../db/text-case.js';
 import { inTransaction, sqlite } from '../../db/connection.js';
 import { adoptZones, placeHandChanges, returnToModule } from '../../db/rule-levels.js';
 import type { ActiveModule } from '../../plugins/index.js';
@@ -70,7 +71,7 @@ export function applyModuleRules(modules: ActiveModule[]): void {
           // Eliminato o unito a un altro dall'utente: non torna a ogni avvio
           if (removed.get(s.slug)) continue;
           const info = sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, module_id, updated_at) VALUES (?, ?, ?, 99, 0, ?, NULL, ?, ?)`)
-            .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), m.id, now);
+            .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ slug: s.slug, name: styled('NOME', s.name), priorityRank: 99, isActiveMandate: false }), m.id, now);
           saveModuleRules(Number(info.lastInsertRowid), m.id, module);
           continue;
         }

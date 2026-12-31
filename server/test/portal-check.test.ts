@@ -287,7 +287,7 @@ test('elenco: numero, filtro e pratica indicata, senza dire a un agente di un cl
   assert.deepEqual(await seen('prima'), [0, []]);
   const { body } = await call('dopo', '/portal/contracts');
   const shown = body.rows.find((r: any) => r.id === row);
-  assert.deepEqual([shown.checkContractId, shown.checkCode, shown.checkClient, shown.checkAgent], [mine, 'VECCHIO-1', 'CLIENTE PROVA', 'dopo']);
+  assert.deepEqual([shown.checkContractId, shown.checkCode, shown.checkClient, shown.checkAgent], [mine, 'VECCHIO-1', 'CLIENTE PROVA', 'DOPO']);
   assert.ok(!JSON.stringify(body).includes('SEGRETO') && body.rows.find((r: any) => r.id === other).checkContractId === null);
   // La risposta non distingue la pratica che non può vedere da una riga già decisa
   for (const same of [true, false]) assert.deepEqual([(await answer('dopo', other, same)).status, rowOf(other).check_contract_id], [409, hidden]);

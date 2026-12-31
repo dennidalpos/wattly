@@ -64,7 +64,7 @@ try {
   await dip.login('dip.comp', 'Provvisoria1', 'DipComp2029!');
 
   // Supplier, mandate, client & contract for Anna
-  const supRes = await A.call('POST', '/api/suppliers', { name: 'Fornitore Compensi' });
+  const supRes = await A.call('POST', '/api/suppliers', { name: 'FORNITORE COMPENSI' });
   check(supRes.status === 201 || supRes.status === 200, 'creazione fornitore', JSON.stringify(supRes.body));
   const supId = supRes.body.supplier?.id ?? supRes.body.id;
   const mandateRes = await anna.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: supId, startDate: '2026-01-01', status: 'ATTIVO' });
@@ -94,7 +94,7 @@ try {
   // CRUD
   const created = await anna.call('POST', '/api/earnings', {
     mandateId,
-    principalName: 'Fornitore Compensi',
+    principalName: 'FORNITORE COMPENSI',
     docType: 'FATTURA',
     docNumber: 'FT-2026-01',
     docDate: '2026-02-20',
@@ -111,12 +111,12 @@ try {
   const entryId = created.body.entry.id;
 
   const updated = await anna.call('PUT', `/api/earnings/${entryId}`, { notes: 'Nota aggiornata' });
-  check(updated.status === 200 && updated.body.entry.notes === 'Nota aggiornata', 'PUT /api/earnings aggiornato');
+  check(updated.status === 200 && updated.body.entry.notes === 'NOTA AGGIORNATA', 'PUT /api/earnings aggiornato');
 
   // Uncollected entry excluded from 2026 totals
   const unpaid = await anna.call('POST', '/api/earnings', {
     mandateId,
-    principalName: 'Fornitore Compensi',
+    principalName: 'FORNITORE COMPENSI',
     docType: 'FATTURA',
     docNumber: 'FT-2026-02',
     docDate: '2026-03-10',

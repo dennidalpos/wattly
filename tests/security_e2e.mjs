@@ -86,7 +86,7 @@ try {
   check(img.width === 96 && img.height === 160 && top[2] > 200 && top[0] < 50 && bottom[0] > 200 && bottom[2] < 50, 'foto HEIC: colori giusti e già girata', `${img.width}x${img.height} ${top} ${bottom}`);
   const original = await A.call('GET', `/api/media/${heic.id}/download`);
   check(original.body.equals(photo) && fs.readFileSync(stored).equals(photo) && fs.readdirSync(path.dirname(stored)).filter((f) => /citt/.test(f)).length === 1, 'foto HEIC: originale intatto e scaricabile, nessuna copia salvata');
-  await A.call('POST', '/api/users', { username: 'altroagente', fullName: 'Altro Agente', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'altroagente', fullName: 'ALTRO AGENTE', password: 'Provvisoria1' });
   const other2 = session(srv.base, 'SecTest/1.0');
   await other2.login('altroagente', 'Provvisoria1', 'AgenteProva2027');
   for (const what of ['view', 'preview']) check((await other2.call('GET', `/api/media/${heic.id}/${what}`)).status === 403, `foto HEIC di un altro agente: ${what} negato`);
@@ -163,7 +163,7 @@ try {
   const mapSearch = await A.call('POST', '/api/map/locate', { address: '' });
   check(mapSearch.status === 400 && !(await A.call('GET', '/api/audit')).body.rows.some((r) => r.path.startsWith('/api/map')), 'registro: le ricerche sulla mappa non compaiono', String(mapSearch.status));
   const log = (await A.call('GET', '/api/audit')).body.rows;
-  check(log.some((r) => r.path === '/api/media/upload' && r.userName === 'Amministratore'), 'registro: caricamenti con utente');
+  check(log.some((r) => r.path === '/api/media/upload' && r.userName === 'AMMINISTRATORE'), 'registro: caricamenti con utente');
   check(log.some((r) => r.path === '/api/auth/login' && r.userName === 'admin'), 'registro: accesso con nome usato');
   // Lo stesso indirizzo scritto in altri modi: il server risponde, quindi la riga e il nome ci devono essere
   const rawLogin = (target, login) => new Promise((resolve, reject) => {
@@ -182,7 +182,7 @@ try {
   const rows = (await A.call('GET', '/api/audit?limit=500')).body.rows;
   const lost = Object.keys(spelled).filter((name) => !rows.some((r) => r.userName === name && r.status === 401));
   check(answers.join() === '401,401,401,401' && lost.length === 0, 'registro: accesso scritto e con il nome, comunque sia scritto l\'indirizzo', `${answers} mancano: ${lost}`);
-  check(written.status === 201 && rows.some((r) => r.path === '/API/clients' && r.userName === 'Amministratore'), 'registro: una modifica a /API/ lascia la sua riga', String(written.status));
+  check(written.status === 201 && rows.some((r) => r.path === '/API/clients' && r.userName === 'AMMINISTRATORE'), 'registro: una modifica a /API/ lascia la sua riga', String(written.status));
   check(!rows.some((r) => /^\/api\/(map|preferences)/i.test(r.path)), 'registro: mappa e preferenze restano fuori anche in maiuscolo');
   // Filtro per giorno: vale il giorno del PC, non quello UTC (in Italia mezzanotte e mezza è ancora ieri per UTC)
   const now = new Date();
@@ -245,7 +245,7 @@ try {
   // La cartella la cambia solo il ruolo Amministratore: chi ha gli altri permessi la vede e salva il resto
   const permissions = (await A.call('GET', '/api/roles')).body.permissions.map((p) => p.key);
   const delegated = (await A.call('POST', '/api/roles', { name: 'Tutto tranne il ruolo', permissions })).body.role.id;
-  await A.call('POST', '/api/users', { username: 'delegato', fullName: 'Prova Delegato', password: 'Provvisoria1', roleId: delegated });
+  await A.call('POST', '/api/users', { username: 'delegato', fullName: 'PROVA DELEGATO', password: 'Provvisoria1', roleId: delegated });
   const D = session(srv.base, 'SecTest/1.0');
   await D.login('delegato', 'Provvisoria1', 'DelegatoProva2027');
   const settingsNow = async () => (await A.call('GET', '/api/settings')).body.settings;
@@ -259,7 +259,7 @@ try {
   await A.call('PUT', '/api/settings', { backupKeep: 2, backupHour: 13 });
   // Con il solo permesso delle copie: legge e salva le loro impostazioni tranne la cartella, e nessun'altra
   const onlyCopies = (await A.call('POST', '/api/roles', { name: 'Solo copie', permissions: ['backup.manage'] })).body.role.id;
-  await A.call('POST', '/api/users', { username: 'copie', fullName: 'Prova Copie', password: 'Provvisoria1', roleId: onlyCopies });
+  await A.call('POST', '/api/users', { username: 'copie', fullName: 'PROVA COPIE', password: 'Provvisoria1', roleId: onlyCopies });
   const K = session(srv.base, 'SecTest/1.0');
   await K.login('copie', 'Provvisoria1', 'CopieProva2027');
   const read = (await K.call('GET', '/api/settings')).body.settings;
@@ -315,7 +315,7 @@ try {
   check((process.platform !== 'win32' || held) && !copy() && alive, 'copia in uso dopo lo scaricamento interrotto: eliminata quando si libera, server acceso', `in uso ${held}, rimasta ${copy() || 'nessuna'}, server ${alive}`);
   run('DROP TABLE peso_prova');
   // Impostazioni del backup nascoste agli agenti
-  await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'AGENTE SEC', password: 'Provvisoria1' });
   const G = session(srv.base, 'SecTest/1.0');
   await G.login('agentesec', 'Provvisoria1', 'AgenteSec2027');
   const gs = (await G.call('GET', '/api/settings')).body.settings;
@@ -360,7 +360,7 @@ try {
 
   // Tentativi di indovinare una password: un conto solo per la persona, comunque scriva chi è, senza dire quali nomi esistono
   {
-    await A.call('POST', '/api/users', { username: 'duenomi', email: 'due.nomi@example.com', fullName: 'Due Nomi', password: 'Provvisoria1' });
+    await A.call('POST', '/api/users', { username: 'duenomi', email: 'due.nomi@example.com', fullName: 'DUE NOMI', password: 'Provvisoria1' });
     const attempt = async (login, password) => { const r = await session(srv.base, 'SecTest/1.0').call('POST', '/api/auth/login', { login, password }); return `${r.status} ${r.body.error ?? ''}`; };
     // Chi sbaglia e poi entra riparte da zero, con tutti e due i nomi
     const reset = [];
@@ -379,7 +379,7 @@ try {
     check(JSON.stringify(real) === JSON.stringify(invented), 'le risposte sono le stesse di una persona che non esiste', invented.join(' | '));
     check((await attempt('admin', 'AdminProva2027')).startsWith('200'), 'gli altri, dallo stesso indirizzo, entrano');
     // Da una sessione lasciata aperta: il cambio della password non è un modo per provarle tutte
-    await A.call('POST', '/api/users', { username: 'cambiapassword', fullName: 'Cambia Password', password: 'Provvisoria1' });
+    await A.call('POST', '/api/users', { username: 'cambiapassword', fullName: 'CAMBIA PASSWORD', password: 'Provvisoria1' });
     const S = session(srv.base, 'SecTest/1.0');
     await S.login('cambiapassword', 'Provvisoria1');
     const change = async (currentPassword) => (await S.call('POST', '/api/auth/change-password', { currentPassword, newPassword: 'CambiataProva2027' })).status;

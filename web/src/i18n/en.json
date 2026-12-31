@@ -46,7 +46,6 @@
   "Scheda sintetica": "Offer summary sheet",
   "Scheda sintetica consegnata il": "Summary sheet given on",
   "Copia del contratto consegnata il": "Contract copy given on",
-  "La Scheda sintetica si consegna prima di concludere il contratto; al cliente domestico va data una copia del contratto firmato. L'obbligo è di chi vende: Wattly registra soltanto le date.": "The offer summary sheet (Scheda sintetica) is given before the contract is concluded; a domestic client must receive a copy of the signed contract. The obligation is the seller's: Wattly only records the dates.",
   "PDA da firmare": "PDA to be signed",
   "CTE / rinnovo": "CTE / renewal",
   "Modulo IVA / accise": "VAT / excise form",
@@ -2826,6 +2825,7 @@
   "Apri le agenzie": "Open the agencies",
   "Modulo dell'agenzia": "The agency's module",
   "Se l'agenzia ti ha dato un file .wattly-modulo, importalo e accendilo: porta le sue regole e i suoi documenti.": "If the agency gave you a .wattly-modulo file, import it and turn it on: it brings its rules and documents.",
+  "Elenco ufficiale e loghi": "Official list and logos",
   "Elenco ufficiale": "Official list",
   "Elenco ufficiale dei venditori": "Official list of sellers",
   "Venditori di luce e gas pubblicati da ARERA": "Electricity and gas sellers published by ARERA",
@@ -3614,5 +3614,11 @@
   "Includi mandati, codici, piani e accessi salvati": "Include mandates, codes, plans and saved logins",
   "Solo per spostare un account, non quando un agente lascia il team.": "Only for moving an account, not when an agent leaves the team.",
   "Senza permessi un ruolo vede solo i propri clienti, mandati e accessi portale.": "Without permissions a role only sees its own clients, mandates and portal logins.",
-  "Senza permessi un ruolo vede solo i propri clienti e mandati.": "Without permissions a role only sees its own clients and mandates."
+  "Senza permessi un ruolo vede solo i propri clienti e mandati.": "Without permissions a role only sees its own clients and mandates.",
+  "TUTTO MAIUSCOLO": "ALL CAPITALS",
+  "tutto minuscolo": "all lowercase",
+  "Scrittura naturale": "Natural writing",
+  "Scrittura dei campi": "Field text style",
+  "Salvando si riscrivono anche i dati già inseriti.": "Saving also rewrites the data already entered.",
+  "Vale per clienti, forniture, agenzie, fornitori, agenti e note. Con la scrittura naturale i nomi hanno l'iniziale maiuscola e le frasi la maiuscola dopo il punto. Codici, sigle, siti ed email di accesso non cambiano.": "Applies to clients, supplies, agencies, suppliers, agents and notes. With natural writing names get a capital initial and sentences a capital after the full stop. Codes, abbreviations, websites and sign-in emails do not change."
 }
