@@ -38,9 +38,14 @@ test('regola: stessa fornitura per POD/PDR, altrimenti solo se di quel tipo ce n
   assert.deepEqual(pair({ supplyPointId: 10 }, {}, [sp('LUCE'), sp('GAS')]), [1]);
   assert.deepEqual(pair({}, {}, [sp('LUCE'), sp('LUCE')]), []);
   assert.deepEqual(pair({}, { commodity: 'GAS' }, [sp('LUCE'), sp('GAS')]), []);
-  // Nessuna utenza registrata: solo con una pratica in corso di quel tipo prima della nuova
+  // Nessuna utenza registrata: solo con una pratica in corso di quel tipo oltre alla nuova
   assert.deepEqual(pair({}, {}, []), [1]);
   assert.deepEqual(renewedContracts([ct(1, { signDate: null }), ct(2, { signDate: null }), ct(3, { status: 'FIRMATO' })], []), []);
+  // Firmate lo stesso giorno senza POD/PDR: due forniture diverse; sullo stesso POD conta l'ultima inserita
+  const day = { signDate: '2026-03-01' };
+  for (const points of [[], [sp('LUCE')]]) assert.deepEqual(pair(day, day, points), []);
+  assert.deepEqual(renewedContracts([ct(1, day), ct(2, day), ct(3, day)], []), []);
+  assert.deepEqual(pair({ ...day, supplyPointId: 10 }, { ...day, supplyPointId: 10 }, [sp('LUCE')]), [1]);
   assert.deepEqual(pair({}, { commodity: 'DUAL' }, [sp('LUCE')]), [1]);
   assert.deepEqual(pair({ commodity: 'DUAL' }, { commodity: 'DUAL' }, [sp('LUCE'), sp('GAS')]), [1]);
   assert.deepEqual(pair({ commodity: 'DUAL' }, {}, [sp('LUCE'), sp('GAS')]), [], 'il gas resta da rinnovare');

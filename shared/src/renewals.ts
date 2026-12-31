@@ -17,11 +17,13 @@ export function renewedContracts(contracts: Row[], supplyPoints: Row[]): number[
     // Di una DUAL rinnovata a metà l'altra metà va ancora ricontattata
     if (!types.every((t) => covers(next.commodity, t))) return false;
     if (old.supplyPointId && next.supplyPointId) return old.supplyPointId === next.supplyPointId;
+    // Senza POD/PDR due pratiche firmate insieme sono due forniture, non un rinnovo
+    if (signed(next) === signed(old)) return false;
     // Senza POD/PDR si va per luce o gas, solo se la fornitura di quel tipo non può che essere una
     return types.every((t) => {
       const points = supplyPoints.filter((p) => covers(p.commodity, t)).length;
       if (points) return points === 1;
-      return contracts.filter((c) => live(c) && covers(c.commodity, t) && cmp(next, c) > 0).length === 1;
+      return contracts.filter((c) => c !== next && live(c) && covers(c.commodity, t)).length === 1;
     });
   };
   // Vale dalla firma: una bozza o un KO non rinnovano niente
