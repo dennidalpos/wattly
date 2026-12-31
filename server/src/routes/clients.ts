@@ -12,6 +12,7 @@ import {
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { NOT_RENEWED, renewedIds } from '../services/contracts/renewals.js';
 import { clientCallbacks, finishCallback, recordContact } from '../services/clients/callbacks.js';
 import { contactWarnings } from '../services/clients/shared-contacts.js';
 import { bulkTag, readClientTags, usedTags } from '../services/clients/tags.js';
@@ -142,6 +143,7 @@ clientsRouter.get('/', (req, res) => {
     params.push(...Array<string>(13).fill(like), ...(phone?.params || []));
   }
 
+  const renewedJson = JSON.stringify(renewedIds());
   const rows = sqlite
     .prepare(
       `SELECT cl.id, cl.assigned_agent_id as assignedAgentId, u.full_name as agentName,
@@ -153,14 +155,14 @@ clientsRouter.get('/', (req, res) => {
          cl.tags, cl.updated_at as updatedAt,
          (SELECT COUNT(*) FROM supply_points sp WHERE sp.client_id = cl.id) as supplyPointsCount,
          (SELECT COUNT(*) FROM contracts c WHERE c.client_id = cl.id) as contractsCount,
-         (SELECT MIN(c.expiry_date) FROM contracts c WHERE c.client_id = cl.id AND c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')) as nextExpiryDate,
+         (SELECT MIN(c.expiry_date) FROM contracts c WHERE c.client_id = cl.id AND c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO') AND ${NOT_RENEWED}) as nextExpiryDate,
          (SELECT GROUP_CONCAT(sp.code, ', ') FROM supply_points sp WHERE sp.client_id = cl.id AND sp.code IS NOT NULL) as podPdrList
        FROM clients cl
        LEFT JOIN users u ON cl.assigned_agent_id = u.id
        WHERE ${whereParts.join(' AND ')}
        ORDER BY cl.display_name ASC`
     )
-    .all(...params) as Array<Record<string, unknown> & { id: number }>;
+    .all(renewedJson, ...params) as Array<Record<string, unknown> & { id: number }>;
 
   const countWhere: string[] = ['1=1'];
   const countParams: Array<string | number> = [];

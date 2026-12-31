@@ -405,6 +405,18 @@ try {
   const logged = async (q) => (await A.call('GET', `/api/audit?q=${encodeURIComponent(q)}`)).body.rows.length;
   const [byPath, byJolly, byPercent] = [await logged('api/clients'), await logged('api_clients'), await logged('api%clients')];
   check(byPath > 0 && byJolly === 0 && byPercent === 0, 'ricerca nel registro: % e _ come testo', `${byPath} ${byJolly} ${byPercent}`);
+
+  // Elenco Clienti: prossima scadenza esclude le forniture già rinnovate e le ripristina se il rinnovo va KO (#412)
+  const rc = await newClient({ clientType: 'PRIVATE', cognome: 'RINNOVATO', nome: 'ELENCO' });
+  const rPod = (await A.call('POST', '/api/supply-points', { clientId: rc.id, commodity: 'LUCE', code: 'IT001E99990001' })).body.supplyPoint.id;
+  const oldExpiry = localDay(20);
+  await A.call('POST', '/api/contracts', { clientId: rc.id, supplyPointId: rPod, supplierName: 'FORNITORE R1', commodity: 'LUCE', status: 'ATTIVO', signDate: localDay(-200), activationDate: localDay(-180), expiryDate: oldExpiry });
+  const nextExpiryOf = async () => (await A.call('GET', '/api/clients?q=RINNOVATO')).body.clients.find((x) => x.id === rc.id)?.nextExpiryDate ?? null;
+  check((await nextExpiryOf()) === oldExpiry, 'elenco clienti: mostra prossima scadenza attiva');
+  const ren = (await A.call('POST', '/api/contracts', { clientId: rc.id, supplyPointId: rPod, supplierName: 'FORNITORE R2', commodity: 'LUCE', status: 'FIRMATO', signDate: localDay(-5) })).body.contract;
+  check((await nextExpiryOf()) === null, 'elenco clienti: fornitura rinnovata esclusa da prossima scadenza', await nextExpiryOf());
+  await A.call('PUT', `/api/contracts/${ren.id}`, { status: 'KO' });
+  check((await nextExpiryOf()) === oldExpiry, 'elenco clienti: rinnovo KO ripristina prossima scadenza', await nextExpiryOf());
 } catch (e) {
   c.fail();
   console.error(e);
