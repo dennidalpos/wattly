@@ -14,6 +14,7 @@ import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { clientCallbacks, finishCallback, recordContact } from '../services/clients/callbacks.js';
 import { contactWarnings } from '../services/clients/shared-contacts.js';
+import { bulkTag, readClientTags, usedTags } from '../services/clients/tags.js';
 import { contractOrigin, viewerOf } from '../services/clients/data-scope.js';
 import { moveClient, reassignClient } from '../services/clients/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/files/removed-files.js';
@@ -87,6 +88,8 @@ export function pickClientFields(b: Record<string, unknown>, isCreate = false) {
     if (b[k] !== undefined) {
       if (k === 'numUnitaImmobiliari' || k === 'consensoMarketingFornitoreId') {
         fields[k] = b[k] === '' || b[k] === null ? null : Number(b[k]);
+      } else if (k === 'tags') {
+        fields[k] = readClientTags(b[k]);
       } else {
         fields[k] = b[k] === '' ? null : b[k];
       }
@@ -229,6 +232,19 @@ clientsRouter.post('/', async (req, res, next) => {
   }
 });
 
+/** Etichette già usate, per i suggerimenti: seguono l'agente scelto come l'elenco. */
+clientsRouter.get('/tags', (req, res) => {
+  res.json({ tags: usedTags(viewerOf(req)) });
+});
+
+clientsRouter.post('/bulk-tags', async (req, res, next) => {
+  try {
+    res.json(await bulkTag(req.user!, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
 clientsRouter.get('/:id', async (req, res, next) => {
   try {
     const id = parseInt(String(req.params.id), 10);
@@ -271,7 +287,9 @@ clientsRouter.put('/:id', async (req, res, next) => {
     if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
     const b = req.body || {};
-    const fields = normalizeClientFields(pickClientFields({ ...existing, ...b, displayName: displayNameAfterEdit(existing, b) }, false));
+    // Etichette non toccate: non si ricontrollano, così un valore di prima non blocca il salvataggio del resto
+    const tags = b.tags === existing.tags ? undefined : b.tags;
+    const fields = normalizeClientFields(pickClientFields({ ...existing, ...b, tags, displayName: displayNameAfterEdit(existing, b) }, false));
     checkClientIdentity(fields, { user: req.user!, clientId: id, previous: existing as unknown as Record<string, unknown> });
     // Il cambio assegnatario passa sempre da reassignClient (cliente + pratiche insieme) e vuole il suo permesso: senza, non si salva niente
     const changesAgent = Boolean(b.assignedAgentId) && Number(b.assignedAgentId) !== existing.assignedAgentId;

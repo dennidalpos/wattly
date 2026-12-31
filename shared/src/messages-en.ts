@@ -3,6 +3,16 @@
  * Le chiavi sono i testi italiani del codice; {0}, {1}… sono le parti variabili. Un testo non in elenco resta com'è.
  */
 const MESSAGES: Record<string, string> = {
+  'Etichetta troppo lunga (massimo {0} caratteri)': 'Label too long (at most {0} characters)',
+  'Troppe etichette: massimo {0} per cliente': 'Too many labels: at most {0} per client',
+  'Cliente «{0}»: {1}': 'Client “{0}”: {1}',
+  'Scrivi una sola etichetta, senza virgole': 'Write one label only, without commas',
+  'Nessun cliente indicato': 'No client given',
+  'Troppi clienti in una sola volta (massimo 5000)': 'Too many clients at once (at most 5000)',
+  'Azione non valida': 'Action not valid',
+  'Etichette non valide nel file: {0}': 'Labels not valid in the file: {0}',
+  'Etichette': 'Labels',
+  'Più etichette separate da virgola o punto e virgola (massimo {0}, {1} caratteri ciascuna)': 'Several labels separated by commas or semicolons (at most {0}, {1} characters each)',
   'Tipo di documento non valido: {0}': 'Document type not valid: {0}',
   'Guida moduli non trovata': 'Module guide not found',
   'Numero REA non valido: formato sigla provincia + numero (es. MN-123456).': 'REA number not valid: province code + number (e.g. MN-123456).',

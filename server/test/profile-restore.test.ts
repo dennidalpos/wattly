@@ -159,6 +159,16 @@ test('su un utente nuovo torna tutto, e ogni riga ritrova la pratica del suo cli
   }
 });
 
+test('le etichette dei clienti tornano con il profilo', async () => {
+  sqlite.prepare("UPDATE clients SET tags = 'CASA, PERÒ' WHERE assigned_agent_id = ?").run(anna);
+  const file = await exported(anna);
+  clear();
+  anna = user('anna', 'Anna Prova');
+  await restore(file);
+  assert.ok(Number(count().clients) > 0);
+  assert.equal(one("SELECT COUNT(*) FROM clients WHERE assigned_agent_id = ? AND tags = 'CASA, PERÒ'", anna), count().clients);
+});
+
 test('unire due volte lo stesso profilo non fa doppioni e non cambia ciò che c\'è', async () => {
   const file = await exported(anna);
   sqlite.exec("UPDATE mandate_plans SET amount = 70; UPDATE portal_accounts SET username = 'codice-nuovo'; UPDATE user_preferences SET value_json = '[\"b\"]'; UPDATE commission_plans SET importo = 20, offerta = offerta || ' 2026'");

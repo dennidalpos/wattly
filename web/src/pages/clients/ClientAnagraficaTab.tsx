@@ -18,6 +18,7 @@ import { AddressSearch, type AddressValue } from '../../components/address/Addre
 import { ComuneAutocomplete, type ComuneHit } from '../../components/address/ComuneAutocomplete';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
+import { TagInput } from '../../components/records/ClientTags';
 import { ViesCheck } from '../../components/records/ViesCheck';
 import { SharedContactNote, type ContactWarning } from '../../components/records/SharedContactNote';
 import { fieldToneClass, ValidationBadge, ValidationSummaryBanner } from '../../components/records/ValidationBadge';
@@ -920,6 +921,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
           )}
         </div>
       </details>
+
+      <TagInput value={form.tags} onChange={(v) => setF('tags', v)} />
 
       <Field className="border-t border-line p-4" label={tr('Note')}>
         <Textarea rows={2} placeholder={EXAMPLE.note} value={form.notes || ''} onChange={(e) => setF('notes', e.target.value)} />

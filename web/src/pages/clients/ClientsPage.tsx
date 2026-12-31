@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Copy, Download, FileSpreadsheet, FileText, FileUp, Plus, RotateCcw, Trash2, Upload, UserPlus, Users } from 'lucide-react';
+import { hasTag, parseTags, tagKey } from '@shared/client-tags';
 import { missingIdentity } from '@shared/missing-data';
 import { validateCF, validateEmail, validatePhone, validatePIVA } from '@shared/validators';
 import { api, ApiError, can } from '../../api/client';
@@ -9,6 +10,7 @@ import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { ListActions } from '../../components/records/ListActions';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { useRememberedFilter } from '../../context/PreferencesContext';
+import { BulkTags, TagChips } from '../../components/records/ClientTags';
 import { ClientTypeLabel } from '../../components/records/StatusBadge';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { MapButton } from '../../components/address/AddressMap';
@@ -47,6 +49,7 @@ interface ClientListRow {
   contactEmail: string | null;
   docScadenza: string | null;
   agentName: string | null;
+  tags: string | null;
   supplyPointsCount: number;
   contractsCount: number;
   nextExpiryDate: string | null;
@@ -55,7 +58,7 @@ interface ClientListRow {
   supplyAddresses: string[];
 }
 
-type ClientCol = 'displayName' | 'clientType' | 'cfPiva' | 'supplyAddress' | 'podPdrList' | 'contacts' | 'nextExpiryDate' | 'docScadenza' | 'agentName';
+type ClientCol = 'displayName' | 'clientType' | 'cfPiva' | 'supplyAddress' | 'podPdrList' | 'contacts' | 'nextExpiryDate' | 'docScadenza' | 'agentName' | 'tags';
 
 /** Utenze con indirizzo di fornitura: distingue più forniture dello stesso cliente. */
 function SupplyAddressCell({ c }: { c: ClientListRow }) {
@@ -93,6 +96,7 @@ export function ClientsPage() {
   const [savedAgent, setAgentFilter] = useRememberedFilter('clients.agent');
   const agentFilter = narrowed ? '' : savedAgent;
   const [expiryFilter, setExpiryFilter] = useRememberedFilter('clients.expiry');
+  const [tagFilter, setTagFilter] = useRememberedFilter('clients.tag');
   const [warnDays, setWarnDays] = useState(120);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -149,6 +153,15 @@ export function ClientsPage() {
     return Array.from(s).sort((a, b) => a.localeCompare(b, 'it'));
   }, [clients]);
 
+  /** Etichette presenti nell'elenco, una per scrittura a meno di maiuscole. */
+  const tagsList = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const c of clients) for (const t of parseTags(c.tags)) if (!found.has(tagKey(t))) found.set(tagKey(t), t);
+    return Array.from(found.values()).sort((a, b) => a.localeCompare(b, 'it'));
+  }, [clients]);
+  // La scelta ricordata vale anche se intanto è cambiato il maiuscolo dei dati
+  const tagChoice = tagsList.find((t) => tagKey(t) === tagKey(tagFilter)) ?? tagFilter;
+
   const filteredClients = useMemo(() => {
     const until = localDay(warnDays);
     const in30 = localDay(30);
@@ -157,9 +170,10 @@ export function ClientsPage() {
       if (expiryFilter === 'ce_soon' && (!c.nextExpiryDate || c.nextExpiryDate > until)) return false;
       if (expiryFilter === 'doc_soon' && (!c.docScadenza || c.docScadenza > in30)) return false;
       if (expiryFilter === 'no_sp' && c.supplyPointsCount > 0) return false;
+      if (tagFilter && !hasTag(c.tags, tagFilter)) return false;
       return true;
     });
-  }, [clients, agentFilter, expiryFilter, warnDays]);
+  }, [clients, agentFilter, expiryFilter, tagFilter, warnDays]);
 
   // Tabella unica (lotto v13): chiave 'clients' mantenuta per colonne e ordinamento già salvati
   const columns = useMemo<DataColumn<ClientListRow, ClientCol>[]>(() => [
@@ -208,6 +222,7 @@ export function ClientsPage() {
       }
     },
     { key: 'docScadenza', label: tr('Scad. documento'), defaultVisible: false, className: 'whitespace-nowrap', sortValue: (c) => c.docScadenza || '', render: (c) => <DateText value={c.docScadenza} relative warnDays={30} /> },
+    { key: 'tags', card: 'line', label: tr('Etichette'), defaultVisible: false, className: 'md:max-w-48', sortValue: (c) => c.tags || '', render: (c) => (c.tags ? <TagChips value={c.tags} /> : <span className="text-muted">—</span>) },
     { key: 'agentName', card: 'inline', label: tr('Agente'), defaultVisible: can(user, 'clients.all') && !narrowed, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }
   ], [user, narrowed, warnDays]);
   const table = useDataTable({ rows: filteredClients, columns, rowKey: (c) => c.id, persistKey: 'clients', defaultSort: { key: 'displayName' } });
@@ -257,7 +272,7 @@ export function ClientsPage() {
     if (fieldErr?.field === k) setFieldErr(null);
   };
 
-  const filtersActive = Boolean(q.trim() || type || agentFilter || expiryFilter);
+  const filtersActive = Boolean(q.trim() || type || agentFilter || expiryFilter || tagFilter);
   const filters: FilterDef[] = [
     {
       key: 'type', label: tr('Profilo'), value: type, onChange: setType, allLabel: tr('Tutti i profili'), primary: true,
@@ -271,11 +286,14 @@ export function ClientsPage() {
         { value: 'no_sp', label: tr('Senza forniture POD/PDR') }
       ]
     },
+    ...(tagsList.length || tagFilter
+      ? [{ key: 'tag', label: tr('Etichetta'), value: tagChoice, onChange: setTagFilter, allLabel: tr('Tutte le etichette'), primary: true, options: tagsList.map((t) => ({ value: t, label: t })) }]
+      : []),
     ...(can(user, 'clients.all') && !narrowed
       ? [{ key: 'agent', label: tr('Agente'), value: agentFilter, onChange: setAgentFilter, allLabel: tr('Tutti gli agenti'), primary: true, options: agentsList.map((a) => ({ value: a, label: a })) }]
       : [])
   ];
-  const resetFilters = () => { setQ(''); setType(''); setAgentFilter(''); setExpiryFilter(''); };
+  const resetFilters = () => { setQ(''); setType(''); setAgentFilter(''); setExpiryFilter(''); setTagFilter(''); };
 
   /** Azioni sui clienti scelti con le caselle: copiare i recapiti, eliminare. */
   const copyContacts = async (rows: ClientListRow[]) => {
@@ -452,6 +470,7 @@ export function ClientsPage() {
           bulkActions={(rows, clear) => (
             <>
               <Button size="sm" onClick={() => void copyContacts(rows)}><Copy className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Copia recapiti')}</Button>
+              <BulkTags ids={rows.map((c) => c.id)} onDone={load} clear={clear} />
               <Button size="sm" variant="dangerOutline" onClick={() => void removeClients(rows, clear)}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Elimina')}</Button>
             </>
           )}

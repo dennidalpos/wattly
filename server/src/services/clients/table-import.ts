@@ -6,6 +6,7 @@ import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { hiddenSupplier } from '../modules/module-scope.js';
 import { resolveContractMandate } from '../suppliers/mandates.js';
+import { formatTags, parseTags, TAG_MAX_LENGTH, TAGS_MAX } from '../../../../shared/src/client-tags.js';
 import { toPriceType } from '../contracts/price-type.js';
 import { getComuniList } from '../../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../../shared/src/validators.js';
@@ -34,6 +35,7 @@ export const IMPORT_FIELDS: ImportField[] = [
   { key: 'residenzaProv', label: 'Provincia', group: 'Cliente', hints: ['provincia', 'prov', 'pr'] },
   { key: 'iban', label: 'IBAN', group: 'Cliente', hints: ['iban'] },
   { key: 'clientNotes', label: 'Note cliente', group: 'Cliente', hints: ['note', 'note cliente'] },
+  { key: 'clientTags', label: 'Etichette', group: 'Cliente', hints: ['etichette', 'etichetta', 'tag', 'tags'] },
   { key: 'agentName', label: 'Agente', group: 'Cliente', hints: ['agente', 'assegnatario', 'commerciale', 'consulente'] },
   { key: 'spCode', label: 'POD / PDR', group: 'Fornitura', hints: ['pod', 'pdr', 'pod/pdr', 'pod / pdr', 'pod pdr', 'codice pod', 'codice pdr', 'punto di prelievo', 'punto di fornitura'] },
   { key: 'spCommodity', label: 'Luce o gas', group: 'Fornitura', hints: ['commodity', 'fornitura', 'tipo fornitura', 'servizio', 'vettore'], exact: ['utenza'] },
@@ -189,6 +191,7 @@ const TEMPLATE_INSTRUCTIONS: Record<string, { required: string; format: string; 
   residenzaProv: { required: 'Facoltativo', format: 'Sigla 2 lettere o nome', values: 'Es. MI, RM, MN oppure Milano, Roma (anche tra parentesi)' },
   iban: { required: 'Facoltativo', format: 'IBAN (spazi ammessi)', values: 'Verificato secondo lo standard IBAN; se non valido viene salvato nelle note' },
   clientNotes: { required: 'Facoltativo', format: 'Testo', values: 'Note libere sulla scheda cliente' },
+  clientTags: { required: 'Facoltativo', format: 'Testo', values: `Più etichette separate da virgola o punto e virgola (massimo ${TAGS_MAX}, ${TAG_MAX_LENGTH} caratteri ciascuna)` },
   agentName: { required: 'Facoltativo', format: 'Nome, email o username', values: 'Usato solo da chi può assegnare clienti ad altri utenti; deve corrispondere a un utente attivo' },
   spCode: { required: 'Facoltativo (crea fornitura)', format: 'POD o PDR', values: 'POD: IT + 3 cifre + E + 8 cifre (IT002E ammette 7 cifre + 1 lettera). PDR: 14 cifre (zeri iniziali ripristinati se 11-13 cifre)' },
   spCommodity: { required: 'Facoltativo', format: 'Testo', values: 'luce, gas, dual (anche elettrico, metano, luce e gas). Con POD/PDR la fornitura si deduce dal codice; dual vale solo senza POD/PDR' },
@@ -228,7 +231,7 @@ export function buildImportTemplateSheets(): ExportSheet[] {
       displayName: 'ROSSI MARIO', cognome: 'ROSSI', nome: 'MARIO', codiceFiscale: 'RSSMRA80A01H501U', partitaIva: '',
       clientType: 'privato', email: 'mario.rossi@example.com', pec: '', cellulare: '3330001122', telefonoFisso: '0600001122',
       residenzaVia: 'Via Roma', residenzaCiv: '10', residenzaCap: '00100', residenzaComune: 'Roma', residenzaProv: 'RM',
-      iban: 'IT60X0542811101000000123456', clientNotes: 'Cliente privato luce', agentName: '',
+      iban: 'IT60X0542811101000000123456', clientNotes: 'Cliente privato luce', clientTags: 'Casa, Referral', agentName: '',
       spCode: 'IT001E12345678', spCommodity: 'luce', spConsumo: '2700', spFornitoreAttuale: 'Fornitore Esempio',
       ctSupplier: 'Fornitore Alfa', ctOffer: 'Offerta Fissa Casa', ctPriceType: 'FIX', ctStatus: 'Attivo',
       ctSignDate: '15/01/2026', ctActivationDate: '01/03/2026', ctExpiryDate: '28/02/2027', ctDurationMonths: '12',
@@ -238,7 +241,7 @@ export function buildImportTemplateSheets(): ExportSheet[] {
       displayName: 'OFFICINA VERDI SRL', cognome: '', nome: '', codiceFiscale: '', partitaIva: '12345678903',
       clientType: 'azienda', email: 'officina.verdi@example.com', pec: 'officina.verdi.pec@example.com', cellulare: '3470003344', telefonoFisso: '0200003344',
       residenzaVia: 'Corso Milano', residenzaCiv: '25/A', residenzaCap: '20100', residenzaComune: 'Milano', residenzaProv: 'MI',
-      iban: '', clientNotes: 'Cliente azienda gas', agentName: '',
+      iban: '', clientNotes: 'Cliente azienda gas', clientTags: 'Officine', agentName: '',
       spCode: '00881234567890', spCommodity: 'gas', spConsumo: '1800', spFornitoreAttuale: 'Fornitore Precedente',
       ctSupplier: 'Fornitore Beta', ctOffer: 'Offerta Variabile Impresa', ctPriceType: 'VAR', ctStatus: 'In lavorazione',
       ctSignDate: '10/02/2026', ctActivationDate: '01/04/2026', ctExpiryDate: '', ctDurationMonths: '24',
@@ -248,7 +251,7 @@ export function buildImportTemplateSheets(): ExportSheet[] {
       displayName: 'BIANCHI LUISA', cognome: 'BIANCHI', nome: 'LUISA', codiceFiscale: 'BNCLSU85M41F205A', partitaIva: '',
       clientType: 'privato', email: 'luisa.bianchi@example.com', pec: '', cellulare: '3200005566', telefonoFisso: '',
       residenzaVia: 'Viale delle Alpi', residenzaCiv: '4', residenzaCap: '46100', residenzaComune: 'Mantova', residenzaProv: 'MN',
-      iban: '', clientNotes: 'Solo anagrafica senza fornitura', agentName: '',
+      iban: '', clientNotes: 'Solo anagrafica senza fornitura', clientTags: '', agentName: '',
       spCode: '', spCommodity: '', spConsumo: '', spFornitoreAttuale: '',
       ctSupplier: '', ctOffer: '', ctPriceType: '', ctStatus: '',
       ctSignDate: '', ctActivationDate: '', ctExpiryDate: '', ctDurationMonths: '',
@@ -586,18 +589,23 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         // Azienda: la scheda e le PDA leggono il titolare dai campi del legale rappresentante, il fisso dal telefono aziendale
         const isBusiness = clientType === 'BUSINESS';
         const owner = !isBusiness ? null : cognome && nome ? { cognome, nome } : person ? ownerFromBusinessName(name, cf) : null;
+        // Etichette oltre i limiti: entrano quelle buone, le altre restano dette nelle note come ogni valore non valido
+        const labels = parseTags(get(r, 'clientTags'));
+        const kept = labels.filter((t) => t.length <= TAG_MAX_LENGTH).slice(0, TAGS_MAX);
+        const left = labels.filter((t) => !kept.includes(t));
+        if (left.length) setAside.push(`Etichette non valide nel file: ${left.join(', ')}`);
         const notes = [get(r, 'clientNotes'), ...setAside].filter(Boolean).join('\n') || null;
         clientId = Number(sqlite.prepare(
           `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale, rapp_cognome, rapp_nome, rapp_cf,
-             email, pec, cellulare, ${clientType === 'PRIVATE' ? 'telefono_fisso' : 'tel_aziendale'}, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
-             import_ref, created_at, updated_at, consenso_privacy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`
+             email, pec, cellulare, ${clientType === 'PRIVATE' ? 'telefono_fisso' : 'tel_aziendale'}, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes, tags,
+             import_ref, created_at, updated_at, consenso_privacy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`
         ).run(
           rowAgentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : cleanCompanyName(name),
           owner?.cognome ?? null, owner?.nome ?? null, isBusiness && person ? cf : null,
           get(r, 'email') || null, get(r, 'pec') || null, get(r, 'cellulare') || null, get(r, 'telefonoFisso') || null,
           get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, cap, get(r, 'residenzaComune') || null,
           prov, iban,
-          notes, ref, now, now
+          notes, formatTags(kept), ref, now, now
         ).lastInsertRowid);
         sqlite.prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?)")
           .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);

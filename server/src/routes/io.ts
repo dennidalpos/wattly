@@ -79,7 +79,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       .prepare(
         `SELECT cl.id, cl.display_name, cl.client_type, cl.codice_fiscale, cl.partita_iva,
                 cl.cellulare, cl.email, cl.pec, cl.iban, cl.doc_scadenza, cl.rapp_doc_scadenza,
-                cl.residenza_comune, cl.residenza_prov, u.full_name as agent_name
+                cl.residenza_comune, cl.residenza_prov, cl.tags, u.full_name as agent_name
          FROM clients cl
          LEFT JOIN users u ON cl.assigned_agent_id = u.id
          ${all ? '' : 'WHERE cl.assigned_agent_id = ?'}
@@ -140,6 +140,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       { label: 'IBAN', key: 'iban', width: 30 },
       { label: 'Comune', key: 'residenza_comune', width: 20 },
       { label: 'Prov', key: 'residenza_prov', width: 8 },
+      { label: 'Etichette', key: 'tags', width: 30 },
       { label: 'Agente', key: 'agent_name', width: 22 }
     ];
 

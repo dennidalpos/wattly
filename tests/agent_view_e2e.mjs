@@ -1,7 +1,7 @@
 // Di chi sono i dati mostrati a chi può vedere quelli di tutti (#342): entrando i propri, poi dal selettore in alto un agente o tutti.
 // Il server (intestazione X-Wattly-Agent) e la pagina. Dati inventati. Prima va compilata l'interfaccia (npm run build). Uso: node tests/agent_view_e2e.mjs
 import { openBrowser } from './browser.mjs';
-import { adminSession, checker, removeData, roleId, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const UA = 'VistaAgente/1.0';
@@ -60,6 +60,26 @@ try {
   const earnings = await B.call('GET', '/api/earnings', undefined, as(anna));
   check(earnings.status === 403, 'compensi di un agente: solo per chi gestisce gli utenti', String(earnings.status));
   check(ok(await A.call('GET', '/api/earnings', undefined, as(anna)), 'compensi').userId === anna, 'compensi: l\'amministratore vede quelli dell\'agente scelto');
+
+  // Etichette: suggerimenti, elenco, azione in blocco ed esportazione seguono chi può vedere il cliente
+  ok(await A.call('PUT', `/api/clients/${own.id}`, { tags: 'SOLO CAPO' }), 'etichetta del capo');
+  ok(await A.call('PUT', `/api/clients/${hers.id}`, { tags: 'SOLO ANNA, solo anna' }), 'etichetta di Anna');
+  const labels = async (s, view) => ok(await s.call('GET', '/api/clients/tags', undefined, view === undefined ? {} : as(view)), 'etichette').tags.map((t) => t.label).join();
+  check(await labels(A, me) === 'SOLO CAPO' && await labels(A, anna) === 'SOLO ANNA' && await labels(A, 'all') === 'SOLO ANNA,SOLO CAPO', 'etichette suggerite: seguono la scelta');
+  const listed = ok(await A.call('GET', '/api/clients', undefined, as(anna)), 'elenco').clients;
+  check(listed.filter((x) => x.tags).map((x) => x.tags).join('|') === 'SOLO ANNA', 'elenco: etichette senza doppioni e solo dell\'agente scelto');
+  check(await labels(N, me) === 'SOLO ANNA' && await labels(N, 'all') === 'SOLO ANNA', 'un agente riceve solo le etichette dei suoi clienti');
+  const refused = await N.call('POST', '/api/clients/bulk-tags', { clientIds: [hers.id, own.id], tag: 'IN BLOCCO', action: 'add' });
+  check(refused.status === 404 && await labels(A, 'all') === 'SOLO ANNA,SOLO CAPO', 'etichette in blocco: un cliente di altri rifiuta tutta la richiesta', String(refused.status));
+  const added = ok(await N.call('POST', '/api/clients/bulk-tags', { clientIds: [hers.id], tag: 'in blocco', action: 'add' }), 'aggiunta');
+  check(added.updated === 1 && await labels(A, anna) === 'IN BLOCCO,SOLO ANNA', 'etichette in blocco: aggiunta ai propri clienti');
+  const long = await N.call('PUT', `/api/clients/${hers.id}`, { tags: 'x'.repeat(41) });
+  check(long.status === 400, 'etichetta troppo lunga: rifiutata', String(long.status));
+
+  const book = new (requireServer('exceljs').Workbook)();
+  await book.xlsx.load((await A.call('GET', '/api/io/export/xlsx', undefined, as(anna))).body);
+  const sheet = JSON.stringify(book.getWorksheet('Anagrafica Clienti').getSheetValues());
+  check(sheet.includes('"Etichette"') && sheet.includes('SOLO ANNA') && !sheet.includes('SOLO CAPO'), 'esportazione: colonna Etichette, solo dell\'agente scelto');
 
   // La pagina
   browser = await openBrowser();

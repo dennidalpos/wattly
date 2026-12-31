@@ -2102,6 +2102,49 @@ try {
       await p.goto(`${srv.base}/clienti/${client.id}/allegati`);
       await partial('allegati in blocco', mediaNames, mediaIds[0], async () => JSON.stringify((await B.call('GET', `/api/clients/${client.id}`)).body.media));
       await B.call('DELETE', `/api/media/${mediaIds[0]}`);
+      // Etichette dei clienti: scheda (tastiera e suggerimenti), filtro esatto e azione in blocco
+      const second = (await B.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ETICHETTE', nome: 'PROVA', tags: 'PROVA' })).body.client;
+      const tagsOf = async (id) => (await B.call('GET', `/api/clients/${id}`)).body.client.tags;
+      const chips = "[...document.querySelectorAll('main ul[aria-label=\"Etichette\"] button')].map((b) => b.textContent.trim()).join()";
+      const saveCard = async () => {
+        await p.click('button', 'Salva');
+        // La scheda ha campi mancanti: la prima volta chiede conferma
+        await p.until("!!document.querySelector('dialog[open]') || !__t.button('Salva')", 'salvataggio');
+        if (await p.eval("!!document.querySelector('dialog[open]')")) await confirm();
+        await p.until("!__t.button('Salva')", 'scheda salvata');
+      };
+      await p.goto(`${srv.base}/clienti/${client.id}`);
+      await p.until("[...document.querySelectorAll('datalist option')].some((o) => o.value === 'PROVA')", 'etichetta già usata suggerita');
+      await p.fill('Etichette', 'pro');
+      await p.press('Enter');
+      await p.fill('Etichette', 'condominio x,');
+      await p.fill('Etichette', 'PRO');
+      await p.press('Enter');
+      await p.until(`${chips}.toUpperCase() === 'PRO,CONDOMINIO X'`, 'due etichette senza doppioni');
+      await saveCard();
+      check(await tagsOf(client.id) === 'PRO, CONDOMINIO X', 'etichette: salvate dalla scheda', await tagsOf(client.id));
+      await p.click('button', 'Togli l\'etichetta CONDOMINIO X');
+      await saveCard();
+      check(await tagsOf(client.id) === 'PRO', 'etichette: tolta dalla scheda', await tagsOf(client.id));
+      await p.size(390, 844, 1, true);
+      check(await p.eval('document.documentElement.scrollWidth <= window.innerWidth'), 'etichette: la scheda sta in 390 px');
+      await p.size(1920, 1080);
+      await p.goto(`${srv.base}/clienti`);
+      const names = "[...document.querySelectorAll('main tbody tr a[href^=\"/clienti/\"]')].map((a) => a.textContent.trim()).join()";
+      await p.until(`!!document.querySelector('select[aria-label="Etichetta"] option[value="PRO"]')`, 'filtro etichette');
+      await p.choose('Etichetta', 'PRO');
+      await p.until(`${names} === 'BLOCCO PROVA'`, 'filtro esatto: PRO non prende PROVA');
+      await p.choose('Etichetta', '');
+      for (const bulk of [['Aggiungi etichetta', ['PRO', 'PROVA, PRO']], ['Togli etichetta', [null, 'PROVA']]]) {
+        await p.until(`${names}.includes('ETICHETTE PROVA')`, 'elenco intero');
+        await pick('BLOCCO PROVA');
+        await pick('ETICHETTE PROVA');
+        await p.fill('Etichetta per i clienti scelti', 'pro');
+        await press(bulk[0]);
+        await p.until(`!${bar}`, `${bulk[0]} in blocco`);
+        const now = [await tagsOf(client.id), await tagsOf(second.id)];
+        check(JSON.stringify(now) === JSON.stringify(bulk[1]), `etichette in blocco: ${bulk[0]}`, JSON.stringify(now));
+      }
       check(p.errors.length === 0, 'azioni in blocco: nessun errore JavaScript', p.errors[0]);
     }),
 

@@ -8,6 +8,7 @@ import { ContactBar, EmailLink, PhoneLinks } from '../../components/records/Cont
 import { callNumber } from '@shared/contact';
 import { clientJourney } from '@shared/client-journey';
 import { localDay } from '@shared/local-day';
+import { TagChips } from '../../components/records/ClientTags';
 import { ClientTypeLabel } from '../../components/records/StatusBadge';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { useTopBar } from '../../context/TopBarContext';
@@ -265,6 +266,7 @@ export function ClientDetailPage() {
         </span>
         {shownPhone && <span><PhoneLinks value={shownPhone} client={{ clientId, name: data.client.displayName, consent: data.client, onLogged: () => void reload() }} /></span>}
         <EmailLink value={email} />
+        <TagChips value={data.client.tags} />
         <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} consent={data.client} phone={phone} landline={landline} email={email} onLogged={() => void reload()} /></span>
       </div>
 

@@ -3640,5 +3640,18 @@
   "{{n}} giorni": "{{n}} days",
   "In lavorazione o in verifica": "In progress or under verification",
   "Pratiche ferme: dopo quanti giorni avvisare": "Stuck contracts: days before the notice",
-  "I giorni si contano dall'ultimo cambio di stato. Le pratiche compaiono in Oggi e negli avvisi in alto.": "Days are counted from the last status change. The contracts appear in Today and in the notices at the top."
+  "I giorni si contano dall'ultimo cambio di stato. Le pratiche compaiono in Oggi e negli avvisi in alto.": "Days are counted from the last status change. The contracts appear in Today and in the notices at the top.",
+  "Etichette": "Labels",
+  "Etichetta": "Label",
+  "Tutte le etichette": "All labels",
+  "Invio o virgola per aggiungere": "Press Enter or comma to add",
+  "Nuova etichetta": "New label",
+  "Togli l'etichetta {{tag}}": "Remove label {{tag}}",
+  "Etichetta per i clienti scelti": "Label for the selected clients",
+  "Aggiungi etichetta": "Add label",
+  "Togli etichetta": "Remove label",
+  "Etichetta aggiunta a {{n}} clienti.": "Label added to {{n}} clients.",
+  "Etichetta tolta a {{n}} clienti.": "Label removed from {{n}} clients.",
+  "{{n}} l'avevano già.": "{{n}} already had it.",
+  "{{n}} non l'avevano.": "{{n}} did not have it."
 }
