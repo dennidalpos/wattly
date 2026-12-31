@@ -22,9 +22,9 @@ const maps = http.createServer((_req, res) => {
   if (hold && n >= 2) waiters.push(reply);
   else reply();
 });
-await new Promise((ok) => maps.listen(3471, '127.0.0.1', ok));
+await new Promise((ok) => maps.listen(3479, '127.0.0.1', ok));
 const DATA = tempDataDir('wattly_jobs_');
-const srv = startServer(DATA, 3470, { WATTLY_GEOCODER_URL: 'http://127.0.0.1:3471/search' });
+const srv = startServer(DATA, 3478, { WATTLY_GEOCODER_URL: 'http://127.0.0.1:3479/search' });
 const c = checker();
 const { check } = c;
 let browser;

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { openBrowser } from './browser.mjs';
 import { adminSession, APP, checker, removeData, requireServer, startOrderly, tempDataDir } from './helpers.mjs';
 
-const PORT = 3466;
+const PORT = 3477;
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_support_', { withTemplates: true });
 const c = checker();

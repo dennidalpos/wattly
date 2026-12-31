@@ -12,7 +12,7 @@ import { APP, checker, removeData, serverTempEnv } from './helpers.mjs';
 const t = checker();
 const PORT = 3419;
 /** Una seconda porta che nessun'altra prova usa: le prove girano insieme. */
-const FREE_PORT = 3425;
+const FREE_PORT = 3480;
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_sorgenti_'));
 const PROJECT = path.join(ROOT, 'progetto');
 const BIN = path.join(ROOT, 'bin');
