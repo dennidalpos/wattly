@@ -92,9 +92,9 @@ export function SortableTh<K extends string>({
         <span>{label}</span>
         {active ? (
           sort.dir === 'asc' ? (
-            <ArrowUp className="w-3.5 h-3.5 shrink-0 text-sky-700" />
+            <ArrowUp className="w-3.5 h-3.5 shrink-0 text-brand-strong" />
           ) : (
-            <ArrowDown className="w-3.5 h-3.5 shrink-0 text-sky-700" />
+            <ArrowDown className="w-3.5 h-3.5 shrink-0 text-brand-strong" />
           )
         ) : (
           <ArrowUpDown className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60" aria-hidden="true" />

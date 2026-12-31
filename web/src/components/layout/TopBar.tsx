@@ -130,7 +130,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-field bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer focus-ring"
           >
             <Camera className="w-4 h-4" aria-hidden="true" />
-            {support.shotCount > 0 && <span aria-hidden="true" className="rounded px-1 bg-sky-100 text-brand tabular-nums font-semibold">{support.shotCount}</span>}
+            {support.shotCount > 0 && <span aria-hidden="true" className="rounded px-1 bg-sky-100 text-brand-strong tabular-nums font-semibold">{support.shotCount}</span>}
           </button>
           <LookMenu />
           <AlertsMenu />

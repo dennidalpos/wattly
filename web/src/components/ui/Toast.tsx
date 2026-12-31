@@ -100,7 +100,7 @@ function ToastView({ item, onClose }: { item: ToastItem; onClose: () => void }) 
   const tone =
     item.kind === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
       : item.kind === 'error' ? 'bg-rose-50 border-rose-300 text-rose-900'
-        : 'bg-sky-50 border-sky-300 text-brand-strong';
+        : 'tone-info-toast';
   const Icon = item.kind === 'success' ? CheckCircle2 : item.kind === 'error' ? AlertTriangle : Info;
   return (
     <div role={item.kind === 'error' ? 'alert' : 'status'} className={`${item.kind === 'error' ? 'pointer-events-auto ' : ''}flex items-start gap-2 p-3 rounded-lg border shadow-lg text-sm ${tone}`}>

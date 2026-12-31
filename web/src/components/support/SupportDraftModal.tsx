@@ -257,7 +257,7 @@ export function SupportDraftModal({
           <div className="flex items-center gap-2 min-w-0">
             <Camera className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-slate-900 truncate">{tr('Segnalazione problema / Supporto')}</h2>
-            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-brand tabular-nums">
+            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-brand-strong tabular-nums">
               {shots.length === 1 ? tr('1 screen') : tr('{{n}} screen', { n: shots.length })}
             </span>
           </div>

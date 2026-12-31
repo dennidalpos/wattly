@@ -3,10 +3,10 @@ import { tr } from '../../i18n';
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   ATTIVO: { label: tr('Attivo'), cls: 'bg-emerald-100 text-emerald-800' },
   PAGATO: { label: tr('Pagato'), cls: 'bg-emerald-100 text-emerald-800' },
-  DA_FATTURARE: { label: tr('Da fatturare'), cls: 'bg-sky-100 text-brand' },
-  IN_LAVORAZIONE: { label: tr('In lavorazione'), cls: 'bg-sky-100 text-brand' },
+  DA_FATTURARE: { label: tr('Da fatturare'), cls: 'tone-info-badge' },
+  IN_LAVORAZIONE: { label: tr('In lavorazione'), cls: 'tone-info-badge' },
   QUALITY_CALL_OTP: { label: tr('In verifica (chiamata o codice OTP)'), cls: 'bg-amber-100 text-amber-800' },
-  FIRMATO: { label: tr('Firmato'), cls: 'bg-sky-100 text-brand' },
+  FIRMATO: { label: tr('Firmato'), cls: 'tone-info-badge' },
   BOZZA: { label: tr('Bozza'), cls: 'bg-slate-100 text-slate-700' },
   KO: { label: tr('KO o annullato'), cls: 'bg-rose-100 text-rose-800' },
   SCADUTO: { label: tr('Scaduto'), cls: 'bg-rose-100 text-rose-800' },

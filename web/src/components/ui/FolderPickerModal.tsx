@@ -176,7 +176,7 @@ export function FolderPickerModal({
                     onClick={() => void load(d.path)}
                     className="w-full px-3 py-2 text-left text-xs flex items-center gap-2 rounded hover:bg-slate-100 cursor-pointer"
                   >
-                    <Folder className={`w-4 h-4 shrink-0 ${d.restricted ? 'text-amber-600' : 'text-sky-700'}`} aria-hidden="true" />
+                    <Folder className={`w-4 h-4 shrink-0 ${d.restricted ? 'text-amber-600' : 'text-brand'}`} aria-hidden="true" />
                     <span className="flex-1 truncate font-medium text-slate-800">{d.name}</span>
                     {d.restricted && <span className="text-[11px] text-amber-800">{tr('Dati Wattly')}</span>}
                   </button>

@@ -53,7 +53,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
 
 const NOTICE = {
   neutral: { cls: 'bg-head border-line text-slate-700', icon: Info },
-  info: { cls: 'bg-sky-50 border-sky-200 text-brand-strong', icon: Info },
+  info: { cls: 'tone-info-box', icon: Info },
   success: { cls: 'bg-emerald-50 border-emerald-200 text-emerald-900', icon: CheckCircle2 },
   warning: { cls: 'bg-amber-50 border-amber-200 text-amber-900', icon: AlertTriangle },
   error: { cls: 'bg-rose-50 border-rose-200 text-rose-800', icon: CircleAlert }

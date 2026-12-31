@@ -182,7 +182,7 @@ export function AttachmentBox({
           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed cursor-pointer ${
             missingRequired
               ? 'border-rose-400 bg-rose-50 text-rose-800 hover:bg-rose-100'
-              : 'border-field text-muted hover:text-brand hover:border-sky-400'
+              : 'border-field text-muted hover:text-brand hover:border-brand'
           }`}>
           <Upload className="w-3.5 h-3.5" aria-hidden="true" />{sorted.length === 0 && tr(' Carica')}
         </button>

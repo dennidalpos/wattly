@@ -56,23 +56,23 @@ export const THEMES: Array<{ value: Theme; label: string }> = [
   { value: 'system', label: tr('Come il sistema') }
 ];
 
-/** Colore principale e il campione mostrato nella scelta (colori Tailwind 600). */
+/** Colore principale e il campione mostrato nella scelta (colori Tailwind 700, >= 4,5:1 con spunta bianca). */
 export const ACCENTS: Array<{ value: Accent; label: string; swatch: string }> = [
-  { value: 'sky', label: tr('Azzurro'), swatch: 'oklch(58.8% 0.158 241.966)' },
-  { value: 'blue', label: tr('Blu'), swatch: 'var(--wl-blue-600)' },
-  { value: 'cyan', label: tr('Ciano'), swatch: 'var(--wl-cyan-600)' },
-  { value: 'teal', label: tr('Verde acqua'), swatch: 'oklch(60% 0.118 184.704)' },
-  { value: 'emerald', label: tr('Verde'), swatch: 'oklch(59.6% 0.145 163.225)' },
-  { value: 'green', label: tr('Verde prato'), swatch: 'var(--wl-green-600)' },
-  { value: 'indigo', label: tr('Indaco'), swatch: 'oklch(51.1% 0.262 276.966)' },
-  { value: 'violet', label: tr('Viola'), swatch: 'oklch(54.1% 0.281 293.009)' },
-  { value: 'purple', label: tr('Porpora'), swatch: 'var(--wl-purple-600)' },
-  { value: 'fuchsia', label: tr('Fucsia'), swatch: 'var(--wl-fuchsia-600)' },
-  { value: 'rose', label: tr('Rosa'), swatch: 'oklch(58.6% 0.253 17.585)' },
-  { value: 'red', label: tr('Rosso'), swatch: 'var(--wl-red-600)' },
-  { value: 'orange', label: tr('Arancio'), swatch: 'oklch(64.6% 0.222 41.116)' },
-  { value: 'amber', label: tr('Ambra'), swatch: 'var(--wl-amber-600)' },
-  { value: 'slate', label: tr('Ardesia'), swatch: 'var(--wl-slate-600)' }
+  { value: 'sky', label: tr('Azzurro'), swatch: 'var(--wl-sky-700)' },
+  { value: 'blue', label: tr('Blu'), swatch: 'var(--wl-blue-700)' },
+  { value: 'cyan', label: tr('Ciano'), swatch: 'var(--wl-cyan-700)' },
+  { value: 'teal', label: tr('Verde acqua'), swatch: 'var(--wl-teal-700)' },
+  { value: 'emerald', label: tr('Verde'), swatch: 'var(--wl-emerald-700)' },
+  { value: 'green', label: tr('Verde prato'), swatch: 'var(--wl-green-700)' },
+  { value: 'indigo', label: tr('Indaco'), swatch: 'var(--wl-indigo-700)' },
+  { value: 'violet', label: tr('Viola'), swatch: 'var(--wl-violet-700)' },
+  { value: 'purple', label: tr('Porpora'), swatch: 'var(--wl-purple-700)' },
+  { value: 'fuchsia', label: tr('Fucsia'), swatch: 'var(--wl-fuchsia-700)' },
+  { value: 'rose', label: tr('Rosa'), swatch: 'var(--wl-rose-700)' },
+  { value: 'red', label: tr('Rosso'), swatch: 'var(--wl-red-700)' },
+  { value: 'orange', label: tr('Arancio'), swatch: 'var(--wl-orange-700)' },
+  { value: 'amber', label: tr('Ambra'), swatch: 'var(--wl-amber-700)' },
+  { value: 'slate', label: tr('Ardesia'), swatch: 'var(--wl-slate-700)' }
 ];
 
 export const CORNERS: Array<{ value: Corners; label: string }> = [

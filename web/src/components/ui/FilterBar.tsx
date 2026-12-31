@@ -80,7 +80,7 @@ export function FilterBar({ search, filters, resultCount, onReset, compact = fal
               type="button"
               onClick={() => f.onChange('')}
               title={tr('Togli il filtro {{label}}', { label: f.label })}
-              className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-md bg-sky-100 text-brand-strong font-medium hover:bg-sky-100 cursor-pointer"
+              className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-md border border-brand/40 bg-sky-100 text-brand-strong font-medium hover:border-brand cursor-pointer"
             >
               {f.label}: {f.options.find((o) => o.value === f.value)?.label ?? f.value} <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
