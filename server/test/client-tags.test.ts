@@ -2,16 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { before, test } from 'node:test';
+import { after, before, test } from 'node:test';
 import { addTags, formatTags, hasTag, parseTags, removeTag, TAG_MAX_LENGTH, tagsError, TAGS_MAX } from '../../shared/src/client-tags.js';
 
-process.env.APP_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_etichette_'));
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_etichette_'));
+process.env.APP_DATA_DIR = DATA;
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { enforceTextCase } = await import('../src/db/text-case.js');
 const { bulkTag, readClientTags, usedTags } = await import('../src/services/clients/tags.js');
 const { moveClient } = await import('../src/services/clients/portfolio.js');
 const { importTable } = await import('../src/services/clients/table-import.js');
+after(() => { sqlite.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
 type User = Parameters<typeof usedTags>[0];
 
 const now = '2026-12-31T10:00:00.000Z';

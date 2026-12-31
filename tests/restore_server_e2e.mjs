@@ -110,7 +110,7 @@ const NOT_OPENING = `ALTER TABLE db_version RENAME TO versioni; CREATE TABLE db_
   INSERT INTO db_version SELECT version, name, applied_at FROM versioni WHERE version <= 20; DROP TABLE versioni`;
 const sql = (file, run) => { const db = new DatabaseSync(file); db.exec('PRAGMA busy_timeout = 5000'); try { return run(db); } finally { db.close(); } };
 const addClient = async (s, displayName) => { const r = await s.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName }); if (r.status >= 300) throw new Error(JSON.stringify(r.body)); };
-const RULES = 'contracts_reversal,contracts_reversal_cleared,portal_contracts_paid_before';
+const RULES = 'contracts_reversal,contracts_reversal_cleared,contracts_status_changed,contracts_status_start,portal_contracts_paid_before';
 const rulesIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().map((r) => r.name)).join();
 /** Nomi dei clienti di un database, dai dati in uso o da una cartella messa da parte. */
 const clientsIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare('SELECT display_name AS n FROM clients ORDER BY id').all().map((r) => r.n)).join();
@@ -259,7 +259,7 @@ async function sources() {
     // Copia più vecchia buona: si aggiorna al riavvio
     const older = 'backup_92_2027-01-01_100000';
     cloneSlot(w.BACKUP, slotOf(w.BACKUP, copy), older);
-    sql(path.join(w.BACKUP, older, 'wattly.db'), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared; DROP TRIGGER portal_contracts_paid_before; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal'));
+    sql(path.join(w.BACKUP, older, 'wattly.db'), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared; DROP TRIGGER portal_contracts_paid_before; DROP TRIGGER contracts_status_changed; DROP TRIGGER contracts_status_start; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal'));
     old = (await w.health()).instance;
     await ask(S, older);
     await w.renewed(old);
