@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { History, Loader2, Search } from 'lucide-react';
+import { FolderOpen, History, Loader2, Search, Trash2 } from 'lucide-react';
 import { api, ApiError, fieldErrorOf, RESTARTING_EVENT, serverInstance, type FieldError } from '../../api/client';
-import { Button, CardHeader, cardClass, Dialog, Field, Input, Notice, ScrollBox } from '../../components/ui';
+import { Button, CardHeader, cardClass, Dialog, Field, Input, Notice, ScrollBox, useToast } from '../../components/ui';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { useFolderPicker } from '../../components/ui/FolderPickerModal';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
@@ -34,19 +36,24 @@ const stateText = (c: Copy, latest: number): string => {
   }
 };
 
-/** Ripristino di una copia, solo per il ruolo Amministratore: lo stesso controllo è sul server. */
-export function RestoreSection({ dir }: { dir: string }) {
+/** Ripristino e gestione delle copie, solo per il ruolo Amministratore: lo stesso controllo è sul server. */
+export function RestoreSection({ dir, refreshKey = 0, onCopiesChanged }: { dir: string; refreshKey?: number; onCopiesChanged?: () => void }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const admin = user?.role === 'admin';
+  const folderPicker = useFolderPicker(admin);
   const [folder, setFolder] = useState('');
   const [asked, setAsked] = useState('');
   const [list, setList] = useState<Listing | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [err, setErr] = useState<FieldError | null>(null);
   const [chosen, setChosen] = useState<Copy | null>(null);
   /** Ripristino da seguire: chiesto da qui, o già in corso quando si apre la pagina. */
   const [following, setFollowing] = useState<{ id: string; instance: string; aside: string } | null>(null);
-  const admin = user?.role === 'admin';
 
   const readStatus = useCallback(() => {
     if (!admin) return;
@@ -62,10 +69,20 @@ export function RestoreSection({ dir }: { dir: string }) {
 
   const read = useCallback(async (where: string, refresh: boolean) => {
     try {
-      setList(await api<Listing>(`/api/system/restore/copies?folder=${encodeURIComponent(where)}${refresh ? '&refresh=1' : ''}`));
+      const next = await api<Listing>(`/api/system/restore/copies?folder=${encodeURIComponent(where)}${refresh ? '&refresh=1' : ''}`);
+      setList(next);
+      setSelected((prev) => new Set([...prev].filter((n) => next.copies.some((c) => c.name === n))));
       setErr(null);
-    } catch (e) { setList(null); setErr(fieldErrorOf(e)); }
+    } catch (e) { setList(null); setSelected(new Set()); setErr(fieldErrorOf(e)); }
   }, []);
+
+  // Aggiorna l'elenco se già aperto quando cambiano le copie dalla card superiore
+  const lastRefresh = useRef(refreshKey);
+  useEffect(() => {
+    if (refreshKey === lastRefresh.current) return;
+    lastRefresh.current = refreshKey;
+    if (list) void read(asked, true);
+  }, [refreshKey, list, asked, read]);
 
   // Lo stato di ogni copia arriva mentre si controlla
   useEffect(() => {
@@ -84,7 +101,63 @@ export function RestoreSection({ dir }: { dir: string }) {
     await read(where, true);
     setBusy(false);
   };
+
+  const browse = async () => {
+    const picked = await folderPicker.pick({ initialDir: folder.trim() || dir, title: tr('Scegli la cartella in cui cercare le copie') });
+    if (!picked) return;
+    setFolder(picked);
+    setAsked(picked);
+    setBusy(true);
+    await read(picked, true);
+    setBusy(false);
+  };
+
+  const removeCopies = async (targets: Copy[]) => {
+    if (!targets.length) return;
+    const details = targets.slice(0, 8).map((c) => `• ${fmtDateTime(c.at)} (${c.name})${c.clients !== undefined ? ` — ${contents(c)}` : ''}`).join('\n');
+    const more = targets.length > 8 ? `\n${tr('e altre {{n}} copie', { n: targets.length - 8 })}` : '';
+    const message = [
+      details + more,
+      tr('I file collegati tramite hardlink nelle altre copie conservate restano integri.'),
+      tr('Gli slot delle copie di questa installazione verranno rinumerati automaticamente.'),
+      tr('Questa operazione non si può annullare.')
+    ].join('\n\n');
+    const ok = await confirm({
+      title: targets.length === 1 ? tr('Eliminare questa copia di backup?') : tr('Eliminare {{n}} copie di backup?', { n: targets.length }),
+      message,
+      confirmLabel: targets.length === 1 ? tr('Elimina copia') : tr('Elimina copie'),
+      danger: true
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      const r = await api<{ deleted: string[]; failed: Array<{ name: string; error: string }> }>('/api/system/restore/copies/delete', {
+        method: 'POST',
+        body: JSON.stringify({ folder: asked, copies: targets.map((c) => c.name) })
+      });
+      if (r.deleted.length) toast.success(r.deleted.length === 1 ? tr('Copia eliminata.') : tr('{{n}} copie eliminate.', { n: r.deleted.length }));
+      if (r.failed.length) toast.error(tr('Non eliminate: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.error})`).join('; ') }));
+      setSelected(new Set());
+      onCopiesChanged?.();
+      await read(asked, true);
+    } catch (e) {
+      toast.error(tr('Eliminazione non riuscita: {{message}}', { message: (e as Error).message }));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const toggleSelect = (name: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name); else next.add(name);
+      return next;
+    });
+  };
+
   const files = list?.folders.filter((f) => f.files > 0) ?? [];
+  const brokenCopies = list?.copies.filter((c) => ['damaged', 'foreign'].includes(c.state)) ?? [];
+  const selectedCopies = list?.copies.filter((c) => selected.has(c.name)) ?? [];
 
   return (
     <section className={cardClass}>
@@ -99,9 +172,20 @@ export function RestoreSection({ dir }: { dir: string }) {
           </Notice>
         )}
         <form onSubmit={(e) => void search(e)} className="space-y-3">
-          <Field label={tr('Cartella in cui cercare')} error={err?.field === 'folder' && err.text} hint={tr('Vuoto = cartella impostata qui sopra. Per un\'altra scrivi il percorso completo, sul PC su cui gira Wattly: è quella che contiene «db».')}>
-            <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={dir} className="font-mono" />
-          </Field>
+          <div className="flex items-start gap-2">
+            <Field className="flex-1 min-w-0" label={tr('Cartella in cui cercare')} error={err?.field === 'folder' && err.text} hint={tr('Vuoto = cartella impostata qui sopra. Per un\'altra scrivi il percorso completo o sfoglia con il pulsante.')}>
+              <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={dir} className="font-mono" />
+            </Field>
+            <Button
+              type="button"
+              loading={folderPicker.picking}
+              onClick={() => void browse()}
+              icon={<FolderOpen className="w-4 h-4" aria-hidden="true" />}
+              className="shrink-0 mt-[22px]"
+            >
+              {tr('Sfoglia…')}
+            </Button>
+          </div>
           <Button type="submit" loading={busy} icon={<Search className="w-4 h-4" aria-hidden="true" />}>{tr('Cerca le copie')}</Button>
         </form>
         {err && err.field !== 'folder' && <div role="alert" className="text-rose-700 font-medium">{err.text}</div>}
@@ -114,22 +198,61 @@ export function RestoreSection({ dir }: { dir: string }) {
                 ? tr('File salvati: {{list}}.', { list: files.map((f) => `${f.name} (${f.files})`).join(', ') })
                 : tr('Nessun file salvato oltre al database.')}
             </div>
+            {(selectedCopies.length > 0 || brokenCopies.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-head px-3 py-2">
+                {selectedCopies.length > 0 && (
+                  <>
+                    <span className="font-semibold text-slate-800">{selectedCopies.length === 1 ? tr('1 copia selezionata') : tr('{{n}} copie selezionate', { n: selectedCopies.length })}</span>
+                    <Button size="xs" variant="dangerOutline" loading={deleting} onClick={() => void removeCopies(selectedCopies)} icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}>
+                      {tr('Elimina selezionate')}
+                    </Button>
+                    <Button size="xs" variant="link" onClick={() => setSelected(new Set())}>{tr('Annulla selezione')}</Button>
+                  </>
+                )}
+                {brokenCopies.length > 0 && (
+                  <Button size="xs" variant="dangerOutline" loading={deleting} onClick={() => void removeCopies(brokenCopies)} className="ml-auto" icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}>
+                    {tr('Pulisci danneggiate ({{n}})', { n: brokenCopies.length })}
+                  </Button>
+                )}
+              </div>
+            )}
             <ScrollBox height="md" className="border border-line rounded-md">
               <ul className="divide-y divide-line" aria-label={tr('Copie trovate')}>
                 {list.copies.map((c) => (
                   <li key={c.name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
-                        {c.slot != null && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-mono text-xs">#{String(c.slot).padStart(2, '0')}</span>}
-                        <span>{fmtDateTime(c.at)}</span>
-                        {c.format === 1 && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-normal">v1</span>}
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(c.name)}
+                        onChange={() => toggleSelect(c.name)}
+                        aria-label={tr('Seleziona copia {{name}}', { name: c.name })}
+                        className="mt-0.5 cursor-pointer"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                          {c.slot != null && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-mono text-xs">#{String(c.slot).padStart(2, '0')}</span>}
+                          <span>{fmtDateTime(c.at)}</span>
+                          {c.format === 1 && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-normal">v1</span>}
+                        </div>
+                        {c.otherPc && <div className="text-amber-800">{tr('Di un\'altra installazione: {{name}}', { name: c.otherPc })}</div>}
+                        <div className="text-slate-600">{size(c.totalBytes && c.totalBytes > c.bytes ? c.totalBytes : c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
+                        {c.clients !== undefined && <div className={isEmpty(c) ? 'text-amber-800 font-medium' : 'text-slate-600'}>{isEmpty(c) ? tr('Vuota: nessun cliente e nessuna pratica') : contents(c)}</div>}
+                        <div className={c.state === 'ok' ? 'text-emerald-800' : c.state === 'checking' ? 'text-muted' : 'text-rose-700'}>{stateText(c, list.latest)}</div>
                       </div>
-                      {c.otherPc && <div className="text-amber-800">{tr('Di un\'altra installazione: {{name}}', { name: c.otherPc })}</div>}
-                      <div className="text-slate-600">{size(c.totalBytes && c.totalBytes > c.bytes ? c.totalBytes : c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
-                      {c.clients !== undefined && <div className={isEmpty(c) ? 'text-amber-800 font-medium' : 'text-slate-600'}>{isEmpty(c) ? tr('Vuota: nessun cliente e nessuna pratica') : contents(c)}</div>}
-                      <div className={c.state === 'ok' ? 'text-emerald-800' : c.state === 'checking' ? 'text-muted' : 'text-rose-700'}>{stateText(c, list.latest)}</div>
                     </div>
-                    {c.state === 'ok' && <Button disabled={status?.canRestart === false} onClick={() => setChosen(c)} aria-label={tr('Ripristina la copia del {{at}}', { at: fmtDateTime(c.at) })} icon={<History className="w-4 h-4" aria-hidden="true" />}>{tr('Ripristina…')}</Button>}
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {c.state === 'ok' && <Button disabled={status?.canRestart === false} onClick={() => setChosen(c)} aria-label={tr('Ripristina la copia del {{at}}', { at: fmtDateTime(c.at) })} icon={<History className="w-4 h-4" aria-hidden="true" />}>{tr('Ripristina…')}</Button>}
+                      <Button
+                        variant="dangerOutline"
+                        size="sm"
+                        disabled={deleting}
+                        onClick={() => void removeCopies([c])}
+                        aria-label={tr('Elimina la copia {{name}}', { name: c.name })}
+                        icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                      >
+                        {tr('Elimina')}
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -139,6 +262,7 @@ export function RestoreSection({ dir }: { dir: string }) {
       </div>
       {chosen && list && <ConfirmRestore copy={chosen} list={list} folder={asked} onClose={() => setChosen(null)} onStarted={(s) => { setChosen(null); setFollowing(s); }} />}
       {following && <RestoreProgress {...following} onClose={() => { setFollowing(null); readStatus(); }} />}
+      {folderPicker.dialog}
     </section>
   );
 }

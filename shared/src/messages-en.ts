@@ -969,7 +969,24 @@ const MESSAGES: Record<string, string> = {
   'Documento di modulistica non trovato.': 'Archive document not found.',
   'Il file "{0}" non è presente sul disco locale.': 'The file "{0}" is not on the local disk.',
   'Verifica le 11 cifre o i 16 caratteri del CF.': 'Check the 11 digits or 16 characters of the tax code.',
-  'Servono 16 caratteri di una persona fisica.': '16 characters for an individual are required.'
+  'Servono 16 caratteri di una persona fisica.': '16 characters for an individual are required.',
+  'Elenco delle copie da eliminare non valido': 'Invalid list of backups to delete',
+  'Solo un Amministratore può sfogliare le cartelle del server': 'Only an Administrator can browse server folders',
+  'La finestra di Windows si apre solo sul PC Windows su cui gira Wattly': 'The Windows folder dialog only opens on the Windows PC running Wattly',
+  "L'apertura in Esplora file è disponibile solo sul PC Windows su cui gira Wattly": 'Opening in File Explorer is only available on the Windows PC running Wattly',
+  'Il selettore nativo di Windows è disponibile solo sul PC Windows su cui gira Wattly': 'The native Windows folder picker is only available on the Windows PC running Wattly',
+  "È già aperta una finestra di scelta cartella: completala o chiudila prima di aprirne un'altra": 'A folder picker dialog is already open: finish or close it before opening another one',
+  'Tempo scaduto per la scelta della cartella': 'Folder selection timed out',
+  'Impossibile aprire la finestra di Windows: {0}': 'Could not open the Windows dialog: {0}',
+  'La finestra di scelta cartella si è chiusa con un errore': 'The folder picker dialog closed with an error',
+  'Disponibile solo sul PC Windows su cui gira Wattly': 'Available only on the Windows PC running Wattly',
+  'La cartella non esiste ancora su questo PC': 'The folder does not exist on this PC yet',
+  'Il percorso indicato non è una cartella': 'The given path is not a folder',
+  'Serve il percorso completo della cartella': 'Full folder path is required',
+  'La cartella non esiste o non è accessibile': 'The folder does not exist or is not accessible',
+  'Accesso negato a questa cartella': 'Access denied to this folder',
+  'È in corso un ripristino: impossibile eliminare copie adesso': 'A restore is in progress: cannot delete backups right now',
+  'Nessuna copia selezionata': 'No backup selected'
 };
 
 interface Pattern { re: RegExp; order: number[]; target: string }

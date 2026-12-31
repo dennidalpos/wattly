@@ -481,6 +481,70 @@ function savedInfo(slotDir: string): { totalBytes: number | null; otherPc?: stri
   } catch { return { totalBytes: null }; }
 }
 
+/** Rinumerazione immediata delle sole copie Formato 2 di questa installazione (`01..NN`). Non tocca mai quelle di altri PC. */
+export function renumberOwnSlots(dir: string): number {
+  const own = readSlots(dir).filter((e) => !e.otherPc);
+  const width = Math.max(getSettings().backupKeep, own.length);
+  let moved = 0;
+  // Passaggio temporaneo se c'è un salto di nomi verso il basso (es. eliminato 01 -> 02 diventa 01)
+  for (let i = 0; i < own.length; i++) {
+    const desired = slotName(i + 1, own[i].stampPart, width);
+    if (own[i].name === desired) continue;
+    const from = path.join(dir, own[i].name);
+    const to = path.join(dir, desired);
+    if (fs.existsSync(to)) continue;
+    try { fs.renameSync(from, to); moved++; } catch (e) { console.error('[Backup] Copia non rinumerata:', (e as Error).message); }
+  }
+  return moved;
+}
+
+/**
+ * Elimina in sicurezza una singola copia di backup riconosciuta da Wattly (Formato 2 `backup_NN_*` o Formato 1 `db/wattly_*.db`).
+ * Gli hardlink delle copie adiacenti restano intatti.
+ */
+export function deleteBackupCopy(rawDir: string, name: string): { format: 2 | 1; renumbered: number } {
+  if (running) throw Object.assign(new Error('Backup già in corso: riprova quando è finito'), { status: 409 });
+  if (restoring) throw Object.assign(new Error('È in corso un ripristino: impossibile eliminare copie adesso'), { status: 409 });
+  if (!name || path.basename(name) !== name || name.includes('/') || name.includes('\\')) {
+    throw Object.assign(new Error('Nome copia non valido'), { status: 400 });
+  }
+  const resolved = path.resolve(rawDir || backupDir());
+  const problem = backupDirProblem(resolved);
+  if (problem) throw Object.assign(new Error(problem), { status: 400 });
+  let dir: string;
+  try { dir = fs.realpathSync.native(resolved); } catch {
+    throw Object.assign(new Error('La cartella delle copie non esiste o non è accessibile'), { status: 404 });
+  }
+
+  if (SLOT_RE.test(name)) {
+    const target = path.join(dir, name);
+    const s = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!s) throw Object.assign(new Error('Questa copia non c\'è più'), { status: 404 });
+    if (!s.isDirectory() || s.isSymbolicLink()) throw Object.assign(new Error('Voce non valida: non è una cartella di backup'), { status: 400 });
+    const dbFile = path.join(target, 'wattly.db');
+    const ds = fs.lstatSync(dbFile, { throwIfNoEntry: false });
+    if (!ds || !ds.isFile() || ds.isSymbolicLink()) throw Object.assign(new Error('La cartella non contiene un database Wattly valido'), { status: 400 });
+    if (!dropSlot(dir, name)) throw Object.assign(new Error('Copia in uso da un altro programma: riprova tra poco'), { status: 409 });
+    const renumbered = renumberOwnSlots(dir);
+    return { format: 2, renumbered };
+  }
+
+  if (/^wattly_.+\.db$/i.test(name)) {
+    const legacyDir = path.join(dir, 'db');
+    const ds = fs.lstatSync(legacyDir, { throwIfNoEntry: false });
+    if (!ds || !ds.isDirectory() || ds.isSymbolicLink()) throw Object.assign(new Error('Questa copia non c\'è più'), { status: 404 });
+    const target = path.join(legacyDir, name);
+    const s = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!s) throw Object.assign(new Error('Questa copia non c\'è più'), { status: 404 });
+    if (!s.isFile() || s.isSymbolicLink()) throw Object.assign(new Error('Voce non valida: non è un file di backup'), { status: 400 });
+    fs.rmSync(target, { force: true });
+    for (const side of ['-wal', '-shm', '-journal']) fs.rmSync(`${target}${side}`, { force: true });
+    return { format: 1, renumbered: 0 };
+  }
+
+  throw Object.assign(new Error('Nome non riconosciuto come copia di Wattly'), { status: 400 });
+}
+
 /** Restituisce gli slot Formato 2 (`backup_01_*` .. `backup_NN_*`) più eventuali vecchie copie Formato 1 (`db/wattly_*.db`). */
 export function listSnapshots(): SnapshotInfo[] {
   const dir = backupDir();

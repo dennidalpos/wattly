@@ -2,11 +2,12 @@
 import { Router } from 'express';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
-import { currentName } from '../services/system/backup.js';
+import { backupDir, currentName } from '../services/system/backup.js';
+import { canPickNativeFolder, listServerDirectories, openInExplorer, pickWindowsFolder } from '../services/system/folder-picker.js';
 import { work } from '../services/system/jobs.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
 import { isAdminRole } from '../services/system/permissions.js';
-import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
+import { deleteCopies, listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
 import { automaticsPaused, automaticsWaiting, lastRestore, markRestoreSeen } from '../services/system/restore-outcome.js';
 import { exportProfile } from '../services/system/profile-file.js';
 import { cancelProfileImport, confirmProfileRestore, openProfile, receiveProfile } from '../services/system/profile-restore.js';
@@ -40,6 +41,53 @@ systemRouter.get('/restore', (_req, res) => {
 /** Copie di una cartella: quella impostata, o quella indicata in `folder`. `refresh` = rileggila. */
 systemRouter.get('/restore/copies', async (req, res) => {
   res.json(await listCopies(String(req.query.folder ?? '').trim().slice(0, 400), req.query.refresh === '1'));
+});
+
+/** Elimina in sicurezza una o più copie di backup riconosciute da Wattly. */
+systemRouter.post('/restore/copies/delete', (req, res) => {
+  const folder = String(req.body?.folder ?? '').trim().slice(0, 400);
+  const raw = Array.isArray(req.body?.copies) ? req.body.copies : typeof req.body?.copy === 'string' ? [req.body.copy] : [];
+  if (!raw.length || !raw.every((x: unknown) => typeof x === 'string')) throw new HttpError(400, 'Elenco delle copie da eliminare non valido');
+  const result = deleteCopies(folder, raw as string[]);
+  if (result.deleted.length) {
+    auditNow(req, res, `deleted=${result.deleted.length}`);
+  }
+  res.json(result);
+});
+
+// ---------------- Selettore cartelle Windows e browser cartelle LAN ----------------
+
+systemRouter.use('/folders', (req, _res, next) => {
+  if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può sfogliare le cartelle del server');
+  next();
+});
+
+systemRouter.get('/folders/capabilities', (req, res) => {
+  res.json({ nativePicker: canPickNativeFolder(req), platform: process.platform });
+});
+
+systemRouter.post('/folders/pick', async (req, res) => {
+  if (!canPickNativeFolder(req)) {
+    throw new HttpError(403, 'La finestra di Windows si apre solo sul PC Windows su cui gira Wattly');
+  }
+  const stop = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+  const initialDir = String(req.body?.initialDir ?? '').trim().slice(0, 400);
+  const title = String(req.body?.title ?? '').trim().slice(0, 120);
+  res.json(await pickWindowsFolder(initialDir, title, stop.signal));
+});
+
+systemRouter.get('/folders/browse', (req, res) => {
+  res.json(listServerDirectories(String(req.query.path ?? '').trim().slice(0, 400)));
+});
+
+systemRouter.post('/folders/open', (req, res) => {
+  if (!canPickNativeFolder(req)) {
+    throw new HttpError(403, 'L\'apertura in Esplora file è disponibile solo sul PC Windows su cui gira Wattly');
+  }
+  const target = String(req.body?.path ?? '').trim().slice(0, 400) || backupDir();
+  openInExplorer(target);
+  res.json({ ok: true });
 });
 
 /** Risponde quando la richiesta è accettata; poi la pagina segue /restore finché Wattly riparte. */

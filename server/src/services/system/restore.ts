@@ -15,7 +15,7 @@ import { DATA_DIR, DB_PATH, sqlite } from '../../db/connection.js';
 import { moveFolder, removeCopy, writeNote, type RestoreNote } from '../../db/restore-exchange.js';
 import { LATEST_VERSION } from '../../db/versions.js';
 import { HttpError } from '../../middleware/auth.js';
-import { backupDir, BEFORE_RESTORE, holdForRestore, otherPcOf, runBackup, SLOT_RE, stamp } from './backup.js';
+import { backupDir, backupDirProblem, BEFORE_RESTORE, deleteBackupCopy, holdForRestore, otherPcOf, runBackup, SLOT_RE, stamp } from './backup.js';
 import { canRestart, restartServer } from './launcher.js';
 import { refuseDuringLongWork } from './long-work.js';
 import { leftoversGone, settingsOfThisPc } from './restore-outcome.js';
@@ -167,6 +167,42 @@ export async function listCopies(asked: string, refresh: boolean) {
   await mine.first;
   if (mine.error && !mine.folder) { if (look === mine) look = null; throw mine.error; }
   return describe(mine);
+}
+
+/** Elimina una o più copie di backup dalla cartella indicata (o da quella configurata) e invalida la cache di controllo. */
+export function deleteCopies(folder: string, copies: string[]): { deleted: string[]; failed: Array<{ name: string; error: string }>; renumbered: number } {
+  if (restoreRunning()) throw new HttpError(409, 'È in corso un ripristino: impossibile eliminare copie adesso');
+  refuseDuringLongWork();
+  const targetDir = folder ? path.resolve(folder) : backupDir();
+  if (folder && !path.isAbsolute(folder)) throw refusal('path');
+  const problem = backupDirProblem(targetDir);
+  if (problem) throw new HttpError(400, problem, { field: 'folder' });
+  const dataName = path.basename(DATA_DIR).toLowerCase();
+  const relTop = path.relative(path.dirname(DATA_DIR), targetDir).split(path.sep)[0].toLowerCase();
+  if (relTop.startsWith(`${dataName}_ripristino_`) || relTop.startsWith(`${dataName}_prima_del_ripristino_`)) throw refusal('inside');
+
+  const unique = [...new Set(copies.map((n) => String(n || '').trim()).filter(Boolean))].slice(0, 100);
+  if (!unique.length) throw new HttpError(400, 'Nessuna copia selezionata');
+
+  const deleted: string[] = [];
+  const failed: Array<{ name: string; error: string }> = [];
+  let renumbered = 0;
+  for (const name of unique) {
+    try {
+      const r = deleteBackupCopy(targetDir, name);
+      deleted.push(name);
+      renumbered += r.renumbered;
+    } catch (e) {
+      failed.push({ name, error: (e as Error).message });
+    }
+  }
+  // Invalida la cache e interrompe l'eventuale controllo in corso così la prossima lettura riflette la cartella reale
+  if (deleted.length > 0) {
+    look?.child.kill();
+    look = null;
+    checked.clear();
+  }
+  return { deleted, failed, renumbered };
 }
 
 // ---- Ripristino ----

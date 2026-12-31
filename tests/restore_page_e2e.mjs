@@ -92,6 +92,12 @@ try {
   await admin.until("__t.text().includes('Utilizzabile')", 'copia controllata', SLOW);
   check(await admin.eval("[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Ripristina…').length") === 1, 'elenco: solo la copia buona si può ripristinare');
   check(await admin.eval("__t.text().includes('Clienti: 1 · Pratiche: 0') && !__t.text().includes('Vuota:')"), 'elenco: quanti clienti e pratiche ha la copia');
+  check(await admin.eval("[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Sfoglia…').length") === 2, 'pulsante Sfoglia… presente su destinazione e ricerca');
+  await admin.click('button', 'Pulisci danneggiate (1)');
+  await admin.until(`${DIALOG}.includes('Eliminare questa copia di backup')`, 'conferma eliminazione danneggiata');
+  await admin.click('button', 'Elimina copia');
+  await admin.until("!__t.text().includes('Danneggiata o incompleta')", 'copia danneggiata rimossa');
+  check(!fs.existsSync(damagedSlot) && fs.existsSync(path.join(`${data}_backup`, copy)), 'copia danneggiata eliminata sul disco, copia buona intatta');
 
   await admin.click('button', 'Ripristina la copia del');
   await admin.until(`${DIALOG}.includes('Ripristina questa copia')`, 'conferma');
