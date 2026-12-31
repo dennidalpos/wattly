@@ -40,7 +40,7 @@ other than 3000.
   same commit, and write down what failed. Do not raise a time limit or repeat a request in the test without knowing the cause.
 - A key pressed right after typing reaches the page before React effects have run: tell the panel about unsaved text in `onChange`, not in an effect, or an immediate Esc closes it without asking.
 - Test programs run at the same time: a new one needs a port that no other uses (search `tests/` for the number) and a line in `tests/run-all.mjs`. A fix comes with a check that fails on the old code.
-- README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
+- README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only, QHD, each page fully in view) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds
   them to their own installation, where they stay in `data/`. `npm run controllo` (also part of `npm run verifica` and of the GitHub checks) refuses images,

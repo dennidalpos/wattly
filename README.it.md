@@ -23,7 +23,7 @@ Dati inventati.
 |---|---|
 | ![Pagina Oggi: scadenze, pratiche KO e documenti d'identità](docs/images/today-it.png) | ![Tabella delle pratiche con scadenze e stati](docs/images/contracts-it.png) |
 | **Clienti** | **Passo successivo per ogni cliente** |
-| ![Elenco dei clienti con scadenze, contatti e i pulsanti Importa ed Esporta tutto](docs/images/clients-it.png) | ![Scheda cliente: linguette con ciò che manca e anagrafica](docs/images/client-it.png) |
+| ![Elenco dei clienti con scadenze, contatti e i pulsanti Importa ed Esporta tutto](docs/images/clients-it.png) | ![Scheda cliente: linguette con ciò che manca e pratiche](docs/images/client-it.png) |
 | **Provvigioni** | **Piani provvigionali** |
 | ![Provvigioni: totali e cifre per agenzia, mandato e fornitore](docs/images/commissions-it.png) | ![Piani: importi concordati per fornitore, offerta e tipo di cliente](docs/images/plans-it.png) |
 | **Documenti e CTE, con lo Storico** | **Un fornitore, con documenti e regole** |
@@ -31,7 +31,7 @@ Dati inventati.
 | **Agenzie con le loro cifre** | **Lo spazio di un'agenzia** |
 | ![Agenzie: totale generale e cifre di ogni agenzia e dei fornitori diretti](docs/images/mandates-it.png) | ![Spazio di un'agenzia: cifre, dati e mandati](docs/images/affiliation-it.png) |
 | **Preferenze** | **Su telefono** |
-| ![Preferenze: tema, colore principale, testo, densità, larghezza, elenchi e filtri](docs/images/preferences-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
+| ![Preferenze: tema, colore principale, testo, densità, larghezza e schermata di accesso](docs/images/preferences-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
 
 ## Preferenze e personalizzazione
 
@@ -200,9 +200,9 @@ quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già 
 | **Pratiche** | *Elenco* (**Nuova pratica** fa scegliere il cliente e apre il modulo nella sua scheda, **Esporta tutto** salva l'archivio in Excel o CSV, **Aggiorna da file** apre [*Aggiorna da file*](#aggiorna-da-file)), *Scadenze* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza), *Verifica regole* prima della firma e *Moduli da compilare*: la *Scheda raccolta dati* e, se un modulo le porta, le *PDA precompilate* nella stessa pagina, con il cliente che resta scelto. Con un modulo che legge un portale il filtro **Origine** divide le pratiche inserite in Wattly da quelle arrivate dal portale. |
 | **Provvigioni** | *Riepilogo* (importi pagati, da fatturare, in lavorazione, persi per KO e stornati; le stesse cifre divise per agenzia, mandato e fornitore, con righe da aprire: ognuna è la somma di quelle che contiene; con un portale collegato, anche da dove arrivano gli importi, le pratiche lasciate fuori dai totali e i totali contati come nella sua dashboard), *Piani*, in una pagina sola, con la scelta di agenzia e mandato: *Piani scritti a mano* per i mandati senza portale e, con un modulo che legge un portale, *Piani dal portale*, con i PDF, e i piani scritti a mano che per questo non contano; *Registro compensi* (proposte dalle provvigioni pagate, anno per data d'incasso, allegati, confronto con l'estratto conto trimestrale ed Excel per il commercialista, senza calcolare tasse o contributi). |
 | **Documenti e CTE** | Le offerte con la modulistica, divise in *Disponibili* e *Storico*. |
-| **Fornitori e agenzie** | *Fornitori* (aprendone uno: recapiti, documenti e regole), *Agenzie* (il totale generale e le cifre di ognuna e dei *Fornitori diretti*, che riuniscono i mandati diretti; ogni nome apre il suo spazio, con dati, provvigioni e piani, fornitori e regole, documenti), *Mandati* (con i codici agente: nessuno, uno o più per mandato). Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
+| **Fornitori e agenzie** | *Fornitori* (ricerca sempre in vista, filtri dietro il pulsante *Filtri*; aprendone uno: recapiti, documenti e regole), *Agenzie* (il totale generale e le cifre di ognuna e dei *Fornitori diretti*, che riuniscono i mandati diretti; ogni nome apre il suo spazio, con dati, provvigioni e piani, fornitori e regole, documenti), *Mandati* (con i codici agente: nessuno, uno o più per mandato). Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
 | **Portali** | C'è solo con un modulo che legge un portale. *Pratiche dal portale* (solo righe di portali con modulo acceso, agenzia abbinata e account collegato; colonna e filtro **Agenzia**, filtro stato dai soli stati scaricati, avviso per portali da completare, **Aggiorna da file**; totali provvigioni invariati) e *Accessi ai portali*. |
-| **Impostazioni** | In fondo al menu: sei pagine fatte di riquadri che partono aperti e si possono chiudere. Ognuno vede solo ciò che il suo ruolo permette. *Profilo*: i propri dati, la password e le preferenze. *Azienda*: organizzazione e logo, modelli PDF, avvisi email. *Utenti*: elenco (con la spunta *Segue clienti propri*, mantenuta anche se un agente diventa Amministratore), ruoli e permessi, passaggio clienti. *Dati*: copie di sicurezza e ripristino, registro attività. [*Moduli*](#moduli). *Informazioni*: versione, crediti e *Riferimenti*, cioè le norme di cui tiene conto il gestionale, con i collegamenti ai testi ufficiali. |
+| **Impostazioni** | In fondo al menu: sei pagine fatte di riquadri che partono aperti e si possono chiudere. Ognuno vede solo ciò che il suo ruolo permette. *Profilo*: i propri dati, la password e le preferenze. *Azienda*: organizzazione, scrittura dei campi (tutto maiuscolo, salvo diversa scelta) e logo, modelli PDF, avvisi email. *Utenti*: elenco (con la spunta *Segue clienti propri*, mantenuta anche se un agente diventa Amministratore), ruoli e permessi, passaggio clienti. *Dati*: copie di sicurezza e ripristino, registro attività. [*Moduli*](#moduli). *Informazioni*: versione, crediti e *Riferimenti*, cioè le norme di cui tiene conto il gestionale, con i collegamenti ai testi ufficiali. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, telefoni, CAP, provincia, date, SDI, ATECO, POD/PDR, doppioni anche tra
 agenti; nelle pratiche stato, date, durata e importi): l'errore compare sotto il campo. Si controlla solo ciò che cambia, quindi una scheda vecchia resta modificabile.
@@ -423,6 +423,8 @@ acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede sol
 
 Come si scrive un modulo: [CONTRIBUTING.md](CONTRIBUTING.md#modules) e la guida scaricabile direttamente da **Impostazioni → Moduli** ([docs/guida-moduli-personalizzabili.md](docs/guida-moduli-personalizzabili.md)).
 
+Riallineamento mensile quando i fornitori cambiano PDA, CTE o regole: [docs/riallineamento-mensile.md](docs/riallineamento-mensile.md).
+
 Un'installazione può tenere anche i sorgenti dei propri moduli in `server/src/private/`, verifiche private in `tests/private/` e note in `docs/private/`, esclusi da Git e dalla compilazione: Wattly carica solo i moduli pronti in `data/moduli`. `npm run verifica` esegue anche i passi elencati in
 `tests/private/steps.mjs`, se esiste. `npm run lint` salta le cartelle private: per controllarle aggiungere lì un passo che esegue Oxlint con `--no-ignore`.
 
@@ -450,9 +452,9 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, stati da file, moduli, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (circa dieci minuti, di più se il PC è occupato); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run lint` — solo il controllo del codice con Oxlint: un avviso basta a farlo fallire.
-- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche. Quella dell'interfaccia si può dividere in più processi insieme: `SOLO_GRUPPI='Colori|Forniture'` sceglie i gruppi, `UI_PORTA` dà a ognuno la sua porta (usa anche quella dopo).
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
-- `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
+- `npm run schermate` — rifà le schermate del README sugli stessi dati inventati, in QHD (2560×1440) e con ogni pagina intera.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:
   all'avvio Wattly riconosce i modelli di una versione precedente e li rigenera da solo.
 - `npm run setup` — crea il Setup di Windows dall'ultimo commit, in `setup/` (fuori da Git). Serve Inno Setup 6.7; i dettagli sono in [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -511,6 +513,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Elenco dei venditori**: `server/src/services/suppliers/supplier-catalog.ts` scarica solo da `https://www.arera.it`, senza seguire rimandi e con un limite di peso, e scrive solo in `supplier_catalog`. Le prove usano file inventati, senza rete (`server/test/supplier-catalog.test.ts`).
 - **Esporta questa vista**: `web/src/components/ui/TableExport.tsx`, accanto a `ColumnPicker`, legge le celle come sono scritte; un elenco nuovo non deve aggiungere altro (`only` la limita alle righe scelte).
 - **Selezione delle righe**: `useDataTable` tiene `selected`; `DataTable` mostra le caselle e la barra della selezione salvo `selectable={false}`. Una pagina che passa una `selection` sua (Pratiche → Elenco) la mantiene. Le azioni della pagina vanno in `bulkActions={(rows, clear) => …}`; `web/src/lib/bulk.ts` (`runEach`) fa una chiamata per riga e riporta quelle non riuscite.
+- **Scrittura dei campi**: `server/src/db/text-case.ts` elenca i campi che seguono l'impostazione `textCase`; un campo anagrafico nuovo va aggiunto lì. All'avvio corregge le righe scritte diversamente, dopo una copia del database, poi trigger temporanei fanno rispettare la scelta a ogni scrittura. Nelle pagine i moduli hanno la classe `campi-scritti` (`come-scritto` per escluderne un campo).
 - **Opzioni di aspetto**: le chiavi `ui.*` nuove (`corners`, `sidebar`, `font`, `zebra`, `rowNumbers`, `reduceMotion`) diventano attributi `data-*` di `<html>` in `ui-prefs.ts` (e in `public/theme-boot.js`). Carta, Grafite e OLED sono `data-variant` sopra il tema chiaro o scuro di base; i loro colori, le 15 scale dei colori principali e le altre opzioni stanno in `web/src/theme-prefs.css`. Un colore nuovo vuole la sua scala `--wl-*` lì, un blocco chiaro e uno scuro.
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/clients/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
   `publicStreet` toglie i nomi dalla via, solo nella richiesta: le posizioni conservate usano la chiave di `placeOf`, che non deve cambiare.

@@ -23,7 +23,7 @@ Made-up data.
 |---|---|
 | ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
 | **Clients** | **Next step for each client** |
-| ![Client list with expiries, contacts and the Import and Export all buttons](docs/images/clients-en.png) | ![Client record: tabs showing what is missing, and the details](docs/images/client-en.png) |
+| ![Client list with expiries, contacts and the Import and Export all buttons](docs/images/clients-en.png) | ![Client record: tabs showing what is missing, and its contracts](docs/images/client-en.png) |
 | **Commissions** | **Commission plans** |
 | ![Commissions: totals and figures by agency, mandate and supplier](docs/images/commissions-en.png) | ![Plans: agreed amounts by supplier, offer and client type](docs/images/plans-en.png) |
 | **Documents and CTE, with the History** | **A supplier, with documents and rules** |
@@ -31,7 +31,7 @@ Made-up data.
 | **Agencies with their figures** | **The space of one agency** |
 | ![Agencies: overall total and the figures of each agency and of direct suppliers](docs/images/mandates-en.png) | ![An agency's space: figures, details and mandates](docs/images/affiliation-en.png) |
 | **Preferences** | **On a phone** |
-| ![Preferences: theme, accent color, text size, density, width, lists and filters](docs/images/preferences-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
+| ![Preferences: theme, accent color, text size, density, width and sign-in screen](docs/images/preferences-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
 
 ## Preferences and customization
 
@@ -211,9 +211,9 @@ installations already in use keep the value they had. On update, the expiries al
 | **Contracts** | *List* (**New contract** asks for the client and opens the form in their record, **Export all** saves the archive as Excel or CSV, **Update from file** opens [*Update from file*](#update-from-file)), *Expiries* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Rules check* before signing and *Forms to fill in*: the data collection form and, if a module brings them, the pre-filled PDAs on the same page, with the client staying chosen. With a module that reads a portal, the **Origin** filter separates contracts entered in Wattly from those that came from the portal. |
 | **Commissions** | *Summary* (amounts paid, to be invoiced, in progress, lost to a KO and reversed; the same figures split by agency, mandate and supplier, in rows that open: each one is the sum of the rows inside it; with a portal connected, also where the amounts come from, the contracts left out of the totals and the totals counted as on its dashboard), *Plans*, all on one page, with a choice of agency and mandate: *Plans entered by hand* for the mandates without a portal and, with a module that reads a portal, *Plans from the portal*, with their PDFs, and the plans entered by hand that for this reason do not count. |
 | **Documents and CTE** | The offers with the forms, split into *Available* and *History*. |
-| **Suppliers and agencies** | *Suppliers* (open one for its contacts, documents and rules), *Agencies* (the overall total and the figures of each one and of *Direct suppliers*, which groups the direct mandates; every name opens its own space, with details, commissions and plans, suppliers and rules, documents), *Mandates*. While something is missing, the bar at the top shows what is done and the next step. |
+| **Suppliers and agencies** | *Suppliers* (search always in view, filters behind the *Filters* button; open one for its contacts, documents and rules), *Agencies* (the overall total and the figures of each one and of *Direct suppliers*, which groups the direct mandates; every name opens its own space, with details, commissions and plans, suppliers and rules, documents), *Mandates*. While something is missing, the bar at the top shows what is done and the next step. |
 | **Portals** | Only there with a module that reads a portal. *Contracts from the portal* (rows from portals with an active module, matched to an agency and with a linked account; **Agency** column and Agency/Status filters from downloaded states; notice for portals still to complete, **Update from file**; commission totals unchanged) and *Portal sign-ins*. |
-| **Settings** | At the bottom of the menu: six pages made of panels that start open and can be collapsed. Everyone sees only what their role allows. *Profile*: your own details, password and preferences. *Company*: organization and logo, PDF templates, email notices. *Users*: list (each user has a *Follows own clients* flag kept even when promoted to Administrator), roles and permissions, client handover. *Data*: backups and restore, activity log. [*Modules*](#modules). *About*: version, credits and *References*, that is the rules the app takes into account, with links to the official texts. |
+| **Settings** | At the bottom of the menu: six pages made of panels that start open and can be collapsed. Everyone sees only what their role allows. *Profile*: your own details, password and preferences. *Company*: organization, field text style (all capitals unless changed) and logo, PDF templates, email notices. *Users*: list (each user has a *Follows own clients* flag kept even when promoted to Administrator), roles and permissions, client handover. *Data*: backups and restore, activity log. [*Modules*](#modules). *About*: version, credits and *References*, that is the rules the app takes into account, with links to the official texts. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, phones, postcode, province, dates, SDI, ATECO, POD/PDR and duplicates (also between agents), and in
   contracts status, dates, duration and amounts, are checked on save, and the error appears under the field. Only what changes is checked, so an old record can still be edited.
@@ -396,6 +396,8 @@ already on stays on when its folder is replaced. Only those who can manage the s
 
 How to write one: [CONTRIBUTING.md](CONTRIBUTING.md#modules) and the guide downloadable directly from **Settings → Modules** ([docs/guida-moduli-personalizzabili.md](docs/guida-moduli-personalizzabili.md)).
 
+Monthly realignment when suppliers change forms, offers or rules: [docs/riallineamento-mensile.md](docs/riallineamento-mensile.md) (Italian).
+
 An installation can also keep the sources of its own modules in `server/src/private/`, private checks in `tests/private/` and notes in `docs/private/`, all excluded from Git and from the build: Wattly loads only the ready modules in `data/moduli`. `npm run verifica` also runs the steps listed in
 `tests/private/steps.mjs`, if it exists. `npm run lint` skips the private folders: add a step there that runs Oxlint on them with `--no-ignore`.
 
@@ -422,9 +424,9 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   security and backups, email notices (with a fake mail server), import, statuses from a file, modules, entry checks, clients and contracts after a change, commission plans, start from the source code and of the installed version, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take about
   ten minutes, longer on a busy PC. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run lint`: code check with Oxlint only; any warning makes it fail.
-- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks. The interface one can be split into processes that run together: `SOLO_GRUPPI='Colori|Forniture'` picks the groups, `UI_PORTA` gives each process its own port (the next one is used too).
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
-- `npm run schermate`: retakes the README screenshots on the same made-up data.
+- `npm run schermate`: retakes the README screenshots on the same made-up data, in QHD (2560×1440) with each page fully in view.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form with the header saved in the app. Rarely needed:
   at startup Wattly recognises templates made by an earlier version and rebuilds them by itself.
 - `npm run setup`: builds the Windows installer from the last commit, in `setup/` (not in Git). It needs Inno Setup 6.7; details in [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -490,6 +492,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **List of sellers**: `server/src/services/suppliers/supplier-catalog.ts` downloads only from `https://www.arera.it`, follows no redirects, has a size limit, and writes only to `supplier_catalog`. Tests use made-up files, without the network (`server/test/supplier-catalog.test.ts`).
 - **Export this view**: `web/src/components/ui/TableExport.tsx`, beside `ColumnPicker`, reads the cells as they are shown; a new list needs nothing else (`only` limits it to chosen rows).
 - **Row selection**: `useDataTable` keeps `selected`; `DataTable` shows the boxes and the selection bar unless `selectable={false}`. A page that passes its own `selection` (Contracts → List) keeps it. Page actions go in `bulkActions={(rows, clear) => …}`; `web/src/lib/bulk.ts` (`runEach`) runs one call per row and reports the ones that failed.
+- **Field text style**: `server/src/db/text-case.ts` lists the fields that follow the `textCase` setting; add new record fields there. At startup it fixes rows written differently, after a copy of the database, then temporary triggers enforce the choice on every write. In the pages, forms carry the `campi-scritti` class (`come-scritto` leaves a field out).
 - **Look options**: new `ui.*` keys (`corners`, `sidebar`, `font`, `zebra`, `rowNumbers`, `reduceMotion`) become `data-*` attributes of `<html>` in `ui-prefs.ts` (and in `public/theme-boot.js`). Paper, Graphite and OLED are `data-variant` over the light or dark base theme; their colors, the 15 accent scales and the other options are in `web/src/theme-prefs.css`. A new accent needs its `--wl-*` scale there, a light block and a dark block.
 - **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/clients/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
   `publicStreet` removes names from the street, only in the request: saved positions keep the key of `placeOf`, which must not change.
