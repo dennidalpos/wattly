@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { lockSession, onOtherWindows, tellOtherWindows } from '../../lib/session-lock';
-import { sessionLocked } from '../../api/client';
+import { LOCK_EVENT, sessionLocked } from '../../api/client';
 import { useUiPrefs } from '../../lib/ui-prefs';
 import { locale, tr } from '../../i18n';
 import { useTopDialog } from '../ui/Dialog';
@@ -111,9 +111,11 @@ function useIdleLock(minutes: number): void {
     };
     const onUse = () => { active(); };
     const onVisible = () => { if (!document.hidden) active(); };
+    const onLockChange = () => { if (!sessionLocked()) { last = Date.now(); listenOverFrames(false); } };
     for (const type of GESTURES) window.addEventListener(type, onGesture, { capture: true, passive: type === 'wheel' });
     window.addEventListener(PC_ACTIVITY_EVENT, onUse);
     window.addEventListener('focus', onUse);
+    window.addEventListener(LOCK_EVENT, onLockChange);
     document.addEventListener('visibilitychange', onVisible);
     const off = onOtherWindows((what) => { if (what === 'active' && !over()) last = Date.now(); });
     const timer = window.setInterval(() => {
@@ -129,6 +131,7 @@ function useIdleLock(minutes: number): void {
       for (const type of GESTURES) window.removeEventListener(type, onGesture, { capture: true });
       window.removeEventListener(PC_ACTIVITY_EVENT, onUse);
       window.removeEventListener('focus', onUse);
+      window.removeEventListener(LOCK_EVENT, onLockChange);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [minutes]);

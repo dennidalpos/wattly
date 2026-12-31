@@ -7,14 +7,20 @@ import { adminSession, checker, fakeBillImages, removeData, roleId, session, sta
 process.removeAllListeners('warning');
 const PASSWORD = 'AdminProva2027';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let pause = 0, asked = 0, broken = false;
+let pause = 0, asked = 0, broken = false, hold = false;
+const waiters = [];
+const releaseMaps = () => { hold = false; while (waiters.length) waiters.shift()(); };
 const maps = http.createServer((_req, res) => {
-  asked++;
-  setTimeout(() => {
-    if (broken) { res.statusCode = 503; res.end(); return; }
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify([{ lat: '45.15', lon: '10.79', address: { house_number: '1', 'ISO3166-2-lvl6': 'IT-MN' } }]));
-  }, pause);
+  const n = ++asked;
+  const reply = () => {
+    setTimeout(() => {
+      if (broken) { res.statusCode = 503; res.end(); return; }
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify([{ lat: '45.15', lon: '10.79', address: { house_number: '1', 'ISO3166-2-lvl6': 'IT-MN' } }]));
+    }, pause);
+  };
+  if (hold && n >= 2) waiters.push(reply);
+  else reply();
 });
 await new Promise((ok) => maps.listen(3471, '127.0.0.1', ok));
 const DATA = tempDataDir('wattly_jobs_');
@@ -70,13 +76,16 @@ try {
   const signIn = async (options = { width: 1280, height: 800 }) => { const p = await browser.newPage(options); await p.signIn(srv.base, 'admin', PASSWORD); return p; };
   let p = await signIn();
   await p.goto(`${srv.base}/clienti/mappa`);
-  pause = 500;
+  asked = 0;
+  hold = true;
+  pause = 100;
   await p.click('button', 'Aggiornamento completo');
   await p.until("!!document.querySelector('dialog[open]')", 'conferma');
   await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Ricontrolla tutto')).click()");
   await p.until("!!document.querySelector('main progress')", 'avanzamento nella pagina');
   await p.click('link', 'Pratiche');
   await p.until("location.pathname.startsWith('/pratiche') && !!__t.button('Lavori in corso: 1')", 'indicatore da un\'altra pagina');
+  await p.settled();
   await p.goto(`${srv.base}/`);
   await p.until("!!__t.button('Lavori in corso: 1')", 'indicatore dopo il ricaricamento');
   await p.click('button', 'Lavori in corso: 1');
@@ -86,6 +95,8 @@ try {
   await p.cmd('Page.navigate', { url: 'about:blank' }); // come chiudere la finestra: della pagina non resta niente
   const atClose = (await jobs())[0];
   check(atClose.status === 'running', 'finestra chiusa a metà lavoro', JSON.stringify(atClose));
+  releaseMaps();
+  pause = 0;
   await until(async () => (await jobs())[0].status === 'ok', 'finito senza finestra', 30_000);
   check((await jobs())[0].summary.found === N && await toSearch() === 0, 'finito da solo: trovati tutti', JSON.stringify((await jobs())[0].summary));
   p = await signIn();
@@ -112,12 +123,16 @@ try {
   check(p.errors.length === 0, 'nessun errore JavaScript', p.errors[0]);
 
   // ---- Telefono: l'indicatore non allarga la barra ----
-  pause = 500;
+  asked = 0;
+  hold = true;
+  pause = 100;
   await start(A, { mode: 'full' });
   const m = await signIn({ width: 375, height: 760, mobile: true });
   await m.until("!!__t.button('Lavori in corso: 1')", 'indicatore su telefono');
   const wide = await m.eval('document.documentElement.scrollWidth - innerWidth');
   check(wide <= 0, 'telefono: niente esce di lato', String(wide));
+  releaseMaps();
+  pause = 0;
 
   // ---- Registro attività: un lavoro, una riga con l'esito ----
   const log = (await A.call('GET', '/api/audit?limit=200')).body;
@@ -126,6 +141,7 @@ try {
 } catch (e) {
   check(false, 'prova interrotta', e.stack);
 } finally {
+  releaseMaps();
   await browser?.close();
   srv.stop();
   maps.close();

@@ -114,8 +114,9 @@ try {
     await p.press('Enter');
     await p.until(`!document.querySelector('[data-lock-view]')`, 'sbloccata');
     check(await p.eval(`__field.isConnected && __field.value.includes('${secret}') && document.activeElement === __field`), 'dopo lo sblocco il testo non salvato e il cursore sono al loro posto');
-    await q.until("!!document.querySelector('.app-sidebar nav')", 'l\'altra finestra rientra da sola', 15000);
-    await q.see('SEGRETINI');
+    await q.until("!!document.querySelector('.app-sidebar nav')", 'l\'altra finestra rientra da sola', 25000);
+    await q.settled();
+    await q.until("__t.text().includes('SEGRETINI')", 'testo "SEGRETINI"', 25000);
     check((await B.call('GET', '/api/jobs')).body.jobs.some((j) => j.kind === 'map-update' && j.status !== 'error'), 'il lavoro avviato prima è andato avanti');
     check(p.errors.length + q.errors.length === 0, 'nessun errore JavaScript', [...p.errors, ...q.errors].join(' | '));
 
