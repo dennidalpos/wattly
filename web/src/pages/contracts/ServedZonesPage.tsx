@@ -42,7 +42,7 @@ export function ServedZonesPage() {
 
   const load = () => {
     setError('');
-    api<{ suppliers: SupplierOpt[] }>('/api/suppliers').then((res) => {
+    api<{ suppliers: SupplierOpt[] }>('/api/suppliers?activeOnly=1').then((res) => {
       const list = [...res.suppliers].sort((a, b) => a.name.localeCompare(b.name, 'it'));
       setSuppliers(list);
       const asked = searchParams.get('supplier');

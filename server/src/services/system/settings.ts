@@ -2,6 +2,8 @@ import { sqlite } from '../../db/connection.js';
 import type { TextCase } from '../../../../shared/src/text-case.js';
 import type { WaitingThresholds } from '../../../../shared/src/waiting-contracts.js';
 
+export type CatalogAutoUpdate = 'OFF' | 'WEEKLY' | 'MONTHLY';
+
 interface AppSettings extends WaitingThresholds {
   /** Vuoto finché non lo si scrive: al suo posto compare «Wattly» */
   orgName: string;
@@ -27,6 +29,10 @@ interface AppSettings extends WaitingThresholds {
   auditMonths: number;
   /** Come si scrivono i campi: si cambia con `changeTextCase` (db/text-case.ts), che riscrive anche i dati salvati. */
   textCase: TextCase;
+  /** Aggiornamento automatico dell'elenco ufficiale dei venditori (opt-in, spento di default). */
+  catalogAutoUpdate: CatalogAutoUpdate;
+  /** Data/ora ISO dell'ultimo tentativo automatico sull'elenco ufficiale. */
+  catalogLastAutoCheck: string;
 }
 
 export const AUDIT_MONTHS = { min: 6, max: 24, initial: 12 };
@@ -50,7 +56,9 @@ const DEFAULTS: AppSettings = {
   mapsEnabled: true,
   worksAlone: false,
   auditMonths: AUDIT_MONTHS.initial,
-  textCase: 'MAIUSCOLO'
+  textCase: 'MAIUSCOLO',
+  catalogAutoUpdate: 'OFF',
+  catalogLastAutoCheck: ''
 };
 
 /** Impostazioni delle copie di sicurezza: le vede e le salva anche chi ha solo il permesso delle copie, gli altri ruoli no. */

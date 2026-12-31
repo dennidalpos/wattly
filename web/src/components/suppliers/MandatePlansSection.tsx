@@ -82,7 +82,7 @@ export function MandatePlansSection({ data, filter, onChanged }: { data: ManualP
   const [supplierError, setSupplierError] = useState('');
   const loadSuppliers = useCallback(() => {
     setSupplierError('');
-    api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers').then((r) => setSuppliers(r.suppliers)).catch((e) => setSupplierError((e as Error).message));
+    api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers?activeOnly=1').then((r) => setSuppliers(r.suppliers)).catch((e) => setSupplierError((e as Error).message));
   }, []);
   useEffect(() => { if (needsCatalog) loadSuppliers(); }, [needsCatalog, loadSuppliers]);
 

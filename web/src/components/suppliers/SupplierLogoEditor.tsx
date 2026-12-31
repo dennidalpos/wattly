@@ -9,7 +9,7 @@ import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 /** Logo del fornitore, nella sua pagina: dal sito del fornitore, caricato a mano, tolto. Quello automatico viene prima. */
-export function SupplierLogoEditor({ slug, name }: { slug: string; name: string }) {
+export function SupplierLogoEditor({ slug, name, defaultSite }: { slug: string; name: string; defaultSite?: string | null }) {
   const logo = useSupplierLogo({ slug });
   const { hasPortals } = usePortal();
   const toast = useToast();
@@ -58,7 +58,7 @@ export function SupplierLogoEditor({ slug, name }: { slug: string; name: string 
         {logo?.origin === 'PORTALE' ? (hasPortals ? tr('Preso dal portale.') : tr('Preso in automatico.')) : logo?.origin === 'SITO' ? tr('Preso dal sito del fornitore.') : tr('PNG, JPEG, WebP o SVG fino a 512 KB.')}
         {automatic && logo?.hasOwn && ` ${tr('Per usare quello caricato a mano, togli questo.')}`}
       </span>
-      {siteOpen && <SiteLogoPanel name={name} source={logo?.source ?? ''} onClose={() => setSiteOpen(false)} onPick={(image, site) => { setSiteOpen(false); void run(() => api(url, { method: 'PUT', body: JSON.stringify({ image, site }) }), logo?.origin === 'PORTALE' ? (hasPortals ? tr('Logo salvato: si vede quello del portale finché non lo togli.') : tr('Logo caricato: si vedrà togliendo quello automatico.')) : tr('Logo aggiornato.')); }} />}
+      {siteOpen && <SiteLogoPanel name={name} source={logo?.source || defaultSite || ''} onClose={() => setSiteOpen(false)} onPick={(image, site) => { setSiteOpen(false); void run(() => api(url, { method: 'PUT', body: JSON.stringify({ image, site }) }), logo?.origin === 'PORTALE' ? (hasPortals ? tr('Logo salvato: si vede quello del portale finché non lo togli.') : tr('Logo caricato: si vedrà togliendo quello automatico.')) : tr('Logo aggiornato.')); }} />}
     </div>
   );
 }

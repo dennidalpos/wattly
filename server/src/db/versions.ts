@@ -587,6 +587,53 @@ const MIGRATIONS: Migration[] = [
       sqlite.exec(`UPDATE contracts SET status_changed_at = ${statusStart('contracts')} WHERE status_changed_at IS NULL`);
       for (const t of TRIGGERS) if (t.since === 35) sqlite.exec(t.sql);
     }
+  },
+  {
+    version: 36,
+    name: 'Authoritative supplier catalog multi-source, supplier active state, extended fields and divergence acks',
+    up: () => {
+      const supCols = new Set((sqlite.prepare('PRAGMA table_info(suppliers)').all() as Array<{ name: string }>).map((c) => c.name));
+      const newSupCols: Array<[string, string]> = [
+        ['legal_name', 'TEXT'],
+        ['website', 'TEXT'],
+        ['address', 'TEXT'],
+        ['customer_contacts', 'TEXT'],
+        ['commodities', 'TEXT'],
+        ['is_active', 'INTEGER NOT NULL DEFAULT 1']
+      ];
+      for (const [name, type] of newSupCols) {
+        if (!supCols.has(name)) sqlite.exec(`ALTER TABLE suppliers ADD COLUMN ${name} ${type}`);
+      }
+      const catCols = new Set((sqlite.prepare('PRAGMA table_info(supplier_catalog)').all() as Array<{ name: string }>).map((c) => c.name));
+      if (!catCols.has('source')) sqlite.exec("ALTER TABLE supplier_catalog ADD COLUMN source TEXT NOT NULL DEFAULT 'ARERA'");
+      if (!catCols.has('first_seen_at')) sqlite.exec('ALTER TABLE supplier_catalog ADD COLUMN first_seen_at TEXT');
+      sqlite.exec('UPDATE supplier_catalog SET first_seen_at = loaded_at WHERE first_seen_at IS NULL');
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS supplier_catalog_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL DEFAULT 'ARERA',
+        trigger TEXT NOT NULL DEFAULT 'MANUAL',
+        run_at TEXT NOT NULL,
+        power_rows INTEGER NOT NULL DEFAULT 0,
+        gas_rows INTEGER NOT NULL DEFAULT 0,
+        added_vats INTEGER NOT NULL DEFAULT 0,
+        removed_vats INTEGER NOT NULL DEFAULT 0,
+        changed_vats INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'OK',
+        error TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_supplier_catalog_runs_at ON supplier_catalog_runs(run_at DESC);
+      CREATE TABLE IF NOT EXISTS supplier_catalog_acks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        acknowledged_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        acknowledged_at TEXT NOT NULL,
+        note TEXT,
+        UNIQUE(supplier_id, kind)
+      );
+      CREATE INDEX IF NOT EXISTS idx_supplier_catalog_acks_supplier ON supplier_catalog_acks(supplier_id)`);
+    }
   }
 ];
 

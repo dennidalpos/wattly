@@ -51,7 +51,7 @@ function SupplierPicker({ value, current, onChange, error }: { value: string; /*
 /** Nuovo mandato o modifica, nel pannello laterale. Una nuova agenzia si crea da qui, in un secondo pannello, e resta scelta. */
 interface LevelRow { supplierId: string; level: string; validFrom: string }
 
-export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () => void }) {
+export function MandatePanel({ m, defaultSupplierId, onClose }: { m: Mandate | null; defaultSupplierId?: number; onClose: () => void }) {
   const { ownerId } = useAgentView();
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
@@ -59,9 +59,9 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
   const toast = useToast();
   const [f, setF] = useState({
     userId: String(m?.userId ?? ((canAll && ownerId) || user?.id) ?? ''),
-    kind: m?.kind ?? 'AGENZIA',
+    kind: m?.kind ?? (defaultSupplierId ? 'DIRETTO' : 'AGENZIA'),
     agencyId: m?.agencyId ? String(m.agencyId) : '',
-    supplierId: m?.supplierId ? String(m.supplierId) : '',
+    supplierId: m?.supplierId ? String(m.supplierId) : defaultSupplierId ? String(defaultSupplierId) : '',
     startDate: m?.startDate || '',
     endDate: m?.endDate || '',
     status: m?.status || 'ATTIVO',

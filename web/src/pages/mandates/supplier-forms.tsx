@@ -12,18 +12,52 @@ import { RULE_LABELS, RULE_SECTION_TITLES, ruleText, ruleValueLabel } from '../.
 import { tr } from '../../i18n';
 
 type Rules = Record<string, unknown>;
-export interface SupplierForm { id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; pec: string | null; telefono: string | null; notes: string | null; rules: Rules; /** Impronta delle regole lette: si rimanda salvando */ rulesVersion: string }
+export interface SupplierForm {
+  id: number;
+  name: string;
+  partitaIva: string | null;
+  referente: string | null;
+  email: string | null;
+  pec: string | null;
+  telefono: string | null;
+  legalName: string | null;
+  website: string | null;
+  address: string | null;
+  customerContacts: string | null;
+  commodities: 'POWER' | 'GAS' | 'DUAL' | null;
+  isActive: boolean;
+  notes: string | null;
+  rules: Rules;
+  /** Impronta delle regole lette: si rimanda salvando */
+  rulesVersion: string;
+}
 
 /** Nuovo fornitore o dati di quello scelto. */
 export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null; onClose: () => void; /** `slug` = nome breve del fornitore salvato */ onSaved: (slug: string) => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ name: s?.name || '', partitaIva: s?.partitaIva || '', referente: s?.referente || '', email: s?.email || '', pec: s?.pec || '', telefono: s?.telefono || '', notes: s?.notes || '' });
+  const [f, setF] = useState({
+    name: s?.name || '',
+    partitaIva: s?.partitaIva || '',
+    legalName: s?.legalName || '',
+    website: s?.website || '',
+    address: s?.address || '',
+    customerContacts: s?.customerContacts || '',
+    commodities: (s?.commodities || '') as '' | 'POWER' | 'GAS' | 'DUAL',
+    isActive: s ? s.isActive !== false : true,
+    referente: s?.referente || '',
+    email: s?.email || '',
+    pec: s?.pec || '',
+    telefono: s?.telefono || '',
+    notes: s?.notes || ''
+  });
   const [err, setErr] = useState<FieldError | null>(null);
   const [busy, setBusy] = useState(false);
   const { dirty, markSaved } = useFormSnapshot(`supplier-${s?.id ?? 'new'}`, f);
   const close = usePanelClose(dirty, onClose);
   const errOf = (k: string) => err?.field === k && err.text;
-  const input = (k: keyof typeof f, placeholder: string) => <Input placeholder={placeholder} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />;
+  const input = (k: 'partitaIva' | 'legalName' | 'website' | 'address' | 'customerContacts' | 'referente' | 'email' | 'pec' | 'telefono', placeholder: string) => (
+    <Input placeholder={placeholder} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+  );
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
@@ -41,17 +75,32 @@ export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null;
       footer={<><Button onClick={close} disabled={busy}>{tr('Annulla')}</Button><Button type="submit" form="supplier-form" variant="primary" loading={busy}>{tr('Salva fornitore')}</Button></>}>
       <form id="supplier-form" onSubmit={save} className="campi-scritti grid grid-cols-2 gap-3 text-xs">
         <Field className="col-span-2" label={tr('Nome del fornitore')} error={errOf('name')} hint={s ? tr('Il nome nuovo compare anche nelle pratiche collegate.') : undefined}><Input required minLength={2} placeholder={EXAMPLE.fornitore} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field className="col-span-2" label={tr('Ragione sociale ufficiale')} error={errOf('legalName')}>{input('legalName', tr('Es. Società Vendita Energia S.p.A.'))}</Field>
         <div className="col-span-2">
           <Field label={tr('Partita IVA')} error={errOf('partitaIva')}>{input('partitaIva', EXAMPLE.partitaIva)}</Field>
           {f.partitaIva.trim() && <ViesCheck value={f.partitaIva} />}
         </div>
+        <Field label={tr('Fornitura')} error={errOf('commodities')}>
+          <Select value={f.commodities} onChange={(e) => setF({ ...f, commodities: e.target.value as typeof f.commodities })}>
+            <option value="">{tr('Non indicata')}</option>
+            <option value="POWER">{tr('Luce')}</option>
+            <option value="GAS">{tr('Gas')}</option>
+            <option value="DUAL">{tr('Luce e Gas')}</option>
+          </Select>
+        </Field>
+        <Field label={tr('Sito web')} error={errOf('website')}>{input('website', 'https://www.esempio.it')}</Field>
+        <Field className="col-span-2" label={tr('Sede legale')} error={errOf('address')}>{input('address', tr('Via, CAP, Comune'))}</Field>
+        <Field className="col-span-2" label={tr('Contatti clienti')} error={errOf('customerContacts')}>{input('customerContacts', tr('Numero verde o recapiti ufficiali'))}</Field>
         <Field label={tr('Referente')} error={errOf('referente')}>{input('referente', tr('Es. Mario Rossi'))}</Field>
         <Field label={tr('Telefono')} error={errOf('telefono')}>{input('telefono', EXAMPLE.telefono)}</Field>
         <Field label={tr('Email')} error={errOf('email')}>{input('email', EXAMPLE.email)}</Field>
         <Field label={tr('PEC')} error={errOf('pec')}>{input('pec', EXAMPLE.pec)}</Field>
+        <div className="col-span-2">
+          <Checkbox checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })}>{tr('Fornitore trattato (attivo nei selettori)')}</Checkbox>
+        </div>
         <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: le sue regole si scrivono nella sua pagina, con «Modifica regole».')}</p>}
-        {err && !['name', 'partitaIva', 'referente', 'telefono', 'email', 'pec'].includes(err.field) && <p role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</p>}
+        {err && !['name', 'partitaIva', 'legalName', 'website', 'address', 'customerContacts', 'commodities', 'referente', 'telefono', 'email', 'pec'].includes(err.field) && <p role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</p>}
       </form>
     </SidePanel>
   );
@@ -187,17 +236,30 @@ export function useRemoveSupplier(onRemoved: () => void) {
   };
 }
 
-/** Partita IVA e recapiti in una riga; niente se non ce ne sono. */
-export function SupplierContacts({ s }: { s: Pick<SupplierForm, 'partitaIva' | 'referente' | 'email' | 'pec' | 'telefono'> }) {
-  if (!(s.partitaIva || s.referente || s.email || s.pec || s.telefono)) return null;
+/** Partita IVA, dati ufficiali e recapiti in una riga; niente se non ce ne sono. */
+export function SupplierContacts({ s }: { s: Pick<SupplierForm, 'name' | 'partitaIva' | 'legalName' | 'website' | 'address' | 'customerContacts' | 'commodities' | 'referente' | 'email' | 'pec' | 'telefono'> }) {
+  if (!(s.partitaIva || s.legalName || s.website || s.address || s.customerContacts || s.commodities || s.referente || s.email || s.pec || s.telefono)) return null;
+  const commLabel = s.commodities === 'DUAL' ? tr('Luce e Gas') : s.commodities === 'POWER' ? tr('Luce') : s.commodities === 'GAS' ? tr('Gas') : null;
+  const safeSite = s.website && /^https?:\/\/\S+$/i.test(s.website) ? s.website : null;
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
-      {s.partitaIva && <span>{tr('P.IVA {{partitaIva}}', { partitaIva: s.partitaIva })}</span>}
-      {s.referente && <span>{s.referente}</span>}
-      {s.telefono && <PhoneLinks value={s.telefono} />}
-      {s.email && <EmailLink value={s.email} />}
-      {s.pec && <span>{tr('PEC')} <EmailLink value={s.pec} /></span>}
-    </p>
+    <div className="space-y-1 text-slate-700">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {commLabel && <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-semibold text-sky-900">{commLabel}</span>}
+        {s.partitaIva && <span>{tr('P.IVA {{partitaIva}}', { partitaIva: s.partitaIva })}</span>}
+        {s.legalName && s.legalName.toLowerCase() !== s.name.toLowerCase() && <span>{s.legalName}</span>}
+        {safeSite && <a href={safeSite} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline break-all">{safeSite.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</a>}
+        {s.referente && <span>{s.referente}</span>}
+        {s.telefono && <PhoneLinks value={s.telefono} />}
+        {s.email && <EmailLink value={s.email} />}
+        {s.pec && <span>{tr('PEC')} <EmailLink value={s.pec} /></span>}
+      </p>
+      {(s.address || s.customerContacts) && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted">
+          {s.address && <span>{s.address}</span>}
+          {s.customerContacts && <span>{s.customerContacts}</span>}
+        </p>
+      )}
+    </div>
   );
 }
 

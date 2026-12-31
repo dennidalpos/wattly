@@ -155,7 +155,7 @@ function useContractOptions(clientId: number | undefined): ContractOptions {
     if (!clientId) return;
     let stale = false;
     void Promise.all([
-      api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers'),
+      api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers?activeOnly=1'),
       api<{ client: { assignedAgentId: number }; supplyPoints: Array<{ id: number; commodity: string; code: string | null; notes: string | null }> }>(`/api/clients/${clientId}`)
     ]).then(async ([s, c]) => {
       const m = await api<{ mandates: MandateChoice[] }>(`/api/mandates/choices?active=1&userId=${c.client.assignedAgentId}`);

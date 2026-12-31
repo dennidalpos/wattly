@@ -14,6 +14,8 @@ import type { BillHints } from '../services/documents/doc-extract.js';
 export interface SeedSupplier {
   slug: string;
   name: string;
+  /** Optional VAT number (11 digits) used first to attach module rules to an existing authoritative/configured supplier. */
+  partitaIva?: string;
   rules: Omit<SupplierRulesConfig, 'slug' | 'name' | 'priorityRank' | 'isActiveMandate' | 'qcInternalNumbers'>;
 }
 

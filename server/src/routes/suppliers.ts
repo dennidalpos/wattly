@@ -15,6 +15,7 @@ import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
 import { findSiteLogos } from '../services/suppliers/site-logos.js';
 import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/suppliers/supplier-logos.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
+import { computeCatalogDivergences } from '../services/suppliers/supplier-catalog.js';
 import { assertNotHiddenName, assertSupplierVisible, availableDocument, visibleDocument, visibleSupplier } from '../services/modules/module-scope.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { onlyDifferences, readRuleValue, RULE_FIELD_OF, type RuleField } from '../../../shared/src/supplier-rule-fields.js';
@@ -29,6 +30,8 @@ suppliersRouter.get('/', async (req, res, next) => {
     const viewer = viewerOf(req);
     const all = canAccessAll(viewer);
     const list = await db.select().from(suppliers).where(sql.raw(visibleSupplier('suppliers'))).orderBy(asc(suppliers.priorityRank));
+    const activeOnly = req.query.activeOnly === '1' || req.query.activeOnly === 'true';
+    const filteredList = activeOnly ? list.filter((s) => s.isActive !== false) : list;
 
     const statsRows = sqlite
       .prepare(
@@ -74,6 +77,9 @@ suppliersRouter.get('/', async (req, res, next) => {
     const territorial = territorialSources();
     const origins = can(user, 'suppliers.manage') ? rulesOrigins(activeModules) : null;
     const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED_SUPPLIERS).all() as Array<{ id: number }>).map((s) => s.id) : []);
+    const divSummary = computeCatalogDivergences({ includeAcknowledged: false });
+    const divCountMap = new Map<number, number>();
+    for (const d of divSummary.divergences) divCountMap.set(d.supplierId, (divCountMap.get(d.supplierId) ?? 0) + 1);
     /** Affiliazioni del fornitore che l'utente può leggere, con ciò che vale prima delle modifiche a mano (`base`) e le modifiche; `own` = la vende anche l'utente */
     const affiliations = (s: (typeof list)[number]) => {
       const visible = visibleAffiliations(user, s);
@@ -91,8 +97,10 @@ suppliersRouter.get('/', async (req, res, next) => {
     };
 
     res.json({
-      suppliers: list.map((s) => ({ s, level: rulesLevel(s.id) })).map(({ s, level }) => ({
+      suppliers: filteredList.map((s) => ({ s, level: rulesLevel(s.id) })).map(({ s, level }) => ({
         ...s,
+        isActive: s.isActive !== false,
+        openDivergencesCount: divCountMap.get(s.id) ?? 0,
         /** Regole del fornitore, il livello più generale: vuote finché non si scrivono */
         rules: level.rules,
         hasRules: hasRules(level.rules),
@@ -107,7 +115,9 @@ suppliersRouter.get('/', async (req, res, next) => {
         canDelete: unused.has(s.id),
         stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
         cte: cteMap.get(s.slug) || { expiring: 0, total: 0 }
-      }))
+      })),
+      openDivergencesTotal: divSummary.openCount,
+      catalogLoaded: divSummary.catalogLoaded
     });
   } catch (err) {
     next(err);
@@ -153,27 +163,76 @@ suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (re
   res.json({ ok: true });
 });
 
+function cleanWebsite(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  const candidate = /^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`;
+  let url: URL;
+  try { url = new URL(candidate); } catch { throw new HttpError(400, 'Sito web non valido: es. https://www.esempio.it', { field: 'website' }); }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new HttpError(400, 'Il sito web deve iniziare con http:// o https://', { field: 'website' });
+  return url.href;
+}
+
+function cleanCommodities(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  const raw = String(value ?? '').trim().toUpperCase();
+  if (!raw) return null;
+  if (raw === 'POWER' || raw === 'GAS' || raw === 'DUAL') return raw;
+  throw new HttpError(400, 'Fornitura non valida: scegli Luce, Gas o Luce e Gas.', { field: 'commodities' });
+}
+
+const optText = (v: unknown): string | null | undefined => (v === undefined ? undefined : String(v ?? '').trim() || null);
+
 /**
  * Nuovo fornitore (lotto v7): qualsiasi utente può aggiungerlo per un mandato diretto o per un'agenzia.
- * Nasce con regole "tutto ammesso" da completare nella sua pagina; se il nome esiste già restituisce quello.
+ * Nasce con regole "tutto ammesso" da completare nella sua pagina; se la P.IVA o il nome esistono già restituisce quello.
  */
 suppliersRouter.post('/', (req, res) => {
   const name = styled('NOME', String(req.body?.name || '').trim().replace(/\s+/g, ' '));
   if (name.length < 2) { res.status(400).json({ error: 'Nome del fornitore obbligatorio' }); return; }
   assertNotHiddenName(name, 'name');
-  const existing = sqlite.prepare('SELECT * FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as Record<string, unknown> | undefined;
-  if (existing) { res.json({ supplier: { id: existing.id, slug: existing.slug, name: existing.name }, existing: true }); return; }
   const contacts = companyContacts(req.body || {}, null);
+  const existingByVat = contacts.partitaIva
+    ? (sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE partita_iva = ?').get(contacts.partitaIva) as Record<string, unknown> | undefined)
+    : undefined;
+  const existing = existingByVat ?? (sqlite.prepare('SELECT * FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as Record<string, unknown> | undefined);
+  if (existing) { res.json({ supplier: { id: existing.id, slug: existing.slug, name: existing.name }, existing: true }); return; }
+  const website = cleanWebsite(req.body?.website) ?? null;
+  const commodities = cleanCommodities(req.body?.commodities) ?? null;
+  const legalName = optText(req.body?.legalName) ?? null;
+  const address = optText(req.body?.address) ?? null;
+  const customerContacts = optText(req.body?.customerContacts) ?? null;
+  const isActive = req.body?.isActive === undefined ? 1 : req.body.isActive ? 1 : 0;
   const slug = uniqueSupplierSlug(name);
   const now = new Date().toISOString();
   const info = sqlite
     .prepare(
-      `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, partita_iva, referente, email, pec, telefono, updated_at)
-       VALUES (?, ?, 'MANDATE_AVAILABLE', 99, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, partita_iva, referente, email, pec, telefono, legal_name, website, address, customer_contacts, commodities, is_active, updated_at)
+       VALUES (?, ?, 'MANDATE_AVAILABLE', 99, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(slug, name, JSON.stringify(defaultSupplierRules(slug, name)), String(req.body?.notes || '').trim() || `Inserito da ${req.user!.fullName}`,
-      contacts.partitaIva ?? null, String(req.body?.referente || '').trim() || null, contacts.email ?? null, contacts.pec ?? null, contacts.telefono ?? null, now);
+      contacts.partitaIva ?? null, String(req.body?.referente || '').trim() || null, contacts.email ?? null, contacts.pec ?? null, contacts.telefono ?? null,
+      legalName, website, address, customerContacts, commodities, isActive, now);
   res.status(201).json({ supplier: { id: Number(info.lastInsertRowid), slug, name }, existing: false });
+});
+
+/** Attiva o disattiva in blocco (non trattati) i fornitori selezionati. */
+suppliersRouter.patch('/bulk-active', requirePermission('suppliers.manage'), (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? [...new Set((req.body.ids as unknown[]).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0))] : [];
+  if (!ids.length) throw new HttpError(400, 'Seleziona almeno un fornitore.');
+  if (ids.length > 500) throw new HttpError(400, 'Troppi fornitori selezionati.');
+  const isActive = req.body?.isActive ? 1 : 0;
+  const now = new Date().toISOString();
+  let updated = 0;
+  inTransaction(() => {
+    const stmt = sqlite.prepare('UPDATE suppliers SET is_active = ?, updated_at = ? WHERE id = ?');
+    for (const id of ids) {
+      assertSupplierVisible('id', id);
+      updated += Number(stmt.run(isActive, now, id).changes);
+    }
+  });
+  res.json({ updated, isActive: Boolean(isActive) });
 });
 
 suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, res, next) => {
@@ -188,8 +247,19 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
     const now = new Date().toISOString();
     const update: Partial<typeof suppliers.$inferInsert> = { ...companyContacts(b, existing as unknown as Record<string, unknown>) };
     if (typeof isActiveMandate === 'boolean') update.isActiveMandate = isActiveMandate;
+    if (typeof b.isActive === 'boolean') update.isActive = b.isActive;
     if (typeof notes === 'string') update.notes = notes.trim() || null;
     if (typeof b.referente === 'string') update.referente = b.referente.trim() || null;
+    const legalName = optText(b.legalName);
+    if (legalName !== undefined) update.legalName = legalName;
+    const website = cleanWebsite(b.website);
+    if (website !== undefined) update.website = website;
+    const address = optText(b.address);
+    if (address !== undefined) update.address = address;
+    const customerContacts = optText(b.customerContacts);
+    if (customerContacts !== undefined) update.customerContacts = customerContacts;
+    const commodities = cleanCommodities(b.commodities);
+    if (commodities !== undefined) update.commodities = commodities;
     const name = b.name === undefined ? existing.name : styled('NOME', String(b.name || '').trim().replace(/\s+/g, ' '));
     if (name.length < 2) throw new HttpError(400, 'Nome del fornitore obbligatorio', { field: 'name' });
     const savedRules = JSON.parse(existing.rulesJson) as Record<string, unknown>;
@@ -215,8 +285,8 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
     try {
       // Dentro la transazione solo istruzioni sincrone: `db` è asincrono
       const next = { ...existing, ...update };
-      sqlite.prepare('UPDATE suppliers SET name = ?, is_active_mandate = ?, rules_json = ?, notes = ?, partita_iva = ?, referente = ?, email = ?, pec = ?, telefono = ?, updated_at = ? WHERE id = ?')
-        .run(next.name, next.isActiveMandate ? 1 : 0, next.rulesJson, next.notes, next.partitaIva, next.referente, next.email, next.pec, next.telefono, now, id);
+      sqlite.prepare('UPDATE suppliers SET name = ?, is_active_mandate = ?, is_active = ?, rules_json = ?, notes = ?, partita_iva = ?, referente = ?, email = ?, pec = ?, telefono = ?, legal_name = ?, website = ?, address = ?, customer_contacts = ?, commodities = ?, updated_at = ? WHERE id = ?')
+        .run(next.name, next.isActiveMandate ? 1 : 0, next.isActive === false ? 0 : 1, next.rulesJson, next.notes, next.partitaIva, next.referente, next.email, next.pec, next.telefono, next.legalName ?? null, next.website ?? null, next.address ?? null, next.customerContacts ?? null, next.commodities ?? null, now, id);
       // Le pratiche collegate mostrano il nome nuovo; "Diretto …" è il canale dei mandati con il fornitore
       if (update.name) {
         sqlite.prepare('UPDATE contracts SET supplier_name = ? WHERE supplier_id = ?').run(name, id);

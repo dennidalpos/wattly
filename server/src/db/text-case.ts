@@ -16,8 +16,8 @@ type Kind = 'NOME' | 'TESTO' | 'EMAIL' | 'CODICE';
 const NAMES = new Set(['display_name', 'cognome', 'nome', 'full_name', 'name', 'ragione_sociale', 'birth_place', 'cittadinanza', 'referente', 'referente_operativo', 'legal_rep',
   'studio_amm_nome', 'rapp_cognome', 'rapp_nome', 'rapp_birth_place', 'rapp_res_via', 'rapp_res_comune', 'rapp_doc_emesso_da', 'doc_emesso_da', 'delegato_nome',
   'residenza_via', 'residenza_comune', 'fatturazione_via', 'fatturazione_comune', 'indirizzo_via', 'indirizzo_comune', 'via', 'comune', 'fornitore_attuale', 'distributore',
-  'cc_intestatario_nome', 'cc_intestatario_via', 'cc_intestatario_comune', 'cc_intestatario_doc_emesso_da', 'cc_secondo_intestatario_nome', 'supplier_name', 'supplier_label', 'prev_holder_name']);
-const TEXTS = new Set(['notes', 'tags', 'vulnerabile_motivo', 'rapp_qualifica', 'delegato_relazione', 'cc_intestatario_relazione', 'settore_merceologico', 'studio_amm_contatti', 'penalties_notes']);
+  'cc_intestatario_nome', 'cc_intestatario_via', 'cc_intestatario_comune', 'cc_intestatario_doc_emesso_da', 'cc_secondo_intestatario_nome', 'supplier_name', 'supplier_label', 'prev_holder_name', 'legal_name', 'address']);
+const TEXTS = new Set(['notes', 'tags', 'vulnerabile_motivo', 'rapp_qualifica', 'delegato_relazione', 'cc_intestatario_relazione', 'settore_merceologico', 'studio_amm_contatti', 'penalties_notes', 'customer_contacts']);
 const EMAILS = new Set(['email', 'email_amm', 'pec']);
 const kindOf = (column: string): Kind => (NAMES.has(column) ? 'NOME' : TEXTS.has(column) ? 'TESTO' : EMAILS.has(column) ? 'EMAIL' : 'CODICE');
 
@@ -26,7 +26,7 @@ const AS_WRITTEN = {
   clients: ['client_type', 'import_ref', 'created_at', 'updated_at'],
   supply_points: ['commodity', 'tipologia_cliente', 'gas_usi_json', 'created_at', 'updated_at'],
   agencies: ['website', 'created_at', 'updated_at'],
-  suppliers: ['slug', 'category', 'box_share_id', 'rules_json', 'module_id', 'updated_at'],
+  suppliers: ['slug', 'category', 'box_share_id', 'rules_json', 'module_id', 'website', 'commodities', 'updated_at'],
   // L'email degli utenti serve per entrare
   users: ['email', 'username', 'password_hash', 'role', 'work_methods_json', 'profile_grace_until', 'created_at']
 } satisfies Record<string, string[]>;

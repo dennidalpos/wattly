@@ -53,6 +53,7 @@ import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
 import { startAuditCleanup } from './services/system/audit-log.js';
+import { startCatalogScheduler } from './services/suppliers/supplier-catalog.js';
 import { refuseRestart } from './services/system/restore.js';
 import { recordRestore, restoreArrived } from './services/system/restore-outcome.js';
 import { INSTANCE, listenToLauncher, tellClosing, tellLauncher } from './services/system/launcher.js';
@@ -239,6 +240,7 @@ async function bootstrap() {
     startBackupScheduler();
     startReminderScheduler();
     startAuditCleanup();
+    startCatalogScheduler();
     ensureUniversalTemplates();
   });
 }

@@ -286,6 +286,12 @@ export const suppliers = sqliteTable('suppliers', {
   email: text('email'),
   pec: text('pec'),
   telefono: text('telefono'),
+  legalName: text('legal_name'),
+  website: text('website'),
+  address: text('address'),
+  customerContacts: text('customer_contacts'),
+  commodities: text('commodities'), // 'POWER' | 'GAS' | 'DUAL' | null
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
   moduleId: text('module_id'), // module that brought it; null = added by hand
   updatedAt: text('updated_at').notNull()
 });
@@ -437,7 +443,7 @@ export const supplierModuleRules = sqliteTable('supplier_module_rules', {
   updatedAt: text('updated_at').notNull()
 }, (t) => [primaryKey({ columns: [t.supplierId, t.moduleId] })]);
 
-/** Elenco ufficiale dei venditori di luce e gas (ARERA), per sceglierne i propri fornitori. Vedi services/suppliers/supplier-catalog.ts */
+/** Elenco ufficiale dei venditori di luce e gas (ARERA e fonti future), per sceglierne i propri fornitori. Vedi services/suppliers/supplier-catalog.ts */
 export const supplierCatalog = sqliteTable('supplier_catalog', {
   commodity: text('commodity').notNull(), // 'POWER' | 'GAS'
   vatNumber: text('vat_number').notNull(),
@@ -447,8 +453,36 @@ export const supplierCatalog = sqliteTable('supplier_catalog', {
   contacts: text('contacts'),
   sourceFile: text('source_file').notNull(),
   sourceDate: text('source_date'),
-  loadedAt: text('loaded_at').notNull()
+  loadedAt: text('loaded_at').notNull(),
+  source: text('source').notNull().default('ARERA'),
+  firstSeenAt: text('first_seen_at')
 }, (t) => [primaryKey({ columns: [t.commodity, t.vatNumber] })]);
+
+/** Registro degli aggiornamenti dell'elenco ufficiale dei venditori. */
+export const supplierCatalogRuns = sqliteTable('supplier_catalog_runs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  source: text('source').notNull().default('ARERA'),
+  trigger: text('trigger').notNull().default('MANUAL'), // 'MANUAL' | 'AUTO' | 'UPLOAD'
+  runAt: text('run_at').notNull(),
+  powerRows: integer('power_rows').notNull().default(0),
+  gasRows: integer('gas_rows').notNull().default(0),
+  addedVats: integer('added_vats').notNull().default(0),
+  removedVats: integer('removed_vats').notNull().default(0),
+  changedVats: integer('changed_vats').notNull().default(0),
+  status: text('status').notNull().default('OK'), // 'OK' | 'ERROR'
+  error: text('error')
+});
+
+/** Avvisi di divergenza spenti (acknowledged) per fornitore e tipologia, legati all'impronta del conflitto. */
+export const supplierCatalogAcks = sqliteTable('supplier_catalog_acks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  supplierId: integer('supplier_id').notNull().references(() => suppliers.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(), // 'MISSING_IN_CATALOG' | 'UNLINKED_VAT' | 'DATA_DIFF' | 'COMMODITY_MISMATCH'
+  fingerprint: text('fingerprint').notNull(),
+  acknowledgedBy: integer('acknowledged_by').references(() => users.id, { onDelete: 'set null' }),
+  acknowledgedAt: text('acknowledged_at').notNull(),
+  note: text('note')
+});
 
 export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
   id: integer('id').primaryKey(),

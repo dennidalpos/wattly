@@ -1001,7 +1001,25 @@ const MESSAGES: Record<string, string> = {
   'La cartella non esiste o non è accessibile': 'The folder does not exist or is not accessible',
   'Accesso negato a questa cartella': 'Access denied to this folder',
   'È in corso un ripristino: impossibile eliminare copie adesso': 'A restore is in progress: cannot delete backups right now',
-  'Nessuna copia selezionata': 'No backup selected'
+  'Nessuna copia selezionata': 'No backup selected',
+  "Seleziona almeno un venditore dall'elenco ufficiale.": 'Select at least one seller from the official list.',
+  'Fornitore non valido.': 'Invalid supplier.',
+  'Sito web non valido: es. https://www.esempio.it': 'Invalid website: e.g. https://www.example.com',
+  'Il sito web deve iniziare con http:// o https://': 'The website must start with http:// or https://',
+  'Seleziona almeno un fornitore.': 'Select at least one supplier.',
+  'Troppi fornitori selezionati.': 'Too many suppliers selected.',
+  'Frequenza non valida: scegli Spento, Ogni 7 giorni o Ogni 30 giorni.': 'Invalid frequency: choose Off, Every 7 days or Every 30 days.',
+  'Nessuna partita IVA valida selezionata.': 'No valid VAT number selected.',
+  'Puoi importare al massimo 200 fornitori per volta.': 'You can import at most 200 suppliers at a time.',
+  'Nessuna P.IVA salvata: il nome corrisponde a "{0}" ({1}). Conferma per collegarlo alla fonte autorevole.': 'No VAT number saved: the name matches "{0}" ({1}). Confirm to link it to the authoritative source.',
+  "La P.IVA {0} non compare nell'ultimo elenco {1}{2}: potrebbe essere cessato, fuso o avere un'altra P.IVA.": 'VAT number {0} does not appear in the latest {1}{2} list: it may have ceased, merged or changed VAT number.',
+  '{0} rispetto alla scheda ufficiale {1}.': '{0} compared to the official {1} record.',
+  '{0} riporta {1}, ma le regole collegate dichiarano anche {2}. I dati del modulo non vengono modificati in automatico.': '{0} reports {1}, but the linked rules also declare {2}. Module data is not changed automatically.',
+  'Tipo di avviso non valido.': 'Invalid notice type.',
+  'Impronta non valida.': 'Invalid fingerprint.',
+  'Fornitore non trovato.': 'Supplier not found.',
+  "Nessun abbinamento univoco nell'elenco ufficiale.": 'No unique match in the official list.',
+  "Fornitore non trovato nell'elenco ufficiale {0}.": 'Supplier not found in the official {0} list.'
 };
 
 interface Pattern { re: RegExp; order: number[]; target: string }

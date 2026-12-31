@@ -22,6 +22,8 @@ export interface Supplier extends Sup, SupplierForm {
   mandate: SupplierMandate | null;
   /** Fornitore precaricato per cui non è ancora stato registrato un mandato */
   mandateToConfigure: boolean;
+  /** Avvisi di divergenza aperti rispetto alle fonti autorevoli (ARERA). */
+  openDivergencesCount: number;
   sources: RuleSourcesInfo;
   /** Il fornitore ha regole sue; senza, vedi quelle delle affiliazioni */
   hasRules: boolean;
@@ -60,7 +62,9 @@ interface MandateData {
   agencies: Agency[];
   portals: PortalOpt[];
   suppliers: Supplier[];
-  /** Fornitori tra cui scegliere: quelli in elenco e quelli appena aggiunti da un pannello, anche se l'elenco non si è riletto */
+  openDivergencesTotal: number;
+  catalogLoaded: boolean;
+  /** Fornitori tra cui scegliere: solo attivi, più quelli appena aggiunti da un pannello, anche se l'elenco non si è riletto */
   supplierChoices: Sup[];
   /** Nuovo fornitore scritto in un pannello, o quello che c'è già con lo stesso nome */
   addSupplier: (name: string) => Promise<Sup>;
@@ -80,6 +84,8 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [portals, setPortals] = useState<PortalOpt[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [openDivergencesTotal, setOpenDivergencesTotal] = useState(0);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [added, setAdded] = useState<Sup[]>([]);
   const [users, setUsers] = useState<UserOpt[]>([]);
 
@@ -88,12 +94,14 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
       const [m, a, s] = await Promise.all([
         api<{ mandates: Mandate[] }>('/api/mandates'),
         api<{ agencies: Agency[]; portals: PortalOpt[] }>('/api/mandates/agencies'),
-        api<{ suppliers: Supplier[] }>('/api/suppliers')
+        api<{ suppliers: Supplier[]; openDivergencesTotal?: number; catalogLoaded?: boolean }>('/api/suppliers')
       ]);
       setMandates(m.mandates);
       setAgencies(a.agencies);
       setPortals(a.portals);
       setSuppliers(s.suppliers);
+      setOpenDivergencesTotal(s.openDivergencesTotal ?? 0);
+      setCatalogLoaded(Boolean(s.catalogLoaded));
       setError('');
     } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
   }, []);
@@ -105,12 +113,15 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
     void reload();
     return supplier;
   }, [reload]);
-  const supplierChoices = useMemo<Sup[]>(() => [...suppliers, ...added.filter((a, i) => ![...suppliers, ...added.slice(0, i)].some((s) => s.id === a.id))], [suppliers, added]);
+  const supplierChoices = useMemo<Sup[]>(() => {
+    const active = suppliers.filter((s) => s.isActive !== false);
+    return [...active, ...added.filter((a, i) => ![...active, ...added.slice(0, i)].some((s) => s.id === a.id))];
+  }, [suppliers, added]);
   useEffect(() => {
     if (canAll) api<{ users: UserOpt[] }>('/api/users/assignable').then((r) => setUsers(r.users)).catch(() => setUsers([]));
   }, [canAll]);
 
-  return <Ctx.Provider value={{ loading, error, mandates, agencies, portals, suppliers, supplierChoices, addSupplier, users, reload }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, error, mandates, agencies, portals, suppliers, openDivergencesTotal, catalogLoaded, supplierChoices, addSupplier, users, reload }}>{children}</Ctx.Provider>;
 }
 
 export function useMandateData(): MandateData {

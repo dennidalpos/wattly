@@ -45,6 +45,7 @@ export function applyModuleRules(modules: ActiveModule[]): void {
   const brings = (id: string, slug: string) => modules.some((m) => m.id === id && m.plugin.suppliers?.some((s) => s.slug === slug));
   const loaded = new Set(modules.map((m) => m.id));
   const find = sqlite.prepare('SELECT id, name, rules_json as rules, module_id as moduleId, category, priority_rank as rank FROM suppliers WHERE slug = ?');
+  const findByVat = sqlite.prepare('SELECT id, name, rules_json as rules, module_id as moduleId, category, priority_rank as rank FROM suppliers WHERE partita_iva = ?');
   const removed = sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?');
   const known = sqlite.prepare('SELECT 1 FROM supplier_module_rules WHERE supplier_id = ? LIMIT 1');
   const has = sqlite.prepare('SELECT 1 FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?');
@@ -66,13 +67,21 @@ export function applyModuleRules(modules: ActiveModule[]): void {
     inTransaction(() => {
       for (const s of [...(m.plugin.suppliers ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'it'))) {
         const module = moduleValues(s.rules);
-        const found = find.get(s.slug) as { id: number; name: string; rules: string; moduleId: string | null; category: string; rank: number } | undefined;
+        const vat = s.partitaIva ? s.partitaIva.toUpperCase().replace(/\s+/g, '').replace(/^IT/, '') : null;
+        // Livello 3: aggancio prima per P.IVA (su fornitori da fonti autorevoli/utente), poi per slug
+        const matchedByVat = vat ? (findByVat.get(vat) as { id: number; name: string; rules: string; moduleId: string | null; category: string; rank: number } | undefined) : undefined;
+        const found = matchedByVat ?? (find.get(s.slug) as { id: number; name: string; rules: string; moduleId: string | null; category: string; rank: number } | undefined);
         if (!found) {
           // Eliminato o unito a un altro dall'utente: non torna a ogni avvio
           if (removed.get(s.slug)) continue;
-          const info = sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, module_id, updated_at) VALUES (?, ?, ?, 99, 0, ?, NULL, ?, ?)`)
-            .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ slug: s.slug, name: styled('NOME', s.name), priorityRank: 99, isActiveMandate: false }), m.id, now);
+          const info = sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, partita_iva, is_active, module_id, updated_at) VALUES (?, ?, ?, 99, 0, ?, NULL, ?, 1, ?, ?)`)
+            .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ slug: s.slug, name: styled('NOME', s.name), priorityRank: 99, isActiveMandate: false }), vat, m.id, now);
           saveModuleRules(Number(info.lastInsertRowid), m.id, module);
+          continue;
+        }
+        // Un fornitore aggiunto dall'utente o importato da ARERA (`module_id IS NULL`) non diventa mai di proprietà del modulo
+        if (matchedByVat && found.moduleId === null && !isFromCatalog(found, JSON.parse(found.rules) as Rules)) {
+          saveModuleRules(found.id, m.id, module);
           continue;
         }
         const written = JSON.parse(found.rules) as Rules;
