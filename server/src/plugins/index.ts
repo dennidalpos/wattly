@@ -18,20 +18,69 @@ export interface ActiveModule {
 
 export const activeModules: ActiveModule[] = [];
 
-const each = <K extends keyof WattlyModule>(key: K): Array<NonNullable<WattlyModule[K]>> =>
-  activeModules.flatMap((m) => { const part = m.plugin[key]; return part ? [part as NonNullable<WattlyModule[K]>] : []; });
+interface DerivedViews {
+  connectors: Map<string, PortalConnector>;
+  readableAdapters: Array<{ adapter: string; name: string }>;
+  pdaTemplates: PdaTemplate[];
+  modulePatterns: Array<{ name: string; re: RegExp }>;
+  billHints: BillHints;
+}
+
+let cachedSnapshot: ActiveModule[] = [];
+let cachedViews: DerivedViews | null = null;
+
+function isSameSnapshot(): boolean {
+  if (!cachedViews || cachedSnapshot.length !== activeModules.length) return false;
+  for (let i = 0; i < activeModules.length; i++) {
+    if (cachedSnapshot[i] !== activeModules[i]) return false;
+  }
+  return true;
+}
+
+function views(): DerivedViews {
+  if (isSameSnapshot()) return cachedViews!;
+  const connectors = new Map<string, PortalConnector>();
+  const adapters: Array<{ adapter: string; name: string }> = [];
+  const templates: PdaTemplate[] = [];
+  const patterns: Array<{ name: string; re: RegExp }> = [];
+  const hintsList: NonNullable<WattlyModule['billHints']>[] = [];
+  for (const m of activeModules) {
+    const p = m.plugin;
+    if (p.portal) {
+      if (!connectors.has(p.portal.adapter)) connectors.set(p.portal.adapter, p.portal);
+      adapters.push({ adapter: p.portal.adapter, name: m.name });
+    }
+    if (p.pdaTemplates?.length) templates.push(...p.pdaTemplates);
+    if (p.supplierPatterns?.length) patterns.push(...p.supplierPatterns);
+    if (p.billHints) hintsList.push(p.billHints);
+  }
+  const built: DerivedViews = {
+    connectors,
+    readableAdapters: adapters,
+    pdaTemplates: templates,
+    modulePatterns: patterns,
+    billHints: {
+      distributors: hintsList.flatMap((h) => h.distributors ?? []),
+      issuerTaxIds: new Set(hintsList.flatMap((h) => [...(h.issuerTaxIds ?? [])])),
+      issuerEmailDomain: anyOf(hintsList.map((h) => h.issuerEmailDomain)),
+      issuerEmailLocal: anyOf(hintsList.map((h) => h.issuerEmailLocal))
+    }
+  };
+  cachedSnapshot = [...activeModules];
+  cachedViews = built;
+  return built;
+}
 
 /** Connector that reads this kind of portal; undefined when its module is off or missing (and for link-only portals). */
-export const connectorOf = (adapter: string): PortalConnector | undefined => each('portal').find((p) => p.adapter === adapter);
+export const connectorOf = (adapter: string): PortalConnector | undefined => views().connectors.get(adapter);
 
 /** Kinds of portal that can be read now, with the name of the module. */
-export const readableAdapters = (): Array<{ adapter: string; name: string }> =>
-  activeModules.flatMap((m) => (m.plugin.portal ? [{ adapter: m.plugin.portal.adapter, name: m.name }] : []));
+export const readableAdapters = (): Array<{ adapter: string; name: string }> => views().readableAdapters;
 
 /** PDA templates: one per supplier PDF (empty without modules). */
-export const pdaTemplates = (): PdaTemplate[] => each('pdaTemplates').flat();
+export const pdaTemplates = (): PdaTemplate[] => views().pdaTemplates;
 
-export const modulePatterns = (): Array<{ name: string; re: RegExp }> => each('supplierPatterns').flat();
+export const modulePatterns = (): Array<{ name: string; re: RegExp }> => views().modulePatterns;
 
 /** One expression that matches when any of them does. */
 function anyOf(list: Array<RegExp | undefined>): RegExp | undefined {
@@ -41,15 +90,7 @@ function anyOf(list: Array<RegExp | undefined>): RegExp | undefined {
   return new RegExp(all.map((r) => `(?:${r.source})`).join('|'), flags);
 }
 
-export function billHints(): BillHints {
-  const all = each('billHints');
-  return {
-    distributors: all.flatMap((h) => h.distributors ?? []),
-    issuerTaxIds: new Set(all.flatMap((h) => [...(h.issuerTaxIds ?? [])])),
-    issuerEmailDomain: anyOf(all.map((h) => h.issuerEmailDomain)),
-    issuerEmailLocal: anyOf(all.map((h) => h.issuerEmailLocal))
-  };
-}
+export const billHints = (): BillHints => views().billHints;
 
 const STATUSES = ['NOT_APPLICABLE', 'OK', 'WARNING', 'BLOCKED'] as const;
 const LISTS = ['blockers', 'warnings', 'info', 'matches'] as const;
@@ -67,6 +108,12 @@ function readZones(raw: unknown): TerritorialCheckResult {
 /** Zone checks of every module: the strictest result counts, the same message appears once. A check that fails says so, it does not pass for good. */
 export function checkZones(params: TerritorialCheckParams): TerritorialCheckResult {
   const out: TerritorialCheckResult = { status: 'NOT_APPLICABLE', blockers: [], warnings: [], info: [], matches: [] };
+  const seen: Record<(typeof LISTS)[number], Set<string>> = {
+    blockers: new Set(),
+    warnings: new Set(),
+    info: new Set(),
+    matches: new Set()
+  };
   for (const m of activeModules) {
     if (!m.plugin.territorial) continue;
     let r: TerritorialCheckResult;
@@ -78,8 +125,15 @@ export function checkZones(params: TerritorialCheckParams): TerritorialCheckResu
     }
     if (STATUSES.indexOf(r.status) > STATUSES.indexOf(out.status)) out.status = r.status;
     for (const k of LISTS) {
-      const seen = new Set(out[k].map((x) => JSON.stringify(x)));
-      (out[k] as unknown[]).push(...r[k].filter((x) => !seen.has(JSON.stringify(x))));
+      const seenSet = seen[k];
+      const target = out[k] as unknown[];
+      for (const item of r[k]) {
+        const key = JSON.stringify(item);
+        if (!seenSet.has(key)) {
+          seenSet.add(key);
+          target.push(item);
+        }
+      }
     }
   }
   return out;

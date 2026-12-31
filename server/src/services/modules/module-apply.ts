@@ -98,28 +98,48 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
 
   // Un nome che qui hanno due agenzie non dice quale
   const agencies = new Map<string, Array<{ id: number; name: string; portalId: number | null }>>();
-  for (const a of all<{ id: number; name: string; portalId: number | null }>('SELECT id, name, portal_id as portalId FROM agencies ORDER BY id')) agencies.set(clean(a.name), [...(agencies.get(clean(a.name)) ?? []), a]);
+  for (const a of all<{ id: number; name: string; portalId: number | null }>('SELECT id, name, portal_id as portalId FROM agencies ORDER BY id')) {
+    const k = clean(a.name);
+    let list = agencies.get(k);
+    if (!list) { list = []; agencies.set(k, list); }
+    list.push(a);
+  }
   const agencyOf = (name: string) => { const found = agencies.get(clean(name)); return found?.length === 1 ? found[0] : null; };
 
   const regole = wanted('regole');
   /** Voci cambiate a mano di un file di prima: di quali agenzie sono si sa solo con i portali a posto */
   const hands: Array<{ id: number; hand: FileSupplier['rules'] }> = [];
+  type HereSupplier = { id: number; slug: string; name: string; moduleId: string | null; rules: string; rank: number; active: number; notes: string | null };
+  const hereSuppliers = regole
+    ? all<HereSupplier>('SELECT id, slug, name, module_id as moduleId, rules_json as rules, priority_rank as rank, is_active_mandate as active, notes FROM suppliers')
+    : [];
+  const suppliersBySlug = new Map(hereSuppliers.map((x) => [x.slug, x]));
+  const removedSupplierStmt = sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?');
+  const insertSupplierStmt = insertInto('suppliers', ['slug', 'name', 'category', 'priority_rank', 'is_active_mandate', 'rules_json', 'notes', 'module_id', 'updated_at']);
+  const updateSupplierStmt = sqlite.prepare('UPDATE suppliers SET rules_json = ?, notes = ?, priority_rank = ?, is_active_mandate = ?, updated_at = ? WHERE id = ?');
+  const deleteModuleRulesStmt = sqlite.prepare('DELETE FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?');
+  const selectAgencyRuleStmt = sqlite.prepare('SELECT rules_json as rules FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id IS ?');
+  const deleteAgencyRuleStmt = sqlite.prepare('DELETE FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id IS ?');
+  const insertAgencyRuleStmt = insertInto('affiliation_supplier_rules', ['agency_id', 'supplier_id', 'rules_json', 'updated_at']);
+  const deleteZonesStmt = sqlite.prepare('DELETE FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ? AND (module_id IS NULL OR module_id = ?)');
+  const insertZoneStmt = insertInto('territorial_rules', ['supplier_slug', 'agency_id', 'direct', 'updated_at', ...ZONE]);
+  const selectZonesStmt = sqlite.prepare(`SELECT ${ZONE.join(', ')} FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ? AND (module_id IS NULL OR module_id = ?)`);
   if (regole) for (const s of regole.suppliers) applySupplier(s);
 
   function applySupplier(s: FileSupplier): void {
-    const here = all<{ id: number; slug: string; name: string; moduleId: string | null; rules: string; rank: number; active: number; notes: string | null }>(
-      'SELECT id, slug, name, module_id as moduleId, rules_json as rules, priority_rank as rank, is_active_mandate as active, notes FROM suppliers');
-    const found = here.find((x) => x.slug === s.slug);
+    const found = suppliersBySlug.get(s.slug);
     // Con lo stesso codice o lo stesso nome, ma inserito a mano o di un altro modulo: resta com'è, e non se ne aggiunge un altro
-    if (found ? found.moduleId !== moduleId : here.some((x) => clean(x.slug) === s.slug || clean(x.name) === clean(s.name))) { leave('ownSuppliers', s.name); return; }
-    if (!found && sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?').get(s.slug)) { leave('removedSuppliers', s.name); return; }
+    if (found ? found.moduleId !== moduleId : hereSuppliers.some((x) => clean(x.slug) === s.slug || clean(x.name) === clean(s.name))) { leave('ownSuppliers', s.name); return; }
+    if (!found && removedSupplierStmt.get(s.slug)) { leave('removedSuppliers', s.name); return; }
     const rules = JSON.stringify({ ...s.rules, slug: s.slug, name: found?.name ?? styled('NOME', s.name), priorityRank: s.priority_rank, isActiveMandate: Boolean(s.is_active_mandate) });
     const origin = s.module?.module_id === moduleId ? s.module : null;
     let id: number;
     if (!found) {
       count('regole', 'suppliers', 'fresh');
-      id = Number(insertInto('suppliers', ['slug', 'name', 'category', 'priority_rank', 'is_active_mandate', 'rules_json', 'notes', 'module_id', 'updated_at'])
-        .run(s.slug, s.name.trim(), s.category === 'MANDATE_AVAILABLE' ? s.category : MANDATE_TO_CONFIGURE, s.priority_rank, s.is_active_mandate, rules, s.notes, moduleId, now).lastInsertRowid);
+      id = Number(insertSupplierStmt.run(s.slug, s.name.trim(), s.category === 'MANDATE_AVAILABLE' ? s.category : MANDATE_TO_CONFIGURE, s.priority_rank, s.is_active_mandate, rules, s.notes, moduleId, now).lastInsertRowid);
+      const createdRow: HereSupplier = { id, slug: s.slug, name: s.name.trim(), moduleId, rules, rank: s.priority_rank, active: s.is_active_mandate, notes: s.notes };
+      hereSuppliers.push(createdRow);
+      suppliersBySlug.set(s.slug, createdRow);
       if (origin) { saveModuleRules(id, moduleId, origin.rules); hands.push({ id, hand: origin.hand }); }
     } else {
       id = found.id;
@@ -127,9 +147,10 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
         && (!origin || handHere(id, origin.hand));
       count('regole', 'suppliers', same ? 'same' : 'different');
       if (!same && useFile) {
-        sqlite.prepare('UPDATE suppliers SET rules_json = ?, notes = ?, priority_rank = ?, is_active_mandate = ?, updated_at = ? WHERE id = ?').run(rules, s.notes, s.priority_rank, s.is_active_mandate, now, id);
+        updateSupplierStmt.run(rules, s.notes, s.priority_rank, s.is_active_mandate, now, id);
+        found.rules = rules; found.notes = s.notes; found.rank = s.priority_rank; found.active = s.is_active_mandate;
         if (origin) { saveModuleRules(id, moduleId, origin.rules); hands.push({ id, hand: origin.hand }); }
-        else sqlite.prepare('DELETE FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?').run(id, moduleId);
+        else deleteModuleRulesStmt.run(id, moduleId);
       }
     }
     applyAgencyRules(id, s);
@@ -159,12 +180,12 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     for (const a of s.agencies) {
       const agency = a.agency === null ? null : agencyOf(a.agency);
       if (a.agency === null ? !a.direct : !agency) { leave('agencies', a.agency ?? ''); continue; }
-      const here = all<{ rules: string }>('SELECT rules_json as rules FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id IS ?', supplierId, agency?.id ?? null)[0];
+      const here = selectAgencyRuleStmt.get(supplierId, agency?.id ?? null) as { rules: string } | undefined;
       const same = here && byKey(JSON.parse(here.rules) as object) === byKey(a.rules);
       count('regole', 'agencyRules', !here ? 'fresh' : same ? 'same' : 'different');
       if (same || (here && !useFile)) continue;
-      sqlite.prepare('DELETE FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id IS ?').run(supplierId, agency?.id ?? null);
-      insertInto('affiliation_supplier_rules', ['agency_id', 'supplier_id', 'rules_json', 'updated_at']).run(agency?.id ?? null, supplierId, JSON.stringify(a.rules), now);
+      deleteAgencyRuleStmt.run(supplierId, agency?.id ?? null);
+      insertAgencyRuleStmt.run(agency?.id ?? null, supplierId, JSON.stringify(a.rules), now);
     }
   }
 
@@ -176,20 +197,18 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       if (z.agency !== null && !agency) { leave('agencies', z.agency); continue; }
       const direct = agency ? 0 : z.direct;
       const key = `${agency?.id ?? 0}|${direct}`;
-      const set = sets.get(key) ?? { agencyId: agency?.id ?? null, direct, rows: [] };
+      let set = sets.get(key);
+      if (!set) { set = { agencyId: agency?.id ?? null, direct, rows: [] }; sets.set(key, set); }
       set.rows.push(pick(z, ZONE));
-      sets.set(key, set);
     }
     // Quelle portate da un altro modulo per lo stesso fornitore sono sue; tra le generali e quelle di questo decide `adoptZones`, con i portali a posto
-    const mine = '(module_id IS NULL OR module_id = ?)';
-    const insert = insertInto('territorial_rules', ['supplier_slug', 'agency_id', 'direct', 'updated_at', ...ZONE]);
     for (const { agencyId, direct, rows } of sets.values()) {
-      const here = all<object>(`SELECT ${ZONE.join(', ')} FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ? AND ${mine}`, s.slug, agencyId, direct, moduleId).map((r) => pick(r, ZONE));
+      const here = (selectZonesStmt.all(s.slug, agencyId, direct, moduleId) as object[]).map((r) => pick(r, ZONE));
       const same = here.length > 0 && sorted(here) === sorted(rows);
       count('regole', 'zones', !here.length ? 'fresh' : same ? 'same' : 'different', rows.length);
       if (same || (here.length && !useFile)) continue;
-      sqlite.prepare(`DELETE FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ? AND ${mine}`).run(s.slug, agencyId, direct, moduleId);
-      for (const r of rows) insert.run(s.slug, agencyId, direct, now, ...r);
+      deleteZonesStmt.run(s.slug, agencyId, direct, moduleId);
+      for (const r of rows) insertZoneStmt.run(s.slug, agencyId, direct, now, ...r);
     }
   }
 
@@ -295,7 +314,9 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     for (const d of all<Doc>('SELECT * FROM modulistica_items ORDER BY id')) {
       if (d.remote_file_id) byRemote.set(d.remote_file_id, d);
       const at = placeOf(d.portal_id, d);
-      byPlace.set(at, [...(byPlace.get(at) ?? []), d]);
+      let listAt = byPlace.get(at);
+      if (!listAt) { listAt = []; byPlace.set(at, listAt); }
+      listAt.push(d);
     }
     const used = new Set<number>();
     const names = new Map(all<{ slug: string; name: string }>('SELECT LOWER(slug) as slug, name FROM suppliers').map((s) => [s.slug, s.name]));
@@ -345,27 +366,38 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       if (portalId === undefined) continue;
       if (agentId === null) { leave('agents', agentName(p.agent)); continue; }
       const key = `${portalId}|${agentId}`;
-      const set = sets.get(key) ?? { portalId, agentId, rows: [] };
+      let set = sets.get(key);
+      if (!set) { set = { portalId, agentId, rows: [] }; sets.set(key, set); }
       set.rows.push(p);
-      sets.set(key, set);
     }
-    for (const { portalId, agentId, rows } of sets.values()) applyPlans(portalId, agentId, rows);
+    const selectPlansStmt = sqlite.prepare('SELECT * FROM commission_plans WHERE portal_id = ? AND user_id = ?');
+    const deletePlansStmt = sqlite.prepare('DELETE FROM commission_plans WHERE portal_id = ? AND user_id = ?');
+    const insertPlanStmt = insertInto('commission_plans', ['portal_id', 'user_id', 'pdf_path', ...PLAN]);
+    const portalSlugStmt = sqlite.prepare('SELECT slug FROM portals WHERE id = ?');
+    for (const { portalId, agentId, rows } of sets.values()) applyPlans(portalId, agentId, rows, selectPlansStmt, deletePlansStmt, insertPlanStmt, portalSlugStmt);
   }
 
   /** Il portale li dà tutti insieme, e così si confrontano e si sostituiscono. */
-  function applyPlans(portalId: number, agentId: number, rows: NonNullable<ModuleContent['impostazioni']>['plans']): void {
+  function applyPlans(
+    portalId: number,
+    agentId: number,
+    rows: NonNullable<ModuleContent['impostazioni']>['plans'],
+    selectPlansStmt: ReturnType<typeof sqlite.prepare>,
+    deletePlansStmt: ReturnType<typeof sqlite.prepare>,
+    insertPlanStmt: ReturnType<typeof sqlite.prepare>,
+    portalSlugStmt: ReturnType<typeof sqlite.prepare>
+  ): void {
     const compared = PLAN.filter((c) => c !== 'synced_at');
-    const here = all<{ pdf_path: string | null }>('SELECT * FROM commission_plans WHERE portal_id = ? AND user_id = ?', portalId, agentId);
+    const here = selectPlansStmt.all(portalId, agentId) as Array<{ pdf_path: string | null }>;
     const pdfHere = (p: { pdf_path: string | null }) => { const f = fileInside(PORTAL_FILES_DIR, p.pdf_path); return f ? hashOf(f, cache) : null; };
     const same = here.length === rows.length && sorted(here.map((p) => [...pick(p, compared), pdfHere(p)])) === sorted(rows.map((p) => [...pick(p, compared), p.file ? file.hashes.get(p.file) : null]));
     count('impostazioni', 'plans', !here.length ? 'fresh' : same ? 'same' : 'different', rows.length);
     if (same || (here.length && !useFile)) return;
     for (const p of here) if (p.pdf_path) gone.push(['portale', p.pdf_path]);
-    sqlite.prepare('DELETE FROM commission_plans WHERE portal_id = ? AND user_id = ?').run(portalId, agentId);
-    const insert = insertInto('commission_plans', ['portal_id', 'user_id', 'pdf_path', ...PLAN]);
-    const portalSlug = (sqlite.prepare('SELECT slug FROM portals WHERE id = ?').get(portalId) as { slug: string } | undefined)?.slug;
+    deletePlansStmt.run(portalId, agentId);
+    const portalSlug = (portalSlugStmt.get(portalId) as { slug: string } | undefined)?.slug;
     const subdirs = planSubdirs(portalSlug, agentId);
-    for (const p of rows) insert.run(portalId, agentId, p.file ? placer.place(p.file, 'portale', planFileName(p.gestore), subdirs) : null, ...pick(p, PLAN));
+    for (const p of rows) insertPlanStmt.run(portalId, agentId, p.file ? placer.place(p.file, 'portale', planFileName(p.gestore), subdirs) : null, ...pick(p, PLAN));
   }
 
   const pratiche = wanted('pratiche');
@@ -404,26 +436,31 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
 
   // ---- Il proprio accesso ----
 
-  for (const a of wanted('accesso')?.accounts ?? []) {
-    const portal = portals.get(a.portal.n);
-    if (!portal) continue;
-    // Mai assegnare silenziosamente ad Admin l'accesso di un altro agente
-    const ownerId = a.agent ? agentOf(a.agent) : userId;
-    if (ownerId === null) { leave('agents', agentName(a.agent!)); continue; }
-    const site = loginSite(portal);
-    // La password si manda solo al sito per cui era stata scritta
-    const trusted = site !== '' && a.site === site;
-    const mine = getAccount(ownerId, portal.id);
-    const saved = mine?.username ? mine : undefined;
-    const password = trusted ? a.password : null;
-    const same = saved && saved.username === a.username && Boolean(saved.auto_sync) === Boolean(a.auto_sync) && decryptSecret(saved.secret_enc) === a.password;
-    count('accesso', 'accounts', !saved ? 'fresh' : same ? 'same' : 'different');
-    if (!same && a.password !== null && !trusted) leave('site', portal.name);
-    // Con un sito diverso si perderebbe la password che c'è, senza averne un'altra
-    if (same || (saved && (!useFile || (saved.secret_enc && password === null)))) continue;
-    const values = [a.username, password === null ? null : encryptSecret(password), password !== null && a.auto_sync ? 1 : 0, now];
-    if (mine) sqlite.prepare('UPDATE portal_accounts SET username = ?, secret_enc = ?, auto_sync = ?, updated_at = ?, last_error = NULL WHERE id = ?').run(...values, mine.id);
-    else insertInto('portal_accounts', ['username', 'secret_enc', 'auto_sync', 'updated_at', 'created_at', 'user_id', 'portal_id']).run(...values, now, ownerId, portal.id);
+  const accountsToApply = wanted('accesso')?.accounts ?? [];
+  if (accountsToApply.length) {
+    const updateAccountStmt = sqlite.prepare('UPDATE portal_accounts SET username = ?, secret_enc = ?, auto_sync = ?, updated_at = ?, last_error = NULL WHERE id = ?');
+    const insertAccountStmt = insertInto('portal_accounts', ['username', 'secret_enc', 'auto_sync', 'updated_at', 'created_at', 'user_id', 'portal_id']);
+    for (const a of accountsToApply) {
+      const portal = portals.get(a.portal.n);
+      if (!portal) continue;
+      // Mai assegnare silenziosamente ad Admin l'accesso di un altro agente
+      const ownerId = a.agent ? agentOf(a.agent) : userId;
+      if (ownerId === null) { leave('agents', agentName(a.agent!)); continue; }
+      const site = loginSite(portal);
+      // La password si manda solo al sito per cui era stata scritta
+      const trusted = site !== '' && a.site === site;
+      const mine = getAccount(ownerId, portal.id);
+      const saved = mine?.username ? mine : undefined;
+      const password = trusted ? a.password : null;
+      const same = saved && saved.username === a.username && Boolean(saved.auto_sync) === Boolean(a.auto_sync) && decryptSecret(saved.secret_enc) === a.password;
+      count('accesso', 'accounts', !saved ? 'fresh' : same ? 'same' : 'different');
+      if (!same && a.password !== null && !trusted) leave('site', portal.name);
+      // Con un sito diverso si perderebbe la password che c'è, senza averne un'altra
+      if (same || (saved && (!useFile || (saved.secret_enc && password === null)))) continue;
+      const values = [a.username, password === null ? null : encryptSecret(password), password !== null && a.auto_sync ? 1 : 0, now];
+      if (mine) updateAccountStmt.run(...values, mine.id);
+      else insertAccountStmt.run(...values, now, ownerId, portal.id);
+    }
   }
 
   // I file sostituiti si tolgono solo se nessuna riga li usa ancora

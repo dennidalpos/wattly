@@ -22,9 +22,12 @@ export const modulesRouter = Router();
 modulesRouter.use(requireAuth, requirePermission('settings.manage'));
 
 function moduleList() {
-  const rows = new Map(moduleRows().map((r) => [r.id, r]));
+  const rowsList = moduleRows();
+  const rows = new Map(rowsList.map((r) => [r.id, r]));
   const found = scanModules();
-  const known = knownModules();
+  const withDataList = modulesWithData();
+  const withDataSet = new Set(withDataList);
+  const known = knownModules({ scanned: found, rows: rowsList, withData: withDataList });
   const folders = new Set(found.map((f) => f.folder));
   const list = found.map(({ folder, manifest, problem }) => {
     const row = rows.get(folder);
@@ -42,11 +45,10 @@ function moduleList() {
     };
   });
   // La cartella non c'è più: uno acceso si può spegnere, uno che ha lasciato qui dei dati si può eliminare con loro
-  const withData = modulesWithData();
-  for (const id of new Set([...rows.keys(), ...withData])) {
+  for (const id of new Set([...rows.keys(), ...withDataList])) {
     const r = rows.get(id);
     const [enabled, active] = [Boolean(r?.enabled), activeModules.some((m) => m.id === id)];
-    if (folders.has(id) || (!enabled && !active && !withData.includes(id))) continue;
+    if (folders.has(id) || (!enabled && !active && !withDataSet.has(id))) continue;
     list.push({ id, name: r?.name ?? id, version: r?.version ?? '', description: '', enabled, active, usable: false,
       reason: failureOf(id) ?? 'La cartella del modulo non c\'è più', runningVersion: null, removable: !enabled && !active && known.has(id), contents: r?.contents ? (JSON.parse(r.contents) as ModuleContents) : null });
   }
@@ -71,10 +73,11 @@ modulesRouter.get('/guide', (_req, res, next) => {
 modulesRouter.put('/:id', (req, res) => {
   const id = String(req.params.id);
   if (typeof req.body?.enabled !== 'boolean') throw new HttpError(400, 'Dati inviati non validi');
+  const found = scanModules().find((f) => f.folder === id);
   const m = moduleList().modules.find((x) => x.id === id);
   if (!m) throw new HttpError(404, 'Modulo non trovato');
   if (req.body.enabled && !m.usable) throw new HttpError(409, `Questo modulo non si può accendere. ${m.reason}`);
-  if (req.body.enabled !== m.enabled || (req.body.enabled && m.reason)) setModuleEnabled(id, req.body.enabled);
+  if (req.body.enabled !== m.enabled || (req.body.enabled && m.reason)) setModuleEnabled(id, req.body.enabled, req.body.enabled ? found?.manifest ?? undefined : undefined);
   res.json(moduleList());
 });
 

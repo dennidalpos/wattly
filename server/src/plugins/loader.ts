@@ -20,16 +20,22 @@ export const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const VERSION_RE = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
 
 export const allOff = (): boolean => process.env.WATTLY_NO_PRIVATE === '1';
-export const programVersion = (): string => (JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'server', 'package.json'), 'utf8')) as { version: string }).version;
+let cachedProgramVersion: string | null = null;
+export const programVersion = (): string => {
+  if (cachedProgramVersion === null) {
+    cachedProgramVersion = (JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'server', 'package.json'), 'utf8')) as { version: string }).version;
+  }
+  return cachedProgramVersion;
+};
 
 /** Reason for the person who installs the module; other errors are defects of its code. */
 export class ModuleProblem extends Error {}
 
 export interface Manifest { id: string; name: string; version: string; wattly: string; description: string }
-interface FoundModule { folder: string; manifest: Manifest | null; problem: string | null }
+export interface FoundModule { folder: string; manifest: Manifest | null; problem: string | null }
 /** What a module brings, read the last time it was loaded. */
 export interface ModuleContents { suppliers: string[]; pda: number; portal: string | null; zones: boolean; bills: boolean }
-interface ModuleRow { id: string; enabled: number; enabledAt: string | null; name: string; version: string; contents: string | null; error: string | null }
+export interface ModuleRow { id: string; enabled: number; enabledAt: string | null; name: string; version: string; contents: string | null; error: string | null }
 
 /** Problems of this start, by module id: the choice of the user stays on, the next start tries again. */
 const failures = new Map<string, string>();
@@ -109,9 +115,9 @@ export const moduleRows = (): ModuleRow[] =>
   sqlite.prepare('SELECT id, enabled, enabled_at as enabledAt, name, version, contents_json as contents, error FROM modules ORDER BY enabled_at, id').all() as unknown as ModuleRow[];
 
 /** The user's choice, from the next start. Turning on again also clears why Wattly had turned it off. */
-export function setModuleEnabled(id: string, enabled: boolean): void {
+export function setModuleEnabled(id: string, enabled: boolean, manifest?: Manifest): void {
   if (enabled) {
-    const m = scanModules().find((f) => f.folder === id && !f.problem)!.manifest!;
+    const m = manifest ?? scanModules().find((f) => f.folder === id && !f.problem)!.manifest!;
     sqlite.prepare(`INSERT INTO modules (id, enabled, enabled_at, name, version) VALUES (?, 1, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET enabled_at = CASE WHEN enabled = 1 THEN enabled_at ELSE excluded.enabled_at END, enabled = 1, name = excluded.name, version = excluded.version, error = NULL,
         loading_at = NULL, started_at = NULL, bad_starts = 0, confirmed_version = NULL`)

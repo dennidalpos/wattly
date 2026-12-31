@@ -10,7 +10,7 @@ import path from 'node:path';
 import { DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { activeModules, pdaTemplates } from '../../plugins/index.js';
-import { forgetFailure, ID_RE, moduleRows, scanModules } from '../../plugins/loader.js';
+import { forgetFailure, type FoundModule, ID_RE, type ModuleRow, moduleRows, scanModules } from '../../plugins/loader.js';
 import { hasRun } from '../../plugins/start-guard.js';
 import { asidePath, recordFilesOf } from '../files/removed-files.js';
 import { realFileInside } from '../files/stored-files.js';
@@ -151,16 +151,23 @@ function hasFolder(id: string): boolean {
  * I moduli che si possono eliminare, se spenti: quelli con il loro `modulo.json`, quelli già accesi una volta e quelli che hanno lasciato dati. Una cartella
  * senza niente di questo può essere altro, finita lì per sbaglio: Wattly non la tocca.
  */
-export const knownModules = (): Set<string> =>
-  new Set([...scanModules().filter((m) => m.manifest?.id === m.folder).map((m) => m.folder), ...moduleRows().map((r) => r.id), ...modulesWithData()].filter((id) => ID_RE.test(id)));
+export const knownModules = (prefetched?: { scanned?: FoundModule[]; rows?: ModuleRow[]; withData?: string[] }): Set<string> => {
+  const scanned = prefetched?.scanned ?? scanModules();
+  const rows = prefetched?.rows ?? moduleRows();
+  const withData = prefetched?.withData ?? modulesWithData();
+  return new Set([...scanned.filter((m) => m.manifest?.id === m.folder).map((m) => m.folder), ...rows.map((r) => r.id), ...withData].filter((id) => ID_RE.test(id)));
+};
 
 /** Il modulo da eliminare, spento e fermo. L'id arriva dal browser: vale solo se è uno di quelli. */
 function removable(id: string): { module: { id: string; name: string; version: string }; folder: boolean } {
-  if (!knownModules().has(id)) throw new HttpError(404, 'Modulo non trovato');
-  const row = moduleRows().find((r) => r.id === id);
+  const scanned = scanModules();
+  const rows = moduleRows();
+  const withData = modulesWithData();
+  if (!knownModules({ scanned, rows, withData }).has(id)) throw new HttpError(404, 'Modulo non trovato');
+  const row = rows.find((r) => r.id === id);
   if (row?.enabled) throw new HttpError(409, 'Il modulo è acceso: prima spegnilo e riavvia Wattly, poi eliminalo');
   if (activeModules.some((m) => m.id === id) || hasRun(id)) throw new HttpError(409, 'Il modulo è spento, ma resta in funzione fino al prossimo avvio: riavvia Wattly, poi eliminalo');
-  const manifest = scanModules().find((m) => m.folder === id)?.manifest;
+  const manifest = scanned.find((m) => m.folder === id)?.manifest;
   return { module: { id, name: manifest?.name ?? row?.name ?? id, version: manifest?.version ?? row?.version ?? '' }, folder: hasFolder(id) };
 }
 
