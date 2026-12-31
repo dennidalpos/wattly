@@ -170,7 +170,7 @@ function place(name, port = PORT, program = PROGRAM) {
     const app = {
       proc, get out() { return out; },
       /** Con un limite, più lungo di quello che si dà il programma: altrimenti una chiusura che non finisce fermerebbe la prova. */
-      get exited() { return Promise.race([exit, pause(80_000).then(async () => { throw new Error(`il programma non si è chiuso in 80 s: ${await state()}`); })]); },
+      get exited() { return Promise.race([exit, pause(120_000).then(async () => { throw new Error(`il programma non si è chiuso in 120 s: ${await state()}`); })]); },
       /** Esegue codice dentro il programma: `e` è Electron, `P` ciò che la spia ha raccolto. */
       in: (code) => new Promise((yes, no) => {
         if (proc.exitCode !== null) { no(new Error(`programma uscito con ${proc.exitCode}: ${out.slice(-800)}`)); return; }
@@ -814,7 +814,7 @@ async function troubles() {
   const w = place('guasti', PORT + 8);
   const OWN = path.dirname(w.own('x'));
   // Il codice conta poco: uscendo mentre si avvia, una volta su qualche centinaio Electron cade invece di dare il suo
-  const quits = async (app) => { await until('programma uscito', () => app.proc.exitCode !== null, 60).catch(() => app.proc.kill('SIGKILL')); return app.proc.exitCode; };
+  const quits = async (app) => { await until('programma uscito', () => app.proc.exitCode !== null, 90).catch(() => app.proc.kill('SIGKILL')); return app.proc.exitCode; };
   // Errori prima di avere una finestra: si dicono e si esce, senza restare accesi di nascosto
   fs.writeFileSync(OWN, '');
   let app = w.start();
@@ -1179,7 +1179,14 @@ try {
   await buildProgram();
   // PROVA=nome ne esegue una sola
   const all = { everyDay, problems, localhost, certificate, closings, history, troubles, packaged };
-  await Promise.all(Object.entries(all).filter(([n]) => !process.env.PROVA || process.env.PROVA === n).map(([name, fn]) => fn().catch((e) => { check(false, `${name}: prova interrotta`, e.stack); })));
+  const jobs = Object.entries(all).filter(([n]) => !process.env.PROVA || process.env.PROVA === n);
+  const parallel = Math.min(4, Math.max(2, Math.floor(os.cpus().length / 2)));
+  await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, async () => {
+    for (let next = jobs.shift(); next; next = jobs.shift()) {
+      const [name, fn] = next;
+      await fn().catch((e) => { check(false, `${name}: prova interrotta`, e.stack); });
+    }
+  }));
 } catch (e) {
   check(false, 'prova interrotta', e.stack);
 } finally {
