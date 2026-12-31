@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client';
-import { choiceClass, PageSkeleton, useGuardedLink } from '../components/ui';
-import { tr } from '../i18n';
+import { api } from '../../api/client';
+import { choiceClass, PageSkeleton, useGuardedLink } from '../../components/ui';
+import { tr } from '../../i18n';
 import { PdaPage } from './PdaPage';
 import { PdfUniversalPage } from './PdfUniversalPage';
 

@@ -2,7 +2,7 @@
  * Elenco curato dei principali distributori italiani di energia elettrica e gas naturale.
  * Usato nel menu a tendina con possibilità di inserimento manuale («Altro»).
  */
-export const LUCE_DISTRIBUTORS = [
+const LUCE_DISTRIBUTORS = [
   'e-distribuzione',
   'Areti',
   'Unareti',
@@ -21,7 +21,7 @@ export const LUCE_DISTRIBUTORS = [
   'Seci Energia / Rete'
 ] as const;
 
-export const GAS_DISTRIBUTORS = [
+const GAS_DISTRIBUTORS = [
   'Italgas Reti',
   '2i Rete Gas',
   'Unareti',
@@ -44,7 +44,7 @@ export const GAS_DISTRIBUTORS = [
   'G6 Rete Gas'
 ] as const;
 
-export const ALL_DISTRIBUTORS = [...new Set([...LUCE_DISTRIBUTORS, ...GAS_DISTRIBUTORS])].sort((a, b) => a.localeCompare(b, 'it'));
+const ALL_DISTRIBUTORS = [...new Set([...LUCE_DISTRIBUTORS, ...GAS_DISTRIBUTORS])].sort((a, b) => a.localeCompare(b, 'it'));
 
 export function distributorsForCommodity(commodity?: string | null): readonly string[] {
   if (commodity === 'LUCE') return LUCE_DISTRIBUTORS;

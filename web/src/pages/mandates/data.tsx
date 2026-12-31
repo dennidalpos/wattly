@@ -5,7 +5,7 @@ import type { RuleSourcesInfo } from '../../components/suppliers/RuleSources';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import type { SupplierAffiliation } from '../../lib/affiliations';
-import type { SupplierForm } from '../suppliers/forms';
+import type { SupplierForm } from './supplier-forms';
 import { tr } from '../../i18n';
 
 /**

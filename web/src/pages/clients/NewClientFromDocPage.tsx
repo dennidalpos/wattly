@@ -1,28 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
-import { AddressSearch } from '../components/address/AddressSearch';
-import { DistributorSelect } from '../components/forms/DistributorSelect';
-import { PdfInteractiveViewer } from '../components/files/PdfInteractiveViewer';
-import { ImageView } from '../components/files/ImageView';
-import { api, ApiError, can } from '../api/client';
-import { dismissJob, useJobRunner, useResumedJob } from '../api/jobs';
-import { useAuth } from '../context/AuthContext';
-import { useAgentView } from '../context/AgentViewContext';
+import { AddressSearch } from '../../components/address/AddressSearch';
+import { DistributorSelect } from '../../components/records/DistributorSelect';
+import { PdfInteractiveViewer } from '../../components/files/PdfInteractiveViewer';
+import { ImageView } from '../../components/files/ImageView';
+import { api, ApiError, can } from '../../api/client';
+import { dismissJob, useJobRunner, useResumedJob } from '../../api/jobs';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
 import {
   cfMismatches, distributorFromPod, validateCAPForProv, validateCF, validateEmail,
   validateIBAN, validatePDR, validatePEC, validatePhone, validatePIVA, validatePOD,
   validateProv, validateRemi
 } from '@shared/validators';
-import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
-import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
-import { DocumentClassifyFields } from '../components/files/ClassifyUploadModal';
-import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
-import { EXAMPLE } from '../lib/examples';
-import { CF_PARTS } from '../lib/issues';
-import { ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
-import { tr } from '../i18n';
+import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
+import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
+import { DocumentClassifyFields } from '../../components/files/ClassifyUploadModal';
+import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../../components/ui';
+import { EXAMPLE } from '../../lib/examples';
+import { CF_PARTS } from '../../lib/issues';
+import { ID_DOC_CATEGORY_OF } from '../../components/files/Attachments';
+import { tr } from '../../i18n';
 
 interface SpDraft {
   commodity: 'LUCE' | 'GAS';
@@ -581,7 +581,7 @@ export function NewClientFromDocPage() {
             </div>
           </div>
 
-          <div className={`${cardClass} overflow-hidden min-h-[480px] h-[80vh] flex flex-col xl:sticky self-start`} style={{ top: 'calc(var(--topbar-h, 52px) + 1rem)' }}>
+          <div className={`${cardClass} overflow-hidden min-h-[480px] h-[80vh] flex flex-col xl:sticky self-start`} style={{ top: 'calc(var(--topbar-h, 102px) + 1rem)' }}>
             {unseen ? (
               <div role="status" className="p-4 text-slate-600">{unseen}</div>
             ) : preview && file?.type === 'application/pdf' ? (

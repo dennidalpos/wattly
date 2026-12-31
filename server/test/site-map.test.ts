@@ -23,7 +23,7 @@ const links = [...map.matchAll(/\blink: '([^']+)'/g)].map((m) => m[1]);
 const moved = [...map.matchAll(/from: '([^']+)', into: '([^']+)'/g)].map((m) => ({ from: m[1], into: m[2] }));
 /** Indirizzi senza una pagina loro: aprono la prima che l'utente può vedere. */
 const OPEN_FIRST = ['/impostazioni'];
-const CLIENT_TABS = [...read('web', 'src', 'pages', 'ClientDetailPage.tsx').match(/const TABS = \[(.*?)\]/)![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+const CLIENT_TABS = [...read('web', 'src', 'pages', 'clients', 'ClientDetailPage.tsx').match(/const TABS = \[(.*?)\]/)![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
 const AGENCY_TABS = [...read('web', 'src', 'pages', 'affiliations', 'AffiliationPage.tsx').matchAll(/to: `\$\{base\}\/([a-z]+)`/g)].map((m) => m[1]);
 const CARDS = [`/clienti/${HOLE}`, `/fornitori/agenzie/${HOLE}`].map((card, i) => ({ card, tabs: [...(i ? AGENCY_TABS : CLIENT_TABS), HOLE] }));
 

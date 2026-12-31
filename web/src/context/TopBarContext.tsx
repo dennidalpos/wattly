@@ -59,7 +59,7 @@ export function TopBarProvider({ children }: { children: React.ReactNode }) {
   const [tabs, setTabsState] = useState<HTMLElement | null>(null);
   const [actions, setActionsState] = useState<HTMLElement | null>(null);
   const [headerEl, setHeaderElState] = useState<HTMLElement | null>(null);
-  const [height, setHeight] = useState(52);
+  const [height, setHeight] = useState(102);
 
   const setBreadcrumb = useCallback((el: HTMLElement | null) => setBreadcrumbState(el), []);
   const setTitle = useCallback((el: HTMLElement | null) => setTitleState(el), []);

@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPinned, RefreshCw } from 'lucide-react';
-import { api } from '../api/client';
-import { startJob, stopJob } from '../api/jobs';
-import { useJobs } from '../context/JobsContext';
-import { type Kind, type Position } from '../components/address/AddressMap';
-import type { MapPoint } from '../components/address/LeafletMap';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageSkeleton, SearchInput } from '../components/ui';
-import { HubHeader } from '../components/layout/TabHub';
-import { tr } from '../i18n';
+import { api } from '../../api/client';
+import { startJob, stopJob } from '../../api/jobs';
+import { useJobs } from '../../context/JobsContext';
+import { type Kind, type Position } from '../../components/address/AddressMap';
+import type { MapPoint } from '../../components/address/LeafletMap';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageSkeleton, SearchInput } from '../../components/ui';
+import { HubHeader } from '../../components/layout/TabHub';
+import { tr } from '../../i18n';
 
-const LeafletMap = lazy(() => import('../components/address/LeafletMap'));
+const LeafletMap = lazy(() => import('../../components/address/LeafletMap'));
 
 interface Supply { clientId: number; clientName: string; clientType: string; commodity: string; code: string | null; /** L'utenza non ha un indirizzo suo */ inherited: 'residenza' | 'sede' | null }
 interface Place extends Partial<Position> { key: string; address: string; state: 'trovato' | 'assente' | 'da_cercare'; /** Da cercare con l'aggiornamento veloce */ quick: boolean; supplies: Supply[] }

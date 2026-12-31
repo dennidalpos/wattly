@@ -11,7 +11,7 @@ export interface Position { lat: number; lon: number; precision: 'civico' | 'via
 /** Chi c'è a un indirizzo: privati, aziende e condomini, o entrambi. */
 export type Kind = 'privati' | 'aziende' | 'misti';
 interface Located { position: Position | null; kind: Kind | null }
-export const locateAddress = (address: string, refresh = false): Promise<Located> =>
+const locateAddress = (address: string, refresh = false): Promise<Located> =>
   api<Located>('/api/map/locate', { method: 'POST', body: JSON.stringify({ address, refresh }) });
 const putPosition = (address: string, at: { lat: number; lon: number } | null) =>
   api<{ position: Position | null }>('/api/map/position', { method: 'PUT', body: JSON.stringify({ address, ...at }) }).then((r) => r.position);
@@ -54,7 +54,7 @@ function AddressMapDialog({ address, onClose }: { address: string; onClose: () =
   };
   const onMove = useCallback((lat: number, lon: number) => setDraft({ lat, lon }), []);
   return (
-    <Dialog onClose={onClose} aria-labelledby={titleId} className="m-auto w-[min(56rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] rounded-lg bg-white text-slate-900 shadow-2xl backdrop:bg-slate-900/40">
+    <Dialog onClose={onClose} aria-labelledby={titleId} className="m-auto w-[min(56rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] rounded-lg bg-white text-slate-900 shadow-2xl backdrop:bg-black/45">
       <div className="flex items-start gap-3 px-4 py-3 border-b border-line">
         <h2 id={titleId} className="flex-1 min-w-0 text-sm font-semibold break-words">{address}</h2>
         <IconButton label={tr('Chiudi')} onClick={onClose}><X className="w-4 h-4" /></IconButton>

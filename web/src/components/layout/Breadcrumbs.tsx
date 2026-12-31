@@ -12,12 +12,14 @@ export function Breadcrumbs({
   currentLabel,
   showAlways = false,
   inline = false,
+  onlyExplicit = false,
   className = ''
 }: {
   fallbackBack?: TrailEntry | null;
   currentLabel?: string;
   showAlways?: boolean;
   inline?: boolean;
+  onlyExplicit?: boolean;
   className?: string;
 }) {
   const topBar = useTopBar();
@@ -29,7 +31,7 @@ export function Breadcrumbs({
 
   const backTarget = (stateFrom?.path && stateFrom.path !== currentPath ? stateFrom : null)
     || (fallbackBack?.path && fallbackBack.path !== currentPath ? fallbackBack : null)
-    || (previous?.path && previous.path !== currentPath ? previous : null);
+    || (!onlyExplicit && previous?.path && previous.path !== currentPath ? previous : null);
 
   if (!backTarget && !showAlways) return null;
 

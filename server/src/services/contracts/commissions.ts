@@ -4,7 +4,7 @@ import { visiblePortal } from '../modules/module-scope.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
 /** Il portale da cui arriva una pratica; NULL se è stata inserita in Wattly. */
-export const contractPortal = (c: string) => `(SELECT pc.portal_id FROM portal_contracts pc WHERE pc.contract_id = ${c}.id ORDER BY pc.last_seen_at DESC, pc.id DESC LIMIT 1)`;
+const contractPortal = (c: string) => `(SELECT pc.portal_id FROM portal_contracts pc WHERE pc.contract_id = ${c}.id ORDER BY pc.last_seen_at DESC, pc.id DESC LIMIT 1)`;
 
 /** Il suo nome; NULL anche se il portale non è in funzione, perché allora non si nomina. */
 export const contractPortalName = (c: string) => `(SELECT p.name FROM portals p WHERE p.id = ${contractPortal(c)} AND ${visiblePortal('p')})`;

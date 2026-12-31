@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Eye, RefreshCw } from 'lucide-react';
-import { api } from '../api/client';
-import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../components/ui';
-import { FilePreview } from '../components/files/FilePreview';
-import { useDownload } from '../components/files/useDownload';
-import { tr } from '../i18n';
+import { api } from '../../api/client';
+import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
+import { FilePreview } from '../../components/files/FilePreview';
+import { useDownload } from '../../components/files/useDownload';
+import { tr } from '../../i18n';
 
 interface TemplateSettings { agencyName: string; subtitle: string; versionLabel: string; defaultFooterNote: string }
 

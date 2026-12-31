@@ -74,9 +74,9 @@ function LookMenu() {
 }
 
 /**
- * Barra condivisa fissa in cima (D1):
- * - Riga 1 (sempre visibile, ~48-52 px): menu mobile, breadcrumb compatti + titolo pagina (`<h1>` + ⓘ), ricerca compatta e comandi globali.
- * - Riga 2 (condizionale, ~36-40 px): compare solo quando la pagina ha schede, sottotitolo operativo o azioni di testata.
+ * Barra condivisa fissa in cima con altezza costante su tutte le pagine (adattata alla vista più congestionata, in `rem`):
+ * - Riga 1 (`h-[3.5rem]`): menu mobile, breadcrumb compatti + titolo pagina (`<h1>` + ⓘ), ricerca e comandi globali.
+ * - Riga 2 (`h-[2.75rem]`): sempre presente (nessun salto verticale tra pagine), scorrevole in orizzontale se serve, mai a capo.
  */
 export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: string; role: string }; onMenu: () => void; onSearch: () => void; onLogout: () => void }) {
   const slots = useTopBar();
@@ -85,17 +85,16 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
   const hasActions = useSlotHasContent(slots?.actions ?? null);
   const hasSubtitle = useSlotHasContent(slots?.subtitle ?? null);
   const hasCrumb = useSlotHasContent(slots?.breadcrumb ?? null);
-  const hasRow2 = hasTabs || hasActions || hasSubtitle;
 
   const square = 'md:hidden p-1.5 rounded border border-field cursor-pointer shrink-0';
   return (
     <header ref={slots?.setHeaderEl} className="app-topbar sticky top-0 z-30 bg-white border-b border-line shadow-[0_1px_0_0_var(--color-line)]">
-      {/* Riga 1: navigazione/titolo a sinistra + ricerca e menu globali a destra */}
-      <div className="px-2 md:px-4 py-1.5 flex items-center gap-1 md:gap-2 min-h-[48px]">
+      {/* Riga 1: altezza fissa per evitare salti con o senza breadcrumb */}
+      <div className="px-2 md:px-4 h-[3.5rem] flex items-center gap-1 md:gap-2 min-w-0">
         <button type="button" onClick={onMenu} className={square} aria-label={tr('Apri menu')}><MenuIcon className="w-4 h-4" aria-hidden="true" /></button>
 
-        <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-          <div ref={slots?.setBreadcrumb} className={hasCrumb ? 'min-w-0 flex items-center' : 'hidden'} />
+        <div className="flex-1 min-w-0 flex flex-col justify-center">
+          <div ref={slots?.setBreadcrumb} className={hasCrumb ? 'min-w-0 flex items-center leading-none' : 'hidden'} />
           <div ref={slots?.setTitle} className="min-w-0 flex items-center gap-1.5" />
         </div>
 
@@ -105,7 +104,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           aria-label={tr('Cerca')}
           aria-haspopup="dialog"
           aria-keyshortcuts="Control+K"
-          className="max-md:hidden w-40 lg:w-44 xl:w-60 shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
+          className="max-md:hidden w-40 lg:w-44 xl:w-56 shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0 text-left truncate">{tr('Cerca…')}</span>
@@ -134,7 +133,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           </button>
           <LookMenu />
           <AlertsMenu />
-          <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4" aria-hidden="true" /> <span className="max-xl:hidden max-w-36 truncate">{user.name}</span></>}>
+          <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="max-xl:hidden max-w-28 2xl:max-w-36 truncate">{user.name}</span></>}>
             <div className="px-3 py-2 mb-1 border-b border-line text-xs">
               <div className="font-medium text-slate-900 truncate">{user.name}</div>
               {user.role !== user.name && <div className="text-muted truncate">{user.role}</div>}
@@ -161,13 +160,13 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
         </div>
       </div>
 
-      {/* Riga 2 condizionale: compare solo se ci sono schede, sottotitolo operativo o azioni della pagina */}
-      <div className={hasRow2 ? 'px-3 md:px-4 border-t border-line flex flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:scrollbar-none items-center justify-between gap-x-3 gap-y-1 min-h-[36px] bg-white' : 'hidden'}>
-        <div className="flex flex-wrap max-md:flex-nowrap items-center gap-x-3 gap-y-1 min-w-0 md:flex-1 max-md:shrink-0">
-          <div ref={slots?.setTabs} className={hasTabs ? 'min-w-0 max-w-full flex items-center' : 'hidden'} />
-          <div ref={slots?.setSubtitle} className={hasSubtitle ? 'min-w-0 text-xs text-muted py-1 max-md:whitespace-nowrap' : 'hidden'} />
+      {/* Riga 2: sempre presente ad altezza fissa per azzerare il salto tra pagine con e senza schede/azioni */}
+      <div className="px-2 md:px-4 h-[2.75rem] border-t border-line flex flex-nowrap items-center justify-between gap-2 overflow-x-auto scrollbar-none bg-white">
+        <div className={`flex flex-nowrap items-center gap-2.5 min-w-0 ${hasTabs ? 'shrink-0' : 'flex-1'}`}>
+          <div ref={slots?.setTabs} className={hasTabs ? 'min-w-0 flex items-center shrink-0' : 'hidden'} />
+          <div ref={slots?.setSubtitle} className={hasSubtitle ? 'min-w-0 text-xs text-muted whitespace-nowrap truncate' : 'hidden'} />
         </div>
-        <div ref={slots?.setActions} className={hasActions ? 'flex flex-wrap max-md:flex-nowrap items-center gap-1.5 py-1 shrink-0' : 'hidden'} />
+        <div ref={slots?.setActions} className={hasActions ? 'flex flex-nowrap items-center gap-1.5 shrink-0' : 'hidden'} />
       </div>
     </header>
   );

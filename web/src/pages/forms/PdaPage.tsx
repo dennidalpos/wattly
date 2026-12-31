@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
-import { api, ApiError, baseHeaders, request, saveAs } from '../api/client';
-import { AgentWarningsBanner } from '../components/records/AgentWarningsBanner';
-import { Breadcrumbs } from '../components/layout/Breadcrumbs';
-import { SupplierLogo } from '../components/suppliers/SupplierLogo';
-import { FilePreview } from '../components/files/FilePreview';
-import { useConfirmMissing } from '../components/records/useConfirmMissing';
-import { affiliationName, type Affiliation } from '../lib/affiliations';
-import { EXAMPLE } from '../lib/examples';
-import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../components/ui';
+import { api, ApiError, baseHeaders, request, saveAs } from '../../api/client';
+import { AgentWarningsBanner } from '../../components/records/AgentWarningsBanner';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
+import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
+import { FilePreview } from '../../components/files/FilePreview';
+import { useConfirmMissing } from '../../components/records/useConfirmMissing';
+import { affiliationName, type Affiliation } from '../../lib/affiliations';
+import { EXAMPLE } from '../../lib/examples';
+import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
-import { lang, tr } from '../i18n';
+import { lang, tr } from '../../i18n';
 
 interface PdaTemplateMeta {
   id: string;
@@ -309,6 +309,7 @@ export function PdaPage() {
   return (
     <div className="space-y-5">
       <Breadcrumbs
+        onlyExplicit
         currentLabel={tr('Compila PDA')}
         fallbackBack={ctx ? { path: `/clienti/${ctx.client.id}/pratiche`, label: ctx.client.displayName } : null}
       />
@@ -319,7 +320,7 @@ export function PdaPage() {
           <Link to={blockError.link} className="font-semibold underline tap-link">{tr('Completa il profilo')}</Link>
         </Notice>
       )}
-      {err && <div className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{err}</div>}
+      {err && <Notice tone="error">{err}</Notice>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Cliente */}

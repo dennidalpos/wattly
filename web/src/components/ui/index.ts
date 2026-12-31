@@ -5,7 +5,7 @@ export { InfoTip } from './InfoTip';
 export { Menu, MenuItem, menuItemClass } from './Menu';
 export { Checkbox, Field, Input, Select, Textarea, fieldErrorClass, inputClass } from './Field';
 export { ToastProvider, useToast } from './Toast';
-export { EmptyState, LoadError, Notice, type NoticeTone, PageSkeleton, Skeleton } from './Feedback';
+export { CollapsibleNotice, EmptyState, LoadError, Notice, type NoticeTone, PageSkeleton, Skeleton } from './Feedback';
 export { DateText } from './DateText';
 export { DataTable, useDataTable, type DataColumn, type DataTableState, type DataTableSelection } from './DataTable';
 export { TableExport } from './TableExport';

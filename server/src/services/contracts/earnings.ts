@@ -19,15 +19,15 @@ import { HttpError } from '../../middleware/auth.js';
 import { dayOrNull } from '../documents/form-dates.js';
 import { commissionRows } from './commissions.js';
 
-export const EARNINGS_DOC_TYPES = ['FATTURA', 'NOTA_CREDITO', 'RICEVUTA', 'CEDOLINO', 'STORNO', 'ALTRO'] as const;
+const EARNINGS_DOC_TYPES = ['FATTURA', 'NOTA_CREDITO', 'RICEVUTA', 'CEDOLINO', 'STORNO', 'ALTRO'] as const;
 export type EarningsDocType = (typeof EARNINGS_DOC_TYPES)[number];
 
-export const EARNINGS_STATUSES = ['PROPOSTA', 'EMESSA', 'INCASSATA', 'STORNO'] as const;
+const EARNINGS_STATUSES = ['PROPOSTA', 'EMESSA', 'INCASSATA', 'STORNO'] as const;
 export type EarningsStatus = (typeof EARNINGS_STATUSES)[number];
 
-export const EARNINGS_DISCLAIMER = 'Wattly registra i tuoi compensi senza calcolare tasse o contributi e non sostituisce il commercialista.';
+const EARNINGS_DISCLAIMER = 'Wattly registra i tuoi compensi senza calcolare tasse o contributi e non sostituisce il commercialista.';
 
-export const ENASARCO_2026_THRESHOLDS = {
+const ENASARCO_2026_THRESHOLDS = {
   year: 2026,
   multiMandate: { max: 30478, min: 515 },
   singleMandate: { max: 45717, min: 1026 }
@@ -207,7 +207,7 @@ export function quarterOfDate(dateStr: string | null | undefined): 1 | 2 | 3 | 4
   return (Math.floor((month - 1) / 3) + 1) as 1 | 2 | 3 | 4;
 }
 
-export function quarterRange(year: number, quarter: number): { from: string; to: string; paymentDueDefault: string } {
+function quarterRange(year: number, quarter: number): { from: string; to: string; paymentDueDefault: string } {
   if (quarter === 1) return { from: `${year}-01-01`, to: `${year}-03-31`, paymentDueDefault: `${year}-04-30` };
   if (quarter === 2) return { from: `${year}-04-01`, to: `${year}-06-30`, paymentDueDefault: `${year}-07-31` };
   if (quarter === 3) return { from: `${year}-07-01`, to: `${year}-09-30`, paymentDueDefault: `${year}-10-31` };
@@ -414,7 +414,7 @@ function originLabelMap(userId: number): Map<string, string> {
 }
 
 /** Proposte ricavate da commissionRows(userId) senza modificare commissionRows. */
-export function computeEarningsProposals(userId: number, year: number): EarningsProposalDto[] {
+function computeEarningsProposals(userId: number, year: number): EarningsProposalDto[] {
   const existingKeys = new Set(
     (sqlite
       .prepare('SELECT source_key FROM earnings_entries WHERE user_id = ? AND source_key IS NOT NULL')

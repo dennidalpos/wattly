@@ -271,3 +271,59 @@ test('tutti i 15 campioni colore in ui-prefs.ts garantiscono spunta bianca >= 4.
     assert.ok(ratio >= 4.5, `Swatch ${name} (${swatch}): contrasto con bianco ${ratio.toFixed(2)} < 4.5`);
   }
 });
+
+test('toni semantici, profili modulo, tab inattiva e bordo campo rispettano AA e AAA in tutti i 6 temi', () => {
+  for (const col of ['amber', 'rose', 'emerald'] as const) {
+    for (const shade of ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950']) {
+      if (themeRootVars[`--wl-${col}-${shade}`]) rootVars[`--color-${col}-${shade}`] = `var(--wl-${col}-${shade})`;
+    }
+  }
+  const checks: Array<[string, string, string, boolean?]> = [
+    ['amber-900 on amber-50 (warning)', '--color-amber-900', '--color-amber-50'],
+    ['amber-800 on amber-100 (badge)', '--color-amber-800', '--color-amber-100'],
+    ['amber-700 on amber-50 (icon)', '--color-amber-700', '--color-amber-50'],
+    ['rose-800 on rose-50 (error)', '--color-rose-800', '--color-rose-50'],
+    ['rose-800 on rose-100 (badge)', '--color-rose-800', '--color-rose-100'],
+    ['rose-700 on surface', '--color-rose-700', '--color-surface'],
+    ['emerald-900 on emerald-50 (success)', '--color-emerald-900', '--color-emerald-50'],
+    ['emerald-800 on emerald-100 (badge)', '--color-emerald-800', '--color-emerald-100'],
+    ['emerald-700 on surface', '--color-emerald-700', '--color-surface'],
+    ['slate-700 on surface (tab inactive)', '--color-slate-700', '--color-surface'],
+    ['muted on surface', '--color-muted', '--color-surface'],
+    ['muted on head', '--color-muted', '--color-head'],
+    ['field border on surface', '--color-field', '--color-surface', true],
+    ['privati on privati-soft', '--color-privati', '--color-privati-soft'],
+    ['aziende on aziende-soft', '--color-aziende', '--color-aziende-soft'],
+    ['condomini on condomini-soft', '--color-condomini', '--color-condomini-soft']
+  ];
+  const failures: string[] = [];
+  for (const theme of ['light', 'warm', 'dark', 'graphite', 'oled', 'contrast'] as const) {
+    const v = computeVars(theme, 'sky');
+    for (const [label, fg, bg, isUi] of checks) {
+      const minRatio = isUi ? 3.0 : theme === 'contrast' ? 7.0 : 4.5;
+      const ratio = contrast(resolveColor(v[fg], v), resolveColor(v[bg], v));
+      if (ratio < minRatio) failures.push(`${theme}: ${label} = ${ratio.toFixed(2)} (< ${minRatio})`);
+    }
+  }
+  assert.deepEqual(failures, [], `Contrasti semantici insufficienti:\n${failures.join('\n')}`);
+});
+
+test('nessun file TSX usa classi di sfondo/bordo non compatibili con il tema scuro', () => {
+  const webSrc = path.join(ROOT, 'web', 'src');
+  const forbidden = ['bg-brand-soft', 'bg-teal-50', 'bg-white/90', 'backdrop:bg-slate-900/'];
+  const hits: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.tsx')) {
+        const text = fs.readFileSync(full, 'utf8');
+        for (const tok of forbidden) {
+          if (text.includes(tok)) hits.push(`${path.relative(ROOT, full)}: ${tok}`);
+        }
+      }
+    }
+  };
+  walk(webSrc);
+  assert.deepEqual(hits, [], `Classi vietate trovate:\n${hits.join('\n')}`);
+});

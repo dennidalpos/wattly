@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
-import { api } from '../api/client';
-import { RuleChecklistPanel, type RuleReport } from '../components/suppliers/RuleChecklistPanel';
-import { ComuneAutocomplete } from '../components/address/ComuneAutocomplete';
-import { Notice, Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Input, LoadError, PageSkeleton, Select } from '../components/ui';
-import { Breadcrumbs } from '../components/layout/Breadcrumbs';
-import { useFromHere } from '../context/NavigationTrailContext';
-import { affiliationName, hasDifferences, rulesOfText, type RulesOf, type SupplierAffiliation } from '../lib/affiliations';
-import { fmtDate } from '../lib/format';
-import { useLatest } from '../lib/useLatest';
-import { tr } from '../i18n';
+import { api } from '../../api/client';
+import { RuleChecklistPanel, type RuleReport } from '../../components/suppliers/RuleChecklistPanel';
+import { ComuneAutocomplete } from '../../components/address/ComuneAutocomplete';
+import { Notice, Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Input, LoadError, PageSkeleton, Select } from '../../components/ui';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
+import { useFromHere } from '../../context/NavigationTrailContext';
+import { affiliationName, hasDifferences, rulesOfText, type RulesOf, type SupplierAffiliation } from '../../lib/affiliations';
+import { fmtDate } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
+import { tr } from '../../i18n';
 
 interface SupplierOpt { id: number; slug: string; name: string; rules: object; territorialSources: Array<{ file: string; date: string }>; affiliations: SupplierAffiliation[]; stats: { total: number } }
 
@@ -123,6 +123,7 @@ export function FeasibilityPage() {
   return (
     <div className="space-y-4">
       <Breadcrumbs
+        onlyExplicit
         currentLabel={tr('Verifica regole')}
         fallbackBack={queryClient ? { path: `/clienti/${queryClient.id}/pratiche`, label: queryClient.displayName } : null}
       />

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
-/** Riga di linguette: su schermi stretti scorre di lato e porta in vista quella aperta. */
-export function TabBar({ className = '', children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+/** Riga di tab come etichette contornate: su schermi stretti scorre di lato e porta in vista quella aperta. */
+export function TabBar({ variant = 'inline', className = '', children, ...rest }: React.HTMLAttributes<HTMLDivElement> & { variant?: 'topbar' | 'inline' }) {
   const bar = useRef<HTMLDivElement>(null);
   const shown = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -19,12 +19,15 @@ export function TabBar({ className = '', children, ...rest }: React.HTMLAttribut
     const b = box.getBoundingClientRect();
     if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
   });
-  return <div ref={bar} className={`flex gap-1 border-b border-line overflow-x-auto overflow-y-hidden scrollbar-none lg:flex-wrap lg:overflow-visible ${className}`} {...rest}>{children}</div>;
+  const layout = variant === 'topbar'
+    ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-none'
+    : 'flex items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-none sm:flex-wrap sm:overflow-visible';
+  return <div ref={bar} className={`${layout} ${className}`} {...rest}>{children}</div>;
 }
 
-/** Linguetta, pulsante o link: quella aperta ha la riga del colore principale sotto. */
+/** Etichetta-pulsante di una tab: contornata quando inattiva, evidenziata col colore principale quando aperta. */
 export function tabClass(active: boolean): string {
-  return `px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 border-b-2 -mb-px transition-colors cursor-pointer focus-ring-inset ${active ? 'border-brand text-brand-strong' : 'border-transparent text-muted hover:text-slate-900'}`;
+  return `inline-flex items-center gap-1.5 px-2.5 py-1 max-md:py-1.5 rounded-md border text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-ring ${active ? 'bg-sky-100 border-brand text-brand-strong font-semibold shadow-xs' : 'bg-white border-field text-slate-700 font-medium hover:bg-slate-100 hover:text-slate-900'}`;
 }
 
 /** Scelta tra pochi gruppi di un elenco (es. periodi, stati), con il conteggio accanto. */

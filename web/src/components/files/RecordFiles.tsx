@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import { tr } from '../../i18n';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { FilePreview, isPdfName } from './FilePreview';
-import { Button, IconButton, Input, Select, SidePanel, useToast } from '../ui';
+import { Button, IconButton, InfoTip, Input, Select, SidePanel, useToast } from '../ui';
 import { useDownload } from './useDownload';
 
 type RecordOwner = 'mandate' | 'agency' | 'supplier';
@@ -107,7 +107,11 @@ export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }
   return (
     <div className="rounded-md border border-line bg-head p-3 text-xs space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
+        <span className="font-semibold text-slate-700 inline-flex items-center gap-1">
+          <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+          {title}
+          <InfoTip about={title}>{tr('Se indichi la scadenza, il documento compare in Oggi e in Scadenze.')}</InfoTip>
+        </span>
         {canEdit && (
           <>
             <Button disabled={busy} onClick={() => input.current?.click()} size="xs"><Upload className="w-3.5 h-3.5" aria-hidden="true" /> {busy ? tr('Caricamento…') : tr('Carica')}</Button>
@@ -119,7 +123,6 @@ export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }
       {error ? <p role="alert" className="text-rose-700">{error}</p> : files && (files.length === 0
         ? <p className="text-muted">{tr('Nessun file.')}</p>
         : <ul className="space-y-1">{files.map((f) => <FileRow key={f.id} file={f} onSelectFile={setPreview} canEdit={canEdit} onChanged={load} />)}</ul>)}
-      <p className="text-muted">{tr('Se indichi la scadenza, il documento compare in Oggi e in Scadenze.')}</p>
       {preview && (
         <FilePreview
           name={preview.originalName}

@@ -1,4 +1,4 @@
-// Validatori condivisi (client + server) coerenti con backup-v2.0 e normative Italia ARERA/SII
+// Validatori condivisi (client + server) coerenti con normative Italia ARERA/SII
 // Nessun import esterno: importabile direttamente anche da Node nei test E2E.
 
 /** Principali prefissi ARERA del codice POD (prime 3 cifre dopo "IT"). */
@@ -55,8 +55,7 @@ const CF_EVEN: Record<string, number> = {
 
 const CF_MONTHS_LIST = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'M', 'P', 'R', 'S', 'T'];
 const CF_MONTHS_MAP: Record<string, number> = { A: 1, B: 2, C: 3, D: 4, E: 5, H: 6, L: 7, M: 8, P: 9, R: 10, S: 11, T: 12 };
-const OMO_MAP: Record<string, string> = { L: '0', M: '1', N: '2', P: '3', Q: '4', R: 5 as unknown as string, S: '6', T: '7', U: '8', V: '9' };
-OMO_MAP['R'] = '5';
+const OMO_MAP: Record<string, string> = { L: '0', M: '1', N: '2', P: '3', Q: '4', R: '5', S: '6', T: '7', U: '8', V: '9' };
 
 export function normIt(s: string): string {
   return String(s || '')
@@ -465,7 +464,7 @@ export function validateATECO(v?: string | null): boolean {
 }
 
 /** Prefissi CAP ufficiali (prime 2 cifre) per tutte le 107 province italiane. */
-export const PROV_CAP_PREFIXES: Record<string, readonly string[]> = {
+const PROV_CAP_PREFIXES: Record<string, readonly string[]> = {
   RM: ['00'], VT: ['01'], RI: ['02'], FR: ['03'], LT: ['04'], TR: ['05'], PG: ['06'],
   SS: ['07', '08'], NU: ['08', '09'], CA: ['09'], OR: ['09'], SU: ['09'],
   TO: ['10'], AO: ['11'], CN: ['12', '18'], VC: ['13'], BI: ['13'], AT: ['14'], AL: ['15'],

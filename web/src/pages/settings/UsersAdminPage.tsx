@@ -1,18 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { KeyRound, MoreHorizontal, Pencil, Plus, Power, Shield, Trash2, UserPlus, X } from 'lucide-react';
-import { api, ApiError, can, type Permission, fieldErrorOf } from '../api/client';
-import { useAuth } from '../context/AuthContext';
-import { fmtDateTime } from '../context/PortalContext';
-import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Menu, MenuItem, Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, useUnsavedChanges, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { countClients, countContracts, countMandates } from '../lib/format';
-import { useFreshData } from '../lib/useFreshData';
-import { usePortal } from '../context/PortalContext';
-import { tr } from '../i18n';
-import { channelLabel } from '../components/records/StatusBadge';
-import { AgentProfileFields, profileApiToForm, profileFormToApi, type AgentProfileFormValue } from '../components/records/AgentProfileFields';
+import { api, ApiError, can, type Permission, fieldErrorOf } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { fmtDateTime } from '../../context/PortalContext';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { Menu, MenuItem, Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, useUnsavedChanges, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../../components/ui';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { countClients, countContracts, countMandates } from '../../lib/format';
+import { useFreshData } from '../../lib/useFreshData';
+import { usePortal } from '../../context/PortalContext';
+import { tr } from '../../i18n';
+import { channelLabel } from '../../components/records/StatusBadge';
+import { AgentProfileFields, profileApiToForm, profileFormToApi, type AgentProfileFormValue } from '../../components/records/AgentProfileFields';
 
 /**
  * Utenti, ruoli e permessi (Fase 32).
@@ -477,7 +477,7 @@ export function UsersAdminPage() {
     <div className="space-y-5">
       {/* Resta in vista scorrendo: contiene la password provvisoria da comunicare */}
       {(msg || err) && (
-        <Notice role="status" tone={err ? 'error' : 'success'} className="sticky z-20 shadow-sm flex items-start gap-3" style={{ top: 'calc(var(--topbar-h, 52px) + 0.5rem)' }}>
+        <Notice role="status" tone={err ? 'error' : 'success'} className="sticky z-20 shadow-sm flex items-start gap-3" style={{ top: 'calc(var(--topbar-h, 102px) + 0.5rem)' }}>
           <span className="flex-1 select-all">{err || msg}</span>
           {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/utenti?da=${orphanOf}#passaggio`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>

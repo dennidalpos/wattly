@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Link2, RefreshCw, RotateCcw, Unlink } from 'lucide-react';
-import { api, can } from '../api/client';
-import { ListActions } from '../components/records/ListActions';
-import { ReversalNotice } from '../components/records/ReversalNotice';
-import { useRememberedFilter } from '../context/PreferencesContext';
-import { channelLabel, CONTRACT_STATUSES, isNoMandate, operationLabel, PRICE_TYPES, statusLabel } from '../components/records/StatusBadge';
-import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { HubHeader } from '../components/layout/TabHub';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { useAuth } from '../context/AuthContext';
-import { useAgentView } from '../context/AgentViewContext';
-import { Button, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
-import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
-import { NewContractButton } from './contracts/NewContractDialog';
-import { countContracts } from '../lib/format';
-import { hasSource, sourceFilter } from '../lib/contract-source';
-import { useLatest } from '../lib/useLatest';
-import { usePortal } from '../context/PortalContext';
-import { tr } from '../i18n';
+import { api, can } from '../../api/client';
+import { ListActions } from '../../components/records/ListActions';
+import { ReversalNotice } from '../../components/records/ReversalNotice';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { channelLabel, CONTRACT_STATUSES, isNoMandate, operationLabel, PRICE_TYPES, statusLabel } from '../../components/records/StatusBadge';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { HubHeader } from '../../components/layout/TabHub';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
+import { Button, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../../components/ui';
+import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './shared';
+import { NewContractButton } from './NewContractDialog';
+import { countContracts } from '../../lib/format';
+import { hasSource, sourceFilter } from '../../lib/contract-source';
+import { useLatest } from '../../lib/useLatest';
+import { usePortal } from '../../context/PortalContext';
+import { tr } from '../../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
 

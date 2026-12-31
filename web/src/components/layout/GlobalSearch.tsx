@@ -103,7 +103,7 @@ export function GlobalSearch({ menu, pages, onClose }: { menu: PageLink[]; pages
 
   let n = -1;
   return (
-    <Dialog onClose={onClose} aria-label={tr('Cerca nel gestionale')} className="mx-auto mt-[8dvh] w-[calc(100%-2rem)] max-w-xl max-h-[80dvh] rounded-lg bg-white text-slate-900 shadow-2xl backdrop:bg-slate-900/40">
+    <Dialog onClose={onClose} aria-label={tr('Cerca nel gestionale')} className="mx-auto mt-[8dvh] w-[calc(100%-2rem)] max-w-xl max-h-[80dvh] rounded-lg bg-white text-slate-900 shadow-2xl backdrop:bg-black/45">
       <div className="flex max-h-[80dvh] flex-col">
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <Search className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />

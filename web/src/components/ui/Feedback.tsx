@@ -73,3 +73,35 @@ export function Notice({ tone = 'info', title, children, className = '', role = 
     </div>
   );
 }
+
+/** Avviso richiudibile dentro la pagina: condivide colori e icone con `Notice`, corpo sempre leggibile su superficie del tema. */
+export function CollapsibleNotice({
+  tone = 'warning',
+  summary,
+  children,
+  className = '',
+  bodyClassName = '',
+  open,
+  role
+}: {
+  tone?: NoticeTone;
+  summary: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+  open?: boolean;
+  role?: React.AriaRole;
+}) {
+  const { cls, icon: Icon } = NOTICE[tone];
+  return (
+    <details open={open} role={role} className={`rounded-md border text-xs ${cls} ${className}`}>
+      <summary className="cursor-pointer flex items-center gap-1.5 px-3 py-2 font-semibold select-none">
+        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">{summary}</span>
+      </summary>
+      <div className={`border-t border-line bg-white text-slate-800 rounded-b-md ${bodyClassName}`}>
+        {children}
+      </div>
+    </details>
+  );
+}

@@ -25,7 +25,7 @@ const PLACEHOLDER_BY_CATEGORY: Record<string, string> = {
   MODULO_IVA_ACCISE: tr('Agevolata 10%')
 };
 
-export function customLabelPlaceholder(category: string): string {
+function customLabelPlaceholder(category: string): string {
   return PLACEHOLDER_BY_CATEGORY[category] ?? tr('Es. descrizione breve');
 }
 

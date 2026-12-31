@@ -50,7 +50,7 @@ export function ImportStatusPage() {
       <Breadcrumbs fallbackBack={{ path: backTo, label: backLabel }} currentLabel={tr('Aggiorna da file')} />
       <PageHeader
         title={tr('Aggiorna da file')}
-        subtitle={hasPortals ? tr('Carica l\'Excel o il CSV scaricato a mano dal portale quando il modulo non c\'è o non funziona.') : tr('Carica un Excel o un CSV per aggiornare gli stati e i dati delle pratiche già presenti.')}
+        info={hasPortals ? tr('Carica l\'Excel o il CSV scaricato a mano dal portale quando il modulo non c\'è o non funziona.') : tr('Carica un Excel o un CSV per aggiornare gli stati e i dati delle pratiche già presenti.')}
       />
       {resumeErr && <Notice tone="error">{resumeErr}</Notice>}
       {resumed && <SummaryBox summary={resumed} final />}

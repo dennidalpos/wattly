@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { StepBar, type Step } from '../../components/steps/StepBar';
 import { HubTabs, TabHub, type HubTab } from '../../components/layout/TabHub';
-import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { LoadError } from '../../components/ui';
 import { isWebAddress } from '@shared/validators';
 import { MandateDataProvider, useMandateData } from './data';
@@ -68,12 +67,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   };
   const todo = steps.find((s) => s.state === 'todo');
   if (loading || !todo) {
-    return (
-      <>
-        <HubTabs title={title} tabs={tabs} />
-        {INTRO[pathname] && <p className="max-w-3xl text-xs text-muted">{INTRO[pathname]}</p>}
-      </>
-    );
+    return <HubTabs title={title} tabs={tabs} />;
   }
   // Sulla pagina del passo da fare il pulsante è già lì
   const next = { text: NEXT[todo.key].text, cta: todo.to === pathname ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to };
@@ -84,7 +78,6 @@ export function MandatesHub({ base, title, tabs }: { base: string; title: string
   return (
     <MandateDataProvider>
       <div className="space-y-3">
-        <Breadcrumbs currentLabel={title} />
         <TabHub base={base} title={title} tabs={tabs} nav={<MandateSteps title={title} tabs={tabs} />} />
       </div>
     </MandateDataProvider>

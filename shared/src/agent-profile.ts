@@ -40,7 +40,7 @@ export const WORK_METHOD_LABELS: Record<WorkMethod, string> = {
   A_DISTANZA: 'A distanza'
 };
 
-export const PROFILE_FIELD_LABELS: Record<string, string> = {
+const PROFILE_FIELD_LABELS: Record<string, string> = {
   agentFigure: 'Inquadramento',
   subjectType: 'Forma del soggetto',
   nome: 'Nome',
@@ -145,7 +145,7 @@ export function parseWorkMethods(jsonOrList: unknown): WorkMethod[] {
   return [...new Set(raw.map((x) => String(x)).filter((x): x is WorkMethod => allowed.has(x)))];
 }
 
-export function isAgentFigure(v: unknown): v is AgentFigure {
+function isAgentFigure(v: unknown): v is AgentFigure {
   return typeof v === 'string' && (AGENT_FIGURES as readonly string[]).includes(v);
 }
 

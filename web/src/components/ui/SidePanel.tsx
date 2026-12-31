@@ -29,7 +29,7 @@ export function SidePanel({
   const titleId = useId();
   if (!open) return null;
   return (
-    <Dialog onClose={onClose} aria-labelledby={titleId} className={`ml-auto w-full ${width} h-dvh max-h-none bg-white text-slate-900 shadow-2xl backdrop:bg-slate-900/30`}>
+    <Dialog onClose={onClose} aria-labelledby={titleId} className={`ml-auto w-full ${width} h-dvh max-h-none bg-white text-slate-900 shadow-2xl backdrop:bg-black/35`}>
       <div className="h-full flex flex-col">
         <div className="flex items-start gap-3 px-5 py-4 border-b border-line">
           <div className="flex-1 min-w-0">

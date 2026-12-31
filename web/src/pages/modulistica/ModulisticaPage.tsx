@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, ExternalLink, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { api, can } from '../api/client';
-import { useRememberedFilter } from '../context/PreferencesContext';
-import { useAuth } from '../context/AuthContext';
-import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { CATEGORIES, DocumentCell, HistoryReason, OfferStatus, type ModulisticaItem, type ModulisticaResponse, type SupplierOption } from './modulistica/shared';
-import { HubHeader } from '../components/layout/TabHub';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { FilePreview } from '../components/files/FilePreview';
-import { OriginTag } from '../context/ScopeContext';
-import { SupplierLogo } from '../components/suppliers/SupplierLogo';
-import { Button, buttonClass, choiceClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
-import { fmtDateTime, fmtDayOf } from '../lib/format';
-import { runEach } from '../lib/bulk';
-import { useDownload } from '../components/files/useDownload';
-import { usePortal } from '../context/PortalContext';
+import { api, can } from '../../api/client';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { useAuth } from '../../context/AuthContext';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { CATEGORIES, DocumentCell, HistoryReason, OfferStatus, type ModulisticaItem, type ModulisticaResponse, type SupplierOption } from './shared';
+import { HubHeader } from '../../components/layout/TabHub';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { FilePreview } from '../../components/files/FilePreview';
+import { OriginTag } from '../../context/ScopeContext';
+import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
+import { Button, buttonClass, choiceClass, DataTable, DateText, EmptyState, Field, FilterBar, InfoTip, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../../components/ui';
+import { fmtDateTime, fmtDayOf } from '../../lib/format';
+import { runEach } from '../../lib/bulk';
+import { useDownload } from '../../components/files/useDownload';
+import { usePortal } from '../../context/PortalContext';
 import { localDay } from '@shared/local-day';
-import { tr } from '../i18n';
+import { tr } from '../../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
 
@@ -266,7 +266,7 @@ export function ModulisticaPage() {
             {h ? tr('Storico') : tr('Disponibili')}{loaded && <span className="tabular-nums">{' '}{h ? loaded.data.counts.history : loaded.data.counts.available}</span>}
           </Link>
         ))}
-        {history && <p className="basis-full text-xs text-muted">{tr('CTE scadute e documenti ritirati dal fornitore: si aprono e si scaricano, ma non si usano più altrove.')}</p>}
+        {history && <InfoTip about={tr('Storico')}>{tr('CTE scadute e documenti ritirati dal fornitore: si aprono e si scaricano, ma non si usano più altrove.')}</InfoTip>}
       </nav>
 
       {!history && data && data.summary.total > 0 && (

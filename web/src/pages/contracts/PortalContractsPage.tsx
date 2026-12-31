@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
-import { api, can } from '../api/client';
-import { HubHeader } from '../components/layout/TabHub';
-import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Button, buttonClass, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../components/ui';
-import { useRememberedFilter } from '../context/PreferencesContext';
-import { PortalEmptyHint } from '../components/suppliers/PortalEmptyHint';
-import { statusLabel } from '../components/records/StatusBadge';
+import { api, can } from '../../api/client';
+import { HubHeader } from '../../components/layout/TabHub';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { Button, buttonClass, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../../components/ui';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
+import { statusLabel } from '../../components/records/StatusBadge';
 
 type PortalCol = 'cliente' | 'agenzia' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
-import { useAuth } from '../context/AuthContext';
-import { useAgentView } from '../context/AgentViewContext';
-import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
-import { fmtDayOf } from '../lib/format';
-import { ReversalNotice } from '../components/records/ReversalNotice';
-import { tr } from '../i18n';
-import { portalGroup } from '../../../shared/src/portal-rows';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
+import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../../context/PortalContext';
+import { fmtDayOf } from '../../lib/format';
+import { ReversalNotice } from '../../components/records/ReversalNotice';
+import { tr } from '../../i18n';
+import { portalGroup } from '../../../../shared/src/portal-rows';
 
 interface Row {
   id: number;
@@ -263,7 +263,7 @@ export function PortalContractsPage() {
         </div>
       )}
 
-      {group === 'gestire' && <p className="text-xs text-muted">{tr('Le stesse di Oggi: KO e storni senza pratica, con contratto degli ultimi 120 giorni o cambiati negli ultimi 7. Gli altri sono in «KO» e «Storni».')}</p>}
+      {group === 'gestire' && <p className="text-xs text-muted">{tr('Solo KO e storni senza pratica (ultimi 120 gg o aggiornati negli ultimi 7 gg).')}</p>}
       {!['storno', 'gestire'].includes(group) && <ReversalNotice onOpen={() => setGroup('storno')} />}
 
       {!error && <NotSetUpNotice portals={notSetUp} />}

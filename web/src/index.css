@@ -15,6 +15,8 @@
   --color-privati-soft: #e0f2fe;
   --color-aziende: #9a3412;
   --color-aziende-soft: #ffedd5;
+  --color-condomini: #115e59;
+  --color-condomini-soft: #ccfbf1;
   --logo-paper: #ffffff; /* fondo dei loghi dei fornitori, chiaro in ogni tema: sono disegnati per la carta */
   --text-xs: 0.8125rem; /* 13 px: è il testo di base di tabelle, campi e pulsanti */
   --text-xs--line-height: calc(1.125 / 0.8125);
@@ -119,11 +121,11 @@ html[data-locked] body > :not([data-lock-view]), html[data-locked] body > :not([
   overscroll-behavior: contain;
 }
 
-/* Altezza dinamica della TopBar fissa (aggiornata via ResizeObserver da TopBarContext). */
-:root { --topbar-h: 52px; }
-html { scroll-padding-top: calc(var(--topbar-h, 52px) + 0.5rem); }
-.top-under-bar { top: var(--topbar-h, 52px); }
-.scroll-mt-bar { scroll-margin-top: calc(var(--topbar-h, 52px) + 1rem); }
+/* Altezza fissa della TopBar (aggiornata via ResizeObserver da TopBarContext per seguire data-text e zoom). */
+:root { --topbar-h: 102px; }
+html { scroll-padding-top: calc(var(--topbar-h, 102px) + 0.5rem); }
+.top-under-bar { top: var(--topbar-h, 102px); }
+.scroll-mt-bar { scroll-margin-top: calc(var(--topbar-h, 102px) + 1rem); }
 
 /* Mappa: il colore dice il tipo di cliente (come nei moduli), il riempimento la precisione: pieno = civico, chiaro = via, vuoto = comune.
    Le immagini della mappa sono sempre chiare. */

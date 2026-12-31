@@ -3,29 +3,29 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Copy, Download, FileSpreadsheet, FileText, FileUp, Plus, RotateCcw, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { missingIdentity } from '@shared/missing-data';
 import { validateCF, validateEmail, validatePhone, validatePIVA } from '@shared/validators';
-import { api, ApiError, can } from '../api/client';
-import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { ListActions } from '../components/records/ListActions';
-import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
-import { useRememberedFilter } from '../context/PreferencesContext';
-import { ClientTypeLabel } from '../components/records/StatusBadge';
-import { CommodityBadge } from '../components/records/CommodityBadge';
-import { MapButton } from '../components/address/AddressMap';
-import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
+import { api, ApiError, can } from '../../api/client';
+import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { ListActions } from '../../components/records/ListActions';
+import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { ClientTypeLabel } from '../../components/records/StatusBadge';
+import { CommodityBadge } from '../../components/records/CommodityBadge';
+import { MapButton } from '../../components/address/AddressMap';
+import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../../components/records/ContactLinks';
 import { callNumber } from '@shared/contact';
-import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { useAuth } from '../context/AuthContext';
-import { useAgentView } from '../context/AgentViewContext';
-import { useDownload } from '../components/files/useDownload';
-import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Menu, MenuItem, Select, SidePanel, TabBar, tabClass, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
-import { EXAMPLE } from '../lib/examples';
-import { countClients, countContracts, countSupplies } from '../lib/format';
-import { useLatest } from '../lib/useLatest';
-import { copyText } from '../lib/clipboard';
-import { runEach } from '../lib/bulk';
-import { HubHeader } from '../components/layout/TabHub';
-import { tr } from '../i18n';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
+import { useDownload } from '../../components/files/useDownload';
+import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Menu, MenuItem, Select, SidePanel, TabBar, tabClass, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../../components/ui';
+import { EXAMPLE } from '../../lib/examples';
+import { countClients, countContracts, countSupplies } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
+import { copyText } from '../../lib/clipboard';
+import { runEach } from '../../lib/bulk';
+import { HubHeader } from '../../components/layout/TabHub';
+import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
 interface ClientListRow {
@@ -427,10 +427,10 @@ export function ClientsPage() {
             role="tab"
             aria-selected={type === val}
             onClick={() => setType(val)}
-            className={`${tabClass(type === val)} inline-flex items-center gap-1.5`}
+            className={tabClass(type === val)}
           >
             {label}
-            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${type === val ? 'bg-brand-soft text-brand-strong' : 'bg-slate-100 text-slate-600'}`}>{n}</span>
+            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${type === val ? 'bg-white text-brand-strong border border-brand/30' : 'bg-slate-100 text-slate-700'}`}>{n}</span>
           </button>
         ))}
       </TabBar>

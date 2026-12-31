@@ -24,7 +24,7 @@ interface SupplierRef { id: number; slug: string }
  */
 export const MODULES_OF_AGENCIES = 'SELECT mp.module_id FROM portals mp JOIN agencies ma ON ma.portal_id = mp.id WHERE mp.module_id IS NOT NULL';
 /** Zone che valgono per tutti: scritte a mano o di un modulo senza agenzia. */
-export const GENERAL_ZONES = `agency_id IS NULL AND direct = 0 AND (module_id IS NULL OR module_id NOT IN (${MODULES_OF_AGENCIES}))`;
+const GENERAL_ZONES = `agency_id IS NULL AND direct = 0 AND (module_id IS NULL OR module_id NOT IN (${MODULES_OF_AGENCIES}))`;
 
 export const affiliationKey = (agencyId: number | null): string => (agencyId === null ? DIRECT : `a:${agencyId}`);
 

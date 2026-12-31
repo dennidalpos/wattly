@@ -37,11 +37,11 @@ export function HubTabs({ title, tabs, inline = false }: { title: string; tabs: 
   const visible = tabs.filter((t) => !t.hidden);
   if (visible.length < 2) return null;
   const bar = (
-    <TabBar role="navigation" aria-label={title} className={topBar?.tabs && !inline ? 'border-b-0 -mb-px' : ''}>
+    <TabBar variant={topBar?.tabs && !inline ? 'topbar' : 'inline'} role="navigation" aria-label={title}>
       {visible.map((t) => {
         const active = isOpen(pathname, t.to);
         return (
-          <Link key={t.to} to={t.to} onClick={(e) => guardLink(e, t.to)} aria-current={active ? 'page' : undefined} className={`${tabClass(active)} ${topBar?.tabs && !inline ? 'py-1.5 mb-0' : ''} flex items-center gap-1.5`}>
+          <Link key={t.to} to={t.to} onClick={(e) => guardLink(e, t.to)} aria-current={active ? 'page' : undefined} className={tabClass(active)}>
             {t.label}<MenuCount to={t.to} />
           </Link>
         );

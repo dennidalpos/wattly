@@ -81,7 +81,7 @@ export function AccountPage() {
   const dismissedCount = Array.isArray(dismissedWarnings) ? dismissedWarnings.length : 0;
   return (
     <div className="space-y-4 max-w-5xl page-measure">
-      <Breadcrumbs currentLabel={tr('Il mio account')} />
+      <Breadcrumbs onlyExplicit currentLabel={tr('Il mio account')} />
       <AgentWarningsBanner refreshKey={statusVersion} />
       {dismissedCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-slate-50 px-3 py-2 text-xs text-slate-700">

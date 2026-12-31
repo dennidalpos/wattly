@@ -482,7 +482,7 @@ function savedInfo(slotDir: string): { totalBytes: number | null; otherPc?: stri
 }
 
 /** Rinumerazione immediata delle sole copie Formato 2 di questa installazione (`01..NN`). Non tocca mai quelle di altri PC. */
-export function renumberOwnSlots(dir: string): number {
+function renumberOwnSlots(dir: string): number {
   const own = readSlots(dir).filter((e) => !e.otherPc);
   const width = Math.max(getSettings().backupKeep, own.length);
   let moved = 0;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { RULE_LABELS, ruleText } from '../../lib/supplier-rules';
-import { Button, Notice, useToast } from '../ui';
+import { Button, InfoTip, Notice, useToast } from '../ui';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { tr } from '../../i18n';
 
@@ -15,7 +15,7 @@ export interface RulesOrigin {
 }
 
 const STATE = (o: RulesOrigin): string => ({
-  ON: tr('Regole dal modulo «{{name}}»: quelle non cambiate a mano si aggiornano con lui.', { name: o.moduleName }),
+  ON: tr('Regole dal modulo «{{name}}».', { name: o.moduleName }),
   PROBLEM: tr('Regole dal modulo «{{name}}», che ora non funziona: restano in vigore.', { name: o.moduleName }),
   OFF: tr('Regole dal modulo «{{name}}», ora spento: restano in vigore, ma non si aggiornano.', { name: o.moduleName }),
   DROPPED: tr('Il modulo «{{name}}» non ha più questo fornitore: le regole restano in vigore, ma non si aggiornano.', { name: o.moduleName })
@@ -47,7 +47,10 @@ export function ModuleRules({ id, rules, rulesVersion, affiliation, origin, onSa
   };
   return (
     <div className="space-y-2" data-rules-origin={origin.state}>
-      <p className={origin.state === 'ON' ? 'text-slate-700' : 'text-amber-800'}>{STATE(origin)}</p>
+      <p className={`inline-flex items-center gap-1 ${origin.state === 'ON' ? 'text-slate-700' : 'text-amber-800'}`}>
+        <span>{STATE(origin)}</span>
+        {origin.state === 'ON' && <InfoTip about={origin.moduleName}>{tr('Le voci non cambiate a mano si aggiornano automaticamente con il modulo.')}</InfoTip>}
+      </p>
       {changed.length > 0 && (
         <Notice role="note" tone="info" title={changed.length === 1 ? tr('1 voce cambiata a mano') : tr('{{n}} voci cambiate a mano', { n: changed.length })}>
           <ul className="mt-1.5 space-y-2">

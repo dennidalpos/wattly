@@ -12,8 +12,6 @@ import { useDownload } from './useDownload';
 
 export const isPdfName = (name: string) => /\.pdf$/i.test(name);
 export const isImageName = (name: string) => /\.(jpe?g|png|webp|bmp)$/i.test(name);
-/** Formati che si aprono con anteprima grafica; gli altri si aprono comunque nel modale con la scheda file. */
-export const canPreview = (name: string) => isPdfName(name) || isImageName(name);
 
 const SIZE_KEY = 'wattly.docViewerSize';
 interface ViewerSize { width: number; height: number }

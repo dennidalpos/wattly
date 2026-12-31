@@ -12,7 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { affiliationName, changesFrom, rulesInForce, type SupplierAffiliation } from '../../lib/affiliations';
 import { fmtDate } from '../../lib/format';
 import { describeRules } from '../../lib/supplier-rules';
-import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from '../suppliers/forms';
+import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from './supplier-forms';
 import { SupplierCatalogPanel } from './SupplierCatalogPanel';
 import { useMandateData, type Supplier, type SupplierMandate } from './data';
 import { tr } from '../../i18n';
@@ -81,7 +81,7 @@ export function SuppliersPage() {
   // Dati non arrivati: lo dice la testata, con Riprova
   if (error && !suppliers.length) return null;
   const add = <Button variant="primary" onClick={() => setPanel({ kind: 'new' })}><Plus className="w-4 h-4" /> {tr('Nuovo fornitore')}</Button>;
-  const catalog = <Button onClick={() => setCatalogOpen(true)}><ListChecks className="w-4 h-4" /> {tr('Elenco ufficiale')}</Button>;
+  const catalog = <Button size="xs" onClick={() => setCatalogOpen(true)}><ListChecks className="w-3.5 h-3.5" /> {tr('Elenco ufficiale')}</Button>;
   const closePanel = () => setPanel(null);
   return (
     <>
@@ -95,7 +95,6 @@ export function SuppliersPage() {
           <div className={`${cardClass} overflow-hidden h-fit ${asked ? 'max-lg:hidden' : ''}`}>
             <CardHeader title={tr('Fornitori')} count={suppliers.length} info={tr('Elenco condiviso: un fornitore inserito da un agente è disponibile per tutti.')} actions={add} />
             <div className="p-3 border-b border-line bg-head space-y-2 text-xs">
-              {catalog}
               <SearchInput label={tr('Filtra fornitore...')} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Filtra fornitore...')} />
               {agencies.length > 1 && (
                 <Select aria-label={tr('Agenzia')} value={agency} onChange={(e) => setAgency(e.target.value)}>
@@ -115,7 +114,10 @@ export function SuppliersPage() {
                   <option value="ko">{tr('Ordina: Più KO')}</option>
                 </Select>
               </div>
-              {canManage && <OtherSupplierLogos />}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {catalog}
+                {canManage && <OtherSupplierLogos />}
+              </div>
             </div>
             <ScrollBox height="screen" className="divide-y divide-line">
               {shown.length === 0 && <EmptyState title={tr('Nessun fornitore con questi filtri')} />}
@@ -176,11 +178,12 @@ function RuleLevel({ s, chosen, canManage, onEdit, onSaved }: { s: Supplier; cho
   const linesOf = (rules: object) => new Set(describeRules(rules).flatMap((sec) => sec.lines.map((l) => `${sec.title}|${l.label}|${l.value}`)));
   const [ofSupplier, underHand] = [linesOf(s.rules), linesOf(chosen ? chosen.base : s.rules)];
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
-  /** Da quale livello arriva una voce; niente per il fornitore stesso e per ciò che nessuno ha limitato */
+  /** Da quale livello arriva una voce: sul livello di un modulo si evidenziano solo le eccezioni (a mano / dal fornitore). */
   const from = (inSupplier: boolean, inBase: boolean) => {
     if (!chosen || (inSupplier && !s.hasRules)) return null;
-    const text = inSupplier ? tr('dal fornitore') : inBase ? tr('dal modulo') : tr('a mano');
-    return <span className={`ml-1.5 inline-block rounded px-1.5 text-xs font-semibold ${inSupplier ? 'bg-slate-200 text-slate-700' : inBase ? 'bg-sky-100 text-sky-900' : 'bg-amber-100 text-amber-900'}`}>{text}</span>;
+    if (inSupplier) return <span className="ml-1.5 inline-block rounded px-1.5 text-xs font-semibold bg-slate-200 text-slate-700">{tr('dal fornitore')}</span>;
+    if (inBase) return chosen.fromModule ? null : <span className="ml-1.5 inline-block rounded px-1.5 text-xs font-semibold bg-sky-100 text-sky-900">{tr('dal modulo')}</span>;
+    return <span className="ml-1.5 inline-block rounded px-1.5 text-xs font-semibold bg-amber-100 text-amber-900">{tr('a mano')}</span>;
   };
   const changes = chosen ? Object.keys(changesFrom(s.rules, chosen)).length : 0;
   return (
@@ -188,7 +191,7 @@ function RuleLevel({ s, chosen, canManage, onEdit, onSaved }: { s: Supplier; cho
       {level.hasRules && <RuleSources sources={level.sources} />}
       {level.rulesOrigin && <ModuleRules key={`${s.id}|${chosen?.key ?? ''}`} id={s.id} rules={r} rulesVersion={level.rulesVersion} affiliation={chosen} origin={level.rulesOrigin} onSaved={onSaved} />}
       {level.territorialSources.length > 0 && <p className="text-slate-700 break-words"><b>{tr('Comuni e REMI')}</b>: {level.territorialSources.map((t) => (t.file ? tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) }) : fmtDate(t.date))).join(' · ')}</p>}
-      {chosen && level.hasRules && <p className="text-muted">{changes === 0 ? tr('Nessuna differenza: valgono le regole del fornitore.') : changes === 1 ? tr('1 voce cambia rispetto alle regole del fornitore.') : tr('{{n}} voci cambiano rispetto alle regole del fornitore.', { n: changes })}</p>}
+      {chosen && s.hasRules && level.hasRules && <p className="text-muted">{changes === 0 ? tr('Nessuna differenza: valgono le regole del fornitore.') : changes === 1 ? tr('1 voce cambia rispetto alle regole del fornitore.') : tr('{{n}} voci cambiano rispetto alle regole del fornitore.', { n: changes })}</p>}
       {canManage && level.hasRules && <Button size="sm" onClick={onEdit}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica regole')}</Button>}
       {!level.hasRules ? (
         <EmptyState title={tr('Nessuna regola registrata')}
@@ -251,7 +254,7 @@ function SupplierDetail({ s, canManage, canMerge, rulesKey, onRulesOf, onEdit, o
       />
       <div className="p-4 space-y-4 text-xs">
         {affiliations.length > 0 && (
-          <Field label={tr('Regole di')} hint={tr('Ogni livello tiene solo ciò che cambia da quello sopra: fornitore, agenzia con il suo modulo, modifiche a mano.')} className="max-w-md">
+          <Field label={tr('Regole di')} info={tr('Ogni livello tiene solo ciò che cambia da quello sopra: fornitore, agenzia con il suo modulo, modifiche a mano.')} className="max-w-md">
             <Select value={chosen?.key || ''} onChange={(e) => onRulesOf(e.target.value)}>
               <option value="">{s.hasRules ? tr('Fornitore (regole ufficiali)') : tr('Fornitore (nessuna regola)')}</option>
               {withModule.length > 0 && <optgroup label={tr('Agenzie con un modulo')}>{withModule.map(option)}</optgroup>}

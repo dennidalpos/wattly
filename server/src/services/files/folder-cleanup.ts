@@ -26,14 +26,14 @@ export function safeSegment(value: string | null | undefined, fallback = 'genera
 }
 
 /** Segmento di cartella con lo stesso nome pulito del portale online (spazi e maiuscole preservati). */
-export function safeOnlineSegment(value: string | null | undefined, fallback = 'cartella'): string {
+function safeOnlineSegment(value: string | null | undefined, fallback = 'cartella'): string {
   // oxlint-disable-next-line no-control-regex -- intenzionale: rimuove caratteri di controllo non validi nei nomi file
   const clean = String(value ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').trim().slice(0, 90);
   return clean && clean !== '.' && clean !== '..' ? clean : fallback;
 }
 
 /** Sottocartelle sicure ricavate da `folder_path` allineate a `documents-sync.ts`. */
-export function splitSafeSubdirs(folderPath: string | null | undefined): string[] {
+function splitSafeSubdirs(folderPath: string | null | undefined): string[] {
   return String(folderPath ?? '')
     .split(/[/\\]+/)
     .map((s) => s.trim())
@@ -51,7 +51,7 @@ export function cleanFileName(originalName: string, _remoteFileId?: string | nul
 }
 
 /** Rimuove risalendo le cartelle vuote da `startDir` fino a `stopDir` (senza mai cancellare `stopDir`). */
-export function pruneEmptyDirs(startDir: string, stopDir: string): number {
+function pruneEmptyDirs(startDir: string, stopDir: string): number {
   const stop = path.resolve(stopDir);
   let cur = path.resolve(startDir);
   let removed = 0;

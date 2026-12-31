@@ -2,18 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { ISSUE_KINDS, issueKind, type IssueKind, type IssueLevel } from '@shared/issues';
-import { api, can, DATA_CHANGED_EVENT } from '../api/client';
-import { MapButton } from '../components/address/AddressMap';
-import { IssueKindTag, issueKindLabel } from '../components/records/IssueKindTag';
-import { useAuth } from '../context/AuthContext';
-import { useAgentView } from '../context/AgentViewContext';
-import { useRememberedFilter } from '../context/PreferencesContext';
-import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
-import { countClients } from '../lib/format';
-import { runEach } from '../lib/bulk';
-import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../lib/issues';
-import { HubHeader } from '../components/layout/TabHub';
-import { tr } from '../i18n';
+import { api, can, DATA_CHANGED_EVENT } from '../../api/client';
+import { MapButton } from '../../components/address/AddressMap';
+import { IssueKindTag, issueKindLabel } from '../../components/records/IssueKindTag';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../../components/ui';
+import { countClients } from '../../lib/format';
+import { runEach } from '../../lib/bulk';
+import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../../lib/issues';
+import { HubHeader } from '../../components/layout/TabHub';
+import { tr } from '../../i18n';
 
 const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string }> = [
   { key: 'correggere', title: tr('Da correggere'), hint: tr('Codici sbagliati, possibili doppioni, contratti scaduti da rinnovare o chiudere.'), tone: 'bg-rose-100 text-rose-800' },

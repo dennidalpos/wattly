@@ -44,7 +44,7 @@ export const BAD_NAME = /[\\:*?"<>|\u0000-\u001f]|[. ]$|^(con|prn|aux|nul|conin\
 
 /** Un altro archivio di Wattly con questa stessa forma (i profili) ha la sua sigla e il suo avviso di file troppo grande. */
 export interface FileKind { magic: string; tooLarge: string }
-export const MODULE_KIND: FileKind = { magic: MAGIC, tooLarge: 'Troppi dati per un file solo (al massimo 3 GB): togli «CTE e documenti» e riprova' };
+const MODULE_KIND: FileKind = { magic: MAGIC, tooLarge: 'Troppi dati per un file solo (al massimo 3 GB): togli «CTE e documenti» e riprova' };
 
 /** Cifra ciò che passa, con la testata davanti e l'etichetta in fondo. */
 async function sealWith(password: string, magic: string): Promise<(source: AsyncIterable<Buffer>) => AsyncGenerator<Buffer>> {
@@ -65,7 +65,7 @@ export function refuseTooLarge(bytes: number, entries: number, kind = MODULE_KIN
   if (bytes > MAX_BYTES || entries > MAX_ENTRIES) throw new HttpError(413, kind.tooLarge);
 }
 
-export interface ModuleFileWriter {
+interface ModuleFileWriter {
   text(name: string, content: string): Promise<void>;
   /** `label` = come si chiama per l'utente. Falso se il file non c'è più: la voce non si scrive. */
   file(name: string, from: string, label: string): Promise<boolean>;

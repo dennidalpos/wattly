@@ -2,29 +2,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronDown, Copy, FileText, Trash2 } from 'lucide-react';
-import { api } from '../api/client';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
+import { api } from '../../api/client';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { ContactBar, EmailLink, PhoneLinks } from '../../components/records/ContactLinks';
 import { callNumber } from '@shared/contact';
 import { clientJourney } from '@shared/client-journey';
 import { localDay } from '@shared/local-day';
-import { ClientTypeLabel } from '../components/records/StatusBadge';
-import { Breadcrumbs } from '../components/layout/Breadcrumbs';
-import { useTopBar } from '../context/TopBarContext';
-import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
-import { fmtDate } from '../lib/format';
-import { copyText } from '../lib/clipboard';
-import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
-import type { ContactWarning } from '../components/records/SharedContactNote';
-import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './client/ClientContractsTab';
-import { ClientMediaTab } from './client/ClientMediaTab';
-import { ClientSupplyTab } from './client/ClientSupplyTab';
-import { ClientTimelineTab } from './client/ClientTimelineTab';
-import { ClientIssues } from './client/ClientIssues';
-import { PageNotFound } from '../components/layout/PageNotFound';
-import { useFromHere, useNavigationTrail } from '../context/NavigationTrailContext';
-import { usePortal } from '../context/PortalContext';
-import { tr } from '../i18n';
+import { ClientTypeLabel } from '../../components/records/StatusBadge';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
+import { useTopBar } from '../../context/TopBarContext';
+import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../../components/ui';
+import { fmtDate } from '../../lib/format';
+import { copyText } from '../../lib/clipboard';
+import { ClientAnagraficaTab } from './ClientAnagraficaTab';
+import type { ContactWarning } from '../../components/records/SharedContactNote';
+import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './ClientContractsTab';
+import { ClientMediaTab } from './ClientMediaTab';
+import { ClientSupplyTab } from './ClientSupplyTab';
+import { ClientTimelineTab } from './ClientTimelineTab';
+import { ClientIssues } from './ClientIssues';
+import { PageNotFound } from '../../components/layout/PageNotFound';
+import { useFromHere, useNavigationTrail } from '../../context/NavigationTrailContext';
+import { usePortal } from '../../context/PortalContext';
+import { tr } from '../../i18n';
 
 /** Linguette della scheda cliente e segmento dell'indirizzo (/clienti/12/pratiche); l'anagrafica non ha segmento. */
 const TABS = ['anagrafica', 'utenze', 'pratiche', 'allegati', 'cronologia'] as const;
@@ -189,13 +189,13 @@ export function ClientDetailPage() {
   ];
 
   const tabBarEl = (
-    <TabBar role="navigation" aria-label={tr('Scheda cliente')} className={topBar?.tabs ? 'border-b-0 -mb-px' : ''}>
+    <TabBar variant={topBar?.tabs ? 'topbar' : 'inline'} role="navigation" aria-label={tr('Scheda cliente')}>
       {clientTabs.map((t) => (
         <button
           key={t.key}
           onClick={() => setTab(t.key as ClientTab)}
           aria-current={tab === t.key ? 'page' : undefined}
-          className={`${tabClass(tab === t.key)} ${topBar?.tabs ? 'py-1.5 mb-0' : ''} inline-flex items-center gap-1.5`}
+          className={tabClass(tab === t.key)}
         >
           {t.label}
           {t.state === 'done' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" title={tr('Completo')} aria-hidden="true" />}
@@ -236,8 +236,8 @@ export function ClientDetailPage() {
       <Breadcrumbs fallbackBack={{ path: '/clienti', label: tr('Clienti') }} currentLabel={data.client.displayName} />
       {topBar?.title ? createPortal(
         <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-base md:text-lg font-semibold leading-tight text-slate-900 truncate" title={data.client.displayName}>{data.client.displayName}</h1>
-          <span className="max-sm:hidden text-xs text-muted truncate shrink-0">
+          <h1 className="min-w-0 text-base md:text-lg font-semibold leading-tight text-slate-900 truncate" title={data.client.displayName}>{data.client.displayName}</h1>
+          <span className="max-xl:hidden text-xs text-muted truncate max-w-[34%]">
             <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
           </span>
         </div>,
@@ -262,7 +262,7 @@ export function ClientDetailPage() {
       {topBar?.tabs ? createPortal(tabBarEl, topBar.tabs) : tabBarEl}
 
       <div className="text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="sm:hidden text-muted">
+        <span className="xl:hidden text-muted">
           <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
         </span>
         {shownPhone && <span><PhoneLinks value={shownPhone} client={{ clientId, name: data.client.displayName, consent: data.client, onLogged: () => void reload() }} /></span>}

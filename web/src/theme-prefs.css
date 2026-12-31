@@ -579,6 +579,8 @@ html[data-theme='dark'] {
   --color-privati-soft: #0c3049;
   --color-aziende: #fdba74;
   --color-aziende-soft: #43200f;
+  --color-condomini: #5eead4;
+  --color-condomini-soft: #134e4a;
 }
 html[data-theme='dark'][data-accent='indigo'] {
   --accent-400: color-mix(in oklab, var(--wl-indigo-400), var(--wl-indigo-300) 25%);
@@ -596,6 +598,10 @@ html[data-theme='dark'] .bg-emerald-500, html[data-theme='dark'] .hover\:bg-emer
 
 html[data-theme='dark'] .bg-white { background-color: var(--color-surface); }
 html[data-theme='dark'] .bg-white\/80 { background-color: color-mix(in oklab, var(--color-surface) 80%, transparent); }
+html[data-theme='dark'] .bg-white\/90 { background-color: color-mix(in oklab, var(--color-surface) 90%, transparent); }
+html[data-theme='dark'] .bg-white\/95 { background-color: color-mix(in oklab, var(--color-surface) 95%, transparent); }
+html[data-theme='dark'] .bg-slate-900\/90 { background-color: color-mix(in oklab, var(--wl-slate-900) 90%, transparent); }
+html[data-theme='dark'] .bg-slate-900\/95 { background-color: color-mix(in oklab, var(--wl-slate-900) 95%, transparent); }
 html[data-theme='dark'] .hover\:bg-white:hover { background-color: var(--color-surface); }
 html[data-theme='dark'] .border-white { border-color: var(--color-surface); }
 /* Pulsanti pieni: il colore principale scuro, il testo bianco resta leggibile e il bordo segue il riempimento */
@@ -648,6 +654,14 @@ html[data-theme='contrast'] {
   --color-brand: var(--accent-950);
   --color-brand-strong: var(--accent-950);
   --color-sky-600: var(--accent-800);
+  --color-amber-700: var(--wl-amber-900);
+  --color-amber-800: var(--wl-amber-950);
+  --color-rose-700: var(--wl-rose-900);
+  --color-rose-800: var(--wl-rose-950);
+  --color-emerald-700: var(--wl-emerald-900);
+  --color-emerald-800: var(--wl-emerald-950);
+  --color-aziende: #7c2d12;
+  --color-condomini: #134e4a;
   --info-bg: var(--wl-sky-50);
   --info-bg-strong: var(--wl-sky-100);
   --info-border: var(--wl-sky-700);
@@ -678,6 +692,8 @@ html[data-variant='warm'] {
 }
 html[data-variant='warm'] .bg-white { background-color: var(--color-surface); }
 html[data-variant='warm'] .bg-white\/80 { background-color: color-mix(in oklab, var(--color-surface) 80%, transparent); }
+html[data-variant='warm'] .bg-white\/90 { background-color: color-mix(in oklab, var(--color-surface) 90%, transparent); }
+html[data-variant='warm'] .bg-white\/95 { background-color: color-mix(in oklab, var(--color-surface) 95%, transparent); }
 html[data-variant='warm'] .hover\:bg-white:hover { background-color: var(--color-surface); }
 
 html[data-theme='dark'][data-variant='graphite'] {
@@ -685,6 +701,7 @@ html[data-theme='dark'][data-variant='graphite'] {
   --color-surface: oklch(30% 0.012 260);
   --color-head: oklch(34% 0.012 260);
   --color-line: oklch(41% 0.012 260);
+  --color-field: oklch(62% 0.02 260);
   --color-muted: oklch(77% 0.012 260);
   --color-slate-600: oklch(76% 0.025 256);
   --color-rose-600: color-mix(in oklab, var(--wl-rose-400), var(--wl-rose-300) 45%);

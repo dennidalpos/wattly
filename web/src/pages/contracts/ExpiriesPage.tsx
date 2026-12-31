@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
-import { api, can } from '../api/client';
-import { useAuth } from '../context/AuthContext';
-import { useAgentView } from '../context/AgentViewContext';
-import { useRememberedFilter } from '../context/PreferencesContext';
-import { consentOf, ContactBar } from '../components/records/ContactLinks';
-import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
-import { OWN_FILTERS } from '../components/layout/TabHub';
-import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
-import { hasSource, sourceFilter } from '../lib/contract-source';
-import { usePortal } from '../context/PortalContext';
-import { daysUntil } from '../lib/format';
-import { contractColumns, ContractEditPanel, type ContractRow } from './contracts/shared';
-import { BulkMandate } from './contracts/BulkMandate';
-import { tr } from '../i18n';
+import { api, can } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { consentOf, ContactBar } from '../../components/records/ContactLinks';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { EndingRecords, type EndingRecordsData } from '../../components/records/EndingRecords';
+import { OWN_FILTERS } from '../../components/layout/TabHub';
+import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../../components/ui';
+import { hasSource, sourceFilter } from '../../lib/contract-source';
+import { usePortal } from '../../context/PortalContext';
+import { daysUntil } from '../../lib/format';
+import { contractColumns, ContractEditPanel, type ContractRow } from './shared';
+import { BulkMandate } from './BulkMandate';
+import { tr } from '../../i18n';
 
 /**
  * Ordine delle scadenze: da oggi in avanti la più vicina in alto; quelle già passate in fondo,

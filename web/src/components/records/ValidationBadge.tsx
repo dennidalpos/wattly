@@ -1,5 +1,6 @@
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import { tr } from '../../i18n';
+import { CollapsibleNotice, Notice } from '../ui';
 
 export function fieldToneClass(
   value: string | null | undefined,
@@ -92,32 +93,30 @@ export function ValidationSummaryBanner({
 }) {
   if (errors.length === 0) {
     return (
-      <div className="flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800" role="status">
+      <Notice tone="success" role="status" className="py-1.5 flex items-center gap-1.5 font-medium">
         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>{okText}</span>
-      </div>
+      </Notice>
     );
   }
   return (
-    <details className="rounded-md border border-amber-200 bg-amber-50 text-xs text-amber-900" role="status">
-      <summary className="cursor-pointer flex items-center gap-1.5 px-3 py-2 font-semibold">
-        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-        <span>
-          {errors.length === 1
-            ? tr('In questa scheda: 1 campo o allegato da correggere o completare')
-            : tr('In questa scheda: {{n}} campi o allegati da correggere o completare', { n: errors.length })}
-        </span>
-      </summary>
-      <ul className="border-t border-amber-200 bg-white/90 px-4 py-2 space-y-1 rounded-b-md">
+    <CollapsibleNotice
+      tone="warning"
+      role="status"
+      summary={errors.length === 1
+        ? tr('In questa scheda: 1 campo o allegato da correggere o completare')
+        : tr('In questa scheda: {{n}} campi o allegati da correggere o completare', { n: errors.length })}
+    >
+      <ul className="px-4 py-2 space-y-1">
         {errors.map((err, i) => (
           <li key={`${err.label}-${i}`} className="flex items-start gap-1.5 text-slate-800">
             <span>
               <b>{err.label}</b>
-              {err.detail ? <span className="text-slate-600"> — {err.detail}</span> : null}
+              {err.detail ? <span className="text-muted"> — {err.detail}</span> : null}
             </span>
           </li>
         ))}
       </ul>
-    </details>
+    </CollapsibleNotice>
   );
 }

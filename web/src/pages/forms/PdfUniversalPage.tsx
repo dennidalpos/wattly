@@ -3,21 +3,21 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Download, FileCheck2, FileUp, Save, UserPlus } from 'lucide-react';
 import { missingDataForm } from '@shared/missing-data';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
-import { api, apiDownloadBlob, ApiError } from '../api/client';
-import { HubHeader } from '../components/layout/TabHub';
-import { Breadcrumbs } from '../components/layout/Breadcrumbs';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
-import { clientTypeLabel } from '../components/records/StatusBadge';
-import { AddressSearch } from '../components/address/AddressSearch';
-import { DistributorSelect } from '../components/forms/DistributorSelect';
-import { ComuneAutocomplete, type ComuneHit } from '../components/address/ComuneAutocomplete';
-import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
-import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
+import { api, apiDownloadBlob, ApiError } from '../../api/client';
+import { HubHeader } from '../../components/layout/TabHub';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
+import { clientTypeLabel } from '../../components/records/StatusBadge';
+import { AddressSearch } from '../../components/address/AddressSearch';
+import { DistributorSelect } from '../../components/records/DistributorSelect';
+import { ComuneAutocomplete, type ComuneHit } from '../../components/address/ComuneAutocomplete';
+import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
+import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
-import { EXAMPLE } from '../lib/examples';
-import { useDownload } from '../components/files/useDownload';
-import { lang, tr } from '../i18n';
+import { EXAMPLE } from '../../lib/examples';
+import { useDownload } from '../../components/files/useDownload';
+import { lang, tr } from '../../i18n';
 
 /** Messaggi dei controlli condivisi nella lingua scelta. */
 const msg = (text: string) => (lang === 'en' ? messageToEnglish(text) : text);
@@ -69,7 +69,7 @@ const FORM_EXAMPLE: Record<string, string> = {
 /** Colori dei tre moduli, gli stessi dei PDF. */
 const AUDIENCE = {
   privati: { label: tr('Privati'), choice: 'bg-privati-soft border-privati text-privati', card: 'border-privati', head: 'bg-privati-soft text-privati border-privati', title: 'text-privati' },
-  condomini: { label: tr('Condomini'), choice: 'bg-teal-50 border-teal-700 text-teal-800', card: 'border-teal-700', head: 'bg-teal-50 text-teal-800 border-teal-700', title: 'text-teal-800' },
+  condomini: { label: tr('Condomini'), choice: 'bg-condomini-soft border-condomini text-condomini', card: 'border-condomini', head: 'bg-condomini-soft text-condomini border-condomini', title: 'text-condomini' },
   business: { label: tr('Aziende / P.IVA'), choice: 'bg-aziende-soft border-aziende text-aziende', card: 'border-aziende', head: 'bg-aziende-soft text-aziende border-aziende', title: 'text-aziende' }
 };
 
@@ -504,6 +504,7 @@ export function PdfUniversalPage() {
   return (
     <div className="space-y-5">
       <Breadcrumbs
+        onlyExplicit
         currentLabel={tr('Scheda raccolta dati')}
         fallbackBack={selectedClientId ? { path: `/clienti/${selectedClientId}`, label: selectedClientName || tr('Scheda cliente') } : null}
       />

@@ -11,7 +11,7 @@ import { AttachmentBox } from '../../components/files/Attachments';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { AddressSearch } from '../../components/address/AddressSearch';
 import { ComuneAutocomplete } from '../../components/address/ComuneAutocomplete';
-import { DistributorSelect } from '../../components/forms/DistributorSelect';
+import { DistributorSelect } from '../../components/records/DistributorSelect';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';

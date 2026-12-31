@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { MapButton } from '../../components/address/AddressMap';
 import { IssueKindTag } from '../../components/records/IssueKindTag';
-import { Button, useGuardedLink, useToast } from '../../components/ui';
+import { Button, CollapsibleNotice, useGuardedLink, useToast } from '../../components/ui';
 import { issueKind } from '@shared/issues';
 import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../../lib/issues';
-import { OtherClient } from '../IssuesPage';
+import { OtherClient } from './IssuesPage';
 import { tr } from '../../i18n';
 
 /** Avviso nella scheda: cosa correggere o completare per questo cliente. I dati facoltativi restano nella pagina Da completare. */
@@ -28,9 +28,11 @@ export function ClientIssues({ clientId, data }: { clientId: number; data: unkno
     try { await acceptIssue(g, true, true); setVersion((v) => v + 1); } catch (e) { toast.error((e as Error).message); }
   };
   return (
-    <details className={`rounded-md border text-xs ${wrong ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-      <summary className="cursor-pointer px-3 py-2 font-medium">{tr('Da completare')}: {wrong ? parts.join(', ') : issues.length}</summary>
-      <ul className="border-t border-line bg-white text-slate-700 divide-y divide-line rounded-b-md">
+    <CollapsibleNotice
+      tone={wrong ? 'error' : 'warning'}
+      summary={<>{tr('Da completare')}: {wrong ? parts.join(', ') : issues.length}</>}
+    >
+      <ul className="divide-y divide-line">
         {issues.map((g, i) => (
           <li key={g.code} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5">
             <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 sm:flex-row">
@@ -45,6 +47,6 @@ export function ClientIssues({ clientId, data }: { clientId: number; data: unkno
           </li>
         ))}
       </ul>
-    </details>
+    </CollapsibleNotice>
   );
 }
