@@ -17,14 +17,14 @@ const steps = [
   { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
   { name: 'Tipi finestra di Windows', args: tsc('desktop'), expectCode: 0 },
   { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/*.test.ts'], expectCode: 0 },
-  // I 6 passi più lunghi partono subito (porte distinte) e ne gira al massimo uno per volta (heavy) per evitare contesa CPU su runner CI
+  // I 4 passi con browser/Electron/multi-server partono subito (porte distinte) e ne gira al massimo uno per volta (heavy) per evitare contesa CPU su runner CI
   { name: 'Interfaccia nel browser (1/2)', heavy: true, args: ['tests/ui_e2e.mjs'], env: { UI_SHARD: '1/2', UI_PORTA: '3430' }, expect: 'INTERFACCIA E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser (2/2)', heavy: true, args: ['tests/ui_e2e.mjs'], env: { UI_SHARD: '2/2', UI_PORTA: '3490' }, expect: 'INTERFACCIA E2E: TUTTO OK' },
   { name: 'Ripristino chiesto dalla pagina: server e interruzioni', heavy: true, args: ['tests/restore_server_e2e.mjs'], expect: 'RIPRISTINO DAL SERVER E2E: TUTTO OK' },
   // Senza Electron si salta: chi lavora sui sorgenti non lo scarica (WATTLY_ELECTRON, vedi il file)
   { name: 'Finestra di Windows', heavy: true, args: ['tests/desktop_e2e.mjs'], expect: 'FINESTRA E2E: TUTTO OK' },
-  { name: 'Moduli: accesi, spenti, rotti e aggiornati', heavy: true, args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
-  { name: 'Riavvio chiesto dalle Impostazioni', heavy: true, args: ['tests/restart_e2e.mjs'], expect: 'RIAVVIO E2E: TUTTO OK' },
+  { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
+  { name: 'Riavvio chiesto dalle Impostazioni', args: ['tests/restart_e2e.mjs'], expect: 'RIAVVIO E2E: TUTTO OK' },
   { name: 'Prima password: solo da questo PC, una volta sola', args: ['tests/first_setup_e2e.mjs'], expect: 'PRIMA PASSWORD E2E: TUTTO OK' },
   { name: 'Login locale, mandati e isolamento', args: ['tests/auth_mandates_e2e.mjs'], expect: 'AUTH E2E: TUTTO OK' },
   { name: 'Scheda raccolta dati (PDF andata e ritorno)', args: ['tests/pdf_forms_e2e.mjs'], expect: 'MODULO PDF E2E: TUTTO OK' },

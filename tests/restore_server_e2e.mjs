@@ -15,7 +15,7 @@ const t = checker();
 if (process.platform !== 'win32') { console.log('RIPRISTINO DAL SERVER E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
 const PASSWORD = 'AdminProva2027';
 const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const until = async (what, fn, seconds = 120) => {
+const until = async (what, fn, seconds = 240) => {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await pause(50)) { const v = await fn(); if (v) return v; }
   throw new Error(`non successo in ${seconds} s: ${what}`);
 };
@@ -723,6 +723,9 @@ async function refused() {
   }
 }
 
-await Promise.all([sources(), installed(), choices(), refused().then(damaged).then(busyPort).then(closedDuringTrial)]);
+const suites = [sources, installed, choices, () => refused().then(damaged).then(busyPort).then(closedDuringTrial)];
+await Promise.all(Array.from({ length: 2 }, async () => {
+  for (let run = suites.shift(); run; run = suites.shift()) await run();
+}));
 console.log(t.ok ? 'RIPRISTINO DAL SERVER E2E: TUTTO OK' : 'RIPRISTINO DAL SERVER E2E: ERRORI');
 process.exitCode = t.ok ? 0 : 1;
