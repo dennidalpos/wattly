@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
-import { ACCENTS, CORNERS, DENSITIES, FONTS, SIDEBAR_STYLES, TEXT_SIZES, THEMES, TOGGLES, WIDTHS, useUiPrefs } from '../../lib/ui-prefs';
+import { ACCENTS, DENSITIES, TEXT_SIZES, THEMES, TOGGLES, WIDTHS, useUiPrefs } from '../../lib/ui-prefs';
 import { LOGIN_SCENES, type SceneChoice, type SceneName } from '../../lib/login-scene';
 import { SceneView } from './LoginScene';
 import { choiceClass } from '../ui';
@@ -76,7 +76,7 @@ function SceneChoices({ value, still, onChange }: { value: SceneChoice; still: b
   );
 }
 
-/** Tema, colore, testo, righe, larghezza, spigoli, barra laterale e carattere: i comandi di aspetto in Preferenze. */
+/** Tema, colore, testo, righe e larghezza: i comandi di aspetto in Preferenze. */
 export function LookControls() {
   const p = useUiPrefs();
   const toggle = (label: string, on: boolean, set: (v: boolean) => void) => (
@@ -110,9 +110,6 @@ export function LookControls() {
       <Choice label={tr('Dimensione del testo')} value={p.text} options={TEXT_SIZES} onChange={p.setText} />
       <Choice label={tr('Spazio tra le righe di tabelle ed elenchi')} value={p.density} options={DENSITIES} onChange={p.setDensity} />
       <Choice label={tr('Larghezza delle pagine')} value={p.width} options={WIDTHS} onChange={p.setWidth} />
-      <Choice label={tr('Spigoli')} value={p.corners} options={CORNERS} onChange={p.setCorners} />
-      <Choice label={tr('Barra laterale')} value={p.sidebar} options={SIDEBAR_STYLES} onChange={p.setSidebar} />
-      <Choice label={tr('Carattere')} value={p.font} options={FONTS} onChange={p.setFont} />
       {toggle(tr('Righe alternate nelle tabelle'), p.zebra, p.setZebra)}
       {toggle(tr('Numero di riga nelle tabelle'), p.rowNumbers, p.setRowNumbers)}
       {toggle(tr('Meno animazioni'), p.reduceMotion, p.setReduceMotion)}

@@ -1936,10 +1936,10 @@ try {
         await p.until(`document.documentElement.dataset.theme === '${theme}'`, `tema ${label}`);
         await contrast(p, pages, label);
       }
-      // Ogni colore con ogni tema, variante e barra laterale: si cambiano gli attributi di <html>, senza ricaricare
+      // Ogni colore con ogni tema: si cambiano gli attributi di <html>, senza ricaricare
       const accents = await p.eval("[...document.styleSheets].flatMap((x) => [...x.cssRules]).map((r) => /^(?:html|:root)?\\[data-accent=[\"']?(\\w+)/.exec(r.selectorText || '')?.[1]).filter(Boolean)");
       const names = [...new Set(['sky', ...accents])];
-      check(names.length === 15, 'colori principali trovati nel foglio di stile', names.join());
+      check(names.length === 5, 'colori principali trovati nel foglio di stile', names.join());
       for (const url of ['/', '/clienti', '/impostazioni/profilo#preferenze']) {
         await p.goto(srv.base + url);
         const faint = await p.eval(`(async () => {
@@ -1947,16 +1947,15 @@ try {
           still.replaceSync('*, *::before, *::after { transition: none !important; animation: none !important; }');
           document.adoptedStyleSheets = [still];
           const bad = new Map();
-          for (const [theme, variant] of [['light', 'none'], ['light', 'warm'], ['dark', 'none'], ['dark', 'graphite'], ['dark', 'oled'], ['contrast', 'none']])
-            for (const accent of ${JSON.stringify(names)})
-              for (const sidebar of ['neutral', 'tint', 'dark']) {
-                Object.assign(document.documentElement.dataset, { theme, variant, accent, sidebar });
-                await new Promise((ok) => setTimeout(ok));
-                for (const b of __t.lowContrast()) { const at = bad.get(b) ?? []; at.push([theme, variant, accent, sidebar].join('/')); bad.set(b, at); }
-              }
+          for (const theme of ['light', 'dark', 'contrast'])
+            for (const accent of ${JSON.stringify(names)}) {
+              Object.assign(document.documentElement.dataset, { theme, accent });
+              await new Promise((ok) => setTimeout(ok));
+              for (const b of __t.lowContrast()) { const at = bad.get(b) ?? []; at.push([theme, accent].join('/')); bad.set(b, at); }
+            }
           return [...bad].map(([b, at]) => b + ' in ' + at.length + ': ' + at.slice(0, 4).join(', '));
         })()`);
-        check(faint.length === 0, `contrasto dei testi in ${url}: ogni colore, variante e barra laterale`, faint.slice(0, 40).join('\n     '));
+        check(faint.length === 0, `contrasto dei testi in ${url}: ogni colore e tema`, faint.slice(0, 40).join('\n     '));
       }
     }),
 
@@ -4071,12 +4070,33 @@ try {
       await pick('Ripristina aspetto');
       await p.until(`${root}.theme === 'light' && ${root}.accent === 'sky' && ${root}.text === 'md' && ${root}.density === 'normal'`, 'aspetto di partenza');
       check(true, 'aspetto: colori e disposizione cambiano subito e si ripristinano');
-      // Temi e colori in più, spigoli, barra laterale e carattere: attributi su <html>, scelte salvate, ripristino
-      await pick('OLED'); await pick('Fucsia'); await pick('Nitidi'); await pick('Scura'); await pick('Monospazio');
-      await p.until(`${root}.theme === 'dark' && ${root}.variant === 'oled' && ${root}.accent === 'fuchsia' && ${root}.corners === 'sharp' && ${root}.sidebar === 'dark' && ${root}.font === 'mono'`, 'nuovi temi, colori e opzioni applicati');
+      // Scelte salvate di opzioni che non ci sono più: si apre con le più vicine, già alla prima pittura
+      check(await p.eval("!['Carta', 'Grafite', 'OLED', 'Fucsia', 'Spigoli', 'Carattere', 'Barra laterale'].some((t) => document.querySelector('main section:first-of-type').innerText.includes(t))"), 'aspetto: opzioni tolte non più offerte');
+      const old = { 'ui.theme': 'oled', 'ui.accent': 'fuchsia', 'ui.font': 'serif', 'ui.sidebar': 'dark', 'ui.corners': 'sharp' };
+      for (const [key, value] of Object.entries(old)) await own.call('PUT', `/api/preferences/${key}`, { value });
+      await p.eval("localStorage.setItem('ui.boot', JSON.stringify({ 'data-theme': 'dark', 'data-variant': 'oled', 'data-accent': 'fuchsia', 'data-font': 'serif', 'data-sidebar': 'dark', 'data-corners': 'sharp' }))");
+      // Quando compare <body> ha girato solo theme-boot.js: è quello che si vede alla prima pittura
+      const { identifier } = await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: "new MutationObserver((_, o) => { if (document.body) { window.__firstLook = { ...document.documentElement.dataset }; o.disconnect(); } }).observe(document, { childList: true, subtree: true });" });
+      await p.reload();
+      await p.until(`${root}.theme === 'dark' && ${root}.accent === 'violet' && !!__t.button('Ripristina aspetto')`, 'scelte di prima applicate');
+      const first = await p.eval('window.__firstLook');
+      check(first?.theme === 'dark' && first.accent === 'violet' && !first.variant && !first.font && !first.sidebar && !first.corners, 'scelte di prima: giuste già alla prima pittura', JSON.stringify(first));
+      const now = await p.eval(`({ ...${root}, fontFamily: getComputedStyle(document.body).fontFamily, pressed: [...document.querySelectorAll('main section:first-of-type button[aria-pressed=true]')].map((b) => b.textContent.trim()) })`);
+      check(now.theme === 'dark' && now.accent === 'violet' && !now.font && !now.sidebar && !now.fontFamily.includes('Georgia') && ['Scuro', 'Viola'].every((t) => now.pressed.includes(t)), 'scelte di prima: scuro, viola e carattere di partenza', JSON.stringify(now));
+      await p.cmd('Page.removeScriptToEvaluateOnNewDocument', { identifier });
       await pick('Ripristina aspetto');
-      await p.until(`${root}.variant === 'none' && ${root}.accent === 'sky' && ${root}.corners === 'normal' && ${root}.sidebar === 'neutral' && ${root}.font === 'system'`, 'nuove opzioni ripristinate');
-      check(true, 'aspetto: temi, colori e opzioni in più si applicano e si ripristinano');
+      await p.until(`${root}.theme === 'light' && ${root}.accent === 'sky' && ${reset}.disabled`, 'scelte di prima ripristinate');
+      let left = old;
+      for (let i = 0; i < 20 && Object.keys(old).some((k) => k in left); i++) { await new Promise((ok) => setTimeout(ok, 200)); left = (await own.call('GET', '/api/preferences')).body.preferences; }
+      check(!Object.keys(old).some((k) => k in left), '«Ripristina aspetto» toglie anche le scelte di prima', JSON.stringify(left));
+      // Da sole le chiavi delle opzioni tolte non fanno sembrare l'aspetto modificato
+      await own.call('PUT', '/api/preferences/ui.font', { value: 'serif' });
+      await p.reload();
+      await p.until(`!!__t.button('Ripristina aspetto')`, 'preferenze ricaricate');
+      await p.settled();
+      check(await p.eval(`${reset}.disabled`), 'aspetto: una chiave di prima non conta come modifica');
+      await own.call('DELETE', '/api/preferences/ui.font');
+      check(p.errors.length === 0, 'scelte di prima: nessun errore JavaScript', p.errors[0]);
       await p.goto(srv.base);
 
       const width = "document.querySelector('.app-sidebar').offsetWidth";

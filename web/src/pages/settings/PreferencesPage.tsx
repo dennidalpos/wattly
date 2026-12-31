@@ -5,6 +5,7 @@ import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
 import { IDLE_DIM_OPTIONS, LOOK_KEYS, PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
+import { OLD_LOOK_KEYS } from '../../lib/look-legacy';
 import { useSiteMap } from '../../lib/site-map';
 import { tr } from '../../i18n';
 
@@ -41,7 +42,7 @@ export function PreferencesPage() {
         <CardHeader level={3} title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
         <div className="p-4 space-y-4">
           <LookControls />
-          <Button onClick={() => removeWhere(isLook)} disabled={!keys.some(isLook)} icon={<RotateCcw className="w-3.5 h-3.5" />}>
+          <Button onClick={() => removeWhere((k) => isLook(k) || OLD_LOOK_KEYS.includes(k))} disabled={!keys.some(isLook)} icon={<RotateCcw className="w-3.5 h-3.5" />}>
             {tr('Ripristina aspetto')}
           </Button>
           <Field label={tr('Voci del menu laterale')} info={tr('Collassate: si vedono solo i titoli, e si apre la sezione in cui ti trovi. Espanse: tutte le voci sempre in vista.')} className="max-w-xs">

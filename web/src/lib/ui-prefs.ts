@@ -2,16 +2,14 @@ import { useEffect, useState } from 'react';
 import { usePreference, usePreferencesReady } from '../context/PreferencesContext';
 import { tr } from '../i18n';
 import { LOGIN_SCENES, rememberScene, type SceneChoice } from './login-scene';
+import { fromOld, OLD_ACCENTS, OLD_THEMES } from './look-legacy';
 
 /**
  * Preferenze di aspetto e di lavoro dell'utente (Impostazioni → Profilo → Preferenze), salvate come le altre per ogni utente.
  * Tema, colore, testo e densità diventano attributi di <html> letti da `index.css` e `theme-prefs.css`.
  */
-type Theme = 'light' | 'warm' | 'dark' | 'graphite' | 'oled' | 'contrast' | 'system';
-type Accent = 'sky' | 'blue' | 'cyan' | 'teal' | 'emerald' | 'green' | 'indigo' | 'violet' | 'purple' | 'fuchsia' | 'rose' | 'red' | 'orange' | 'amber' | 'slate';
-type Corners = 'sharp' | 'normal' | 'round';
-type SidebarStyle = 'neutral' | 'tint' | 'dark';
-type FontChoice = 'system' | 'readable' | 'serif' | 'mono';
+type Theme = 'light' | 'dark' | 'contrast' | 'system';
+type Accent = 'sky' | 'emerald' | 'violet' | 'orange' | 'slate';
 type Toggle = 'on' | 'off';
 type Density = 'compact' | 'normal' | 'comfortable';
 type TextSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -23,9 +21,6 @@ const UI_KEYS = {
   density: 'ui.density',
   text: 'ui.text',
   width: 'ui.width',
-  corners: 'ui.corners',
-  sidebar: 'ui.sidebar',
-  font: 'ui.font',
   zebra: 'ui.zebra',
   rowNumbers: 'ui.rowNumbers',
   reduceMotion: 'ui.reduceMotion',
@@ -43,15 +38,12 @@ const UI_KEYS = {
 /** Le scelte di aspetto: «Ripristina aspetto», in Preferenze, toglie queste. */
 export const LOOK_KEYS: readonly string[] = [
   UI_KEYS.theme, UI_KEYS.accent, UI_KEYS.density, UI_KEYS.text, UI_KEYS.width,
-  UI_KEYS.corners, UI_KEYS.sidebar, UI_KEYS.font, UI_KEYS.zebra, UI_KEYS.rowNumbers, UI_KEYS.reduceMotion, UI_KEYS.loginScene
+  UI_KEYS.zebra, UI_KEYS.rowNumbers, UI_KEYS.reduceMotion, UI_KEYS.loginScene
 ];
 
 export const THEMES: Array<{ value: Theme; label: string }> = [
   { value: 'light', label: tr('Chiaro') },
-  { value: 'warm', label: tr('Carta') },
   { value: 'dark', label: tr('Scuro') },
-  { value: 'graphite', label: tr('Grafite') },
-  { value: 'oled', label: tr('OLED') },
   { value: 'contrast', label: tr('Alto contrasto') },
   { value: 'system', label: tr('Come il sistema') }
 ];
@@ -59,39 +51,10 @@ export const THEMES: Array<{ value: Theme; label: string }> = [
 /** Colore principale e il campione mostrato nella scelta (colori Tailwind 700, >= 4,5:1 con spunta bianca). */
 export const ACCENTS: Array<{ value: Accent; label: string; swatch: string }> = [
   { value: 'sky', label: tr('Azzurro'), swatch: 'var(--wl-sky-700)' },
-  { value: 'blue', label: tr('Blu'), swatch: 'var(--wl-blue-700)' },
-  { value: 'cyan', label: tr('Ciano'), swatch: 'var(--wl-cyan-700)' },
-  { value: 'teal', label: tr('Verde acqua'), swatch: 'var(--wl-teal-700)' },
   { value: 'emerald', label: tr('Verde'), swatch: 'var(--wl-emerald-700)' },
-  { value: 'green', label: tr('Verde prato'), swatch: 'var(--wl-green-700)' },
-  { value: 'indigo', label: tr('Indaco'), swatch: 'var(--wl-indigo-700)' },
   { value: 'violet', label: tr('Viola'), swatch: 'var(--wl-violet-700)' },
-  { value: 'purple', label: tr('Porpora'), swatch: 'var(--wl-purple-700)' },
-  { value: 'fuchsia', label: tr('Fucsia'), swatch: 'var(--wl-fuchsia-700)' },
-  { value: 'rose', label: tr('Rosa'), swatch: 'var(--wl-rose-700)' },
-  { value: 'red', label: tr('Rosso'), swatch: 'var(--wl-red-700)' },
   { value: 'orange', label: tr('Arancio'), swatch: 'var(--wl-orange-700)' },
-  { value: 'amber', label: tr('Ambra'), swatch: 'var(--wl-amber-700)' },
   { value: 'slate', label: tr('Ardesia'), swatch: 'var(--wl-slate-700)' }
-];
-
-export const CORNERS: Array<{ value: Corners; label: string }> = [
-  { value: 'sharp', label: tr('Nitidi') },
-  { value: 'normal', label: tr('Normali') },
-  { value: 'round', label: tr('Arrotondati') }
-];
-
-export const SIDEBAR_STYLES: Array<{ value: SidebarStyle; label: string }> = [
-  { value: 'neutral', label: tr('Neutra') },
-  { value: 'tint', label: tr('Tinta') },
-  { value: 'dark', label: tr('Scura') }
-];
-
-export const FONTS: Array<{ value: FontChoice; label: string }> = [
-  { value: 'system', label: tr('Sistema') },
-  { value: 'readable', label: tr('Leggibile') },
-  { value: 'serif', label: tr('Con grazie') },
-  { value: 'mono', label: tr('Monospazio') }
 ];
 
 export const TOGGLES: Array<{ value: Toggle; label: string }> = [
@@ -133,9 +96,6 @@ export function useUiPrefs() {
   const [density, setDensity] = usePreference<Density>(UI_KEYS.density, 'normal');
   const [text, setText] = usePreference<TextSize>(UI_KEYS.text, 'md');
   const [width, setWidth] = usePreference<PageWidth>(UI_KEYS.width, 'normal');
-  const [corners, setCorners] = usePreference<Corners>(UI_KEYS.corners, 'normal');
-  const [sidebar, setSidebar] = usePreference<SidebarStyle>(UI_KEYS.sidebar, 'neutral');
-  const [font, setFont] = usePreference<FontChoice>(UI_KEYS.font, 'system');
   const [zebra, setZebra] = usePreference<boolean>(UI_KEYS.zebra, false);
   const [rowNumbers, setRowNumbers] = usePreference<boolean>(UI_KEYS.rowNumbers, true);
   const [reduceMotion, setReduceMotion] = usePreference<boolean>(UI_KEYS.reduceMotion, false);
@@ -152,14 +112,11 @@ export function useUiPrefs() {
   /** Dopo l'oscuramento si chiede la password */
   const [idleLock, setIdleLock] = usePreference<boolean>(UI_KEYS.idleLock, false);
   return {
-    theme: pick(theme, THEMES, 'light'), setTheme,
-    accent: pick(accent, ACCENTS, 'sky'), setAccent,
+    theme: pick(fromOld(OLD_THEMES, theme), THEMES, 'light'), setTheme,
+    accent: pick(fromOld(OLD_ACCENTS, accent), ACCENTS, 'sky'), setAccent,
     density: pick(density, DENSITIES, 'normal'), setDensity,
     text: pick(text, TEXT_SIZES, 'md'), setText,
     width: pick(width, WIDTHS, 'normal'), setWidth,
-    corners: pick(corners, CORNERS, 'normal'), setCorners,
-    sidebar: pick(sidebar, SIDEBAR_STYLES, 'neutral'), setSidebar,
-    font: pick(font, FONTS, 'system'), setFont,
     zebra: zebra === true, setZebra,
     rowNumbers: rowNumbers !== false, setRowNumbers,
     reduceMotion: reduceMotion === true, setReduceMotion,
@@ -192,14 +149,8 @@ function useSystemDark(enabled: boolean): boolean {
   return enabled && dark;
 }
 
-const LOOK_ATTRS = ['data-theme', 'data-variant', 'data-accent', 'data-density', 'data-text', 'data-width', 'data-corners', 'data-sidebar', 'data-font', 'data-zebra', 'data-motion'] as const;
+const LOOK_ATTRS = ['data-theme', 'data-accent', 'data-density', 'data-text', 'data-width', 'data-zebra', 'data-motion'] as const;
 
-/** Tema scelto → tema di base (chiaro o scuro) e variante: Carta è un chiaro, Grafite e OLED sono scuri. */
-const BASE_THEME: Record<Exclude<Theme, 'system'>, { theme: string; variant: string }> = {
-  light: { theme: 'light', variant: 'none' }, warm: { theme: 'light', variant: 'warm' },
-  dark: { theme: 'dark', variant: 'none' }, graphite: { theme: 'dark', variant: 'graphite' }, oled: { theme: 'dark', variant: 'oled' },
-  contrast: { theme: 'contrast', variant: 'none' }
-};
 /** Ultimo aspetto usato in questo browser: lo legge `public/theme-boot.js` prima che parta l'interfaccia. */
 const BOOT_KEY = 'ui.boot';
 
@@ -225,15 +176,14 @@ export function useApplyUiPrefs(): void {
   const ready = usePreferencesReady();
   const systemDark = useSystemDark(p.theme === 'system');
   const effective = p.theme === 'system' ? (systemDark ? 'dark' : 'light') : p.theme;
-  const base = BASE_THEME[effective as Exclude<Theme, 'system'>] ?? BASE_THEME.light;
   useEffect(() => {
     if (!ready) return;
     const attrs: Record<(typeof LOOK_ATTRS)[number], string> = {
-      'data-theme': base.theme, 'data-variant': base.variant, 'data-accent': p.accent, 'data-density': p.density, 'data-text': p.text, 'data-width': p.width,
-      'data-corners': p.corners, 'data-sidebar': p.sidebar, 'data-font': p.font, 'data-zebra': p.zebra ? 'on' : 'off', 'data-motion': p.reduceMotion ? 'reduced' : 'normal'
+      'data-theme': effective, 'data-accent': p.accent, 'data-density': p.density, 'data-text': p.text, 'data-width': p.width,
+      'data-zebra': p.zebra ? 'on' : 'off', 'data-motion': p.reduceMotion ? 'reduced' : 'normal'
     };
     for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(k, v);
     rememberScene(p.loginScene, p.reduceMotion);
     try { localStorage.setItem(BOOT_KEY, JSON.stringify({ ...attrs, system: p.theme === 'system' })); } catch { /* memoria del browser non disponibile */ }
-  }, [ready, base.theme, base.variant, p.theme, p.accent, p.density, p.text, p.width, p.corners, p.sidebar, p.font, p.zebra, p.reduceMotion, p.loginScene]);
+  }, [ready, effective, p.theme, p.accent, p.density, p.text, p.width, p.zebra, p.reduceMotion, p.loginScene]);
 }

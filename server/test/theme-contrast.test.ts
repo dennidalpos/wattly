@@ -1,10 +1,12 @@
-// Verifica automatica di coerenza visiva e contrasto WCAG 2.1 sui 6 temi × 15 colori principali (90 combinazioni),
-// più token semantici informativi fissi, campioni colore e varianti barra laterale.
+// Verifica automatica di coerenza visiva e contrasto WCAG 2.1 sui 3 temi × 5 colori principali (15 combinazioni),
+// più token semantici informativi fissi, campioni colore e scelte salvate di opzioni che non ci sono più.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { fromOld, OLD_ACCENTS, OLD_LOOK_KEYS, OLD_THEMES } from '../../web/src/lib/look-legacy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const themeCss = fs.readFileSync(path.join(ROOT, 'web', 'src', 'theme-prefs.css'), 'utf8');
@@ -14,11 +16,8 @@ const feedbackSrc = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 
 const toastSrc = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 'ui', 'Toast.tsx'), 'utf8');
 const statusBadgeSrc = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 'records', 'StatusBadge.tsx'), 'utf8');
 
-const ACCENTS = [
-  'sky', 'blue', 'cyan', 'teal', 'emerald', 'green',
-  'indigo', 'violet', 'purple', 'fuchsia', 'rose', 'red',
-  'orange', 'amber', 'slate'
-] as const;
+const ACCENTS = ['sky', 'emerald', 'violet', 'orange', 'slate'] as const;
+const THEMES = ['light', 'dark', 'contrast'] as const;
 
 type Lab = [number, number, number];
 
@@ -138,23 +137,19 @@ const rootVars = {
   '--color-surface': '#ffffff'
 };
 
-type ThemeId = 'light' | 'warm' | 'dark' | 'graphite' | 'oled' | 'contrast';
+type ThemeId = (typeof THEMES)[number];
 
 function computeVars(theme: ThemeId, accent: (typeof ACCENTS)[number]): Record<string, string> {
   const vars: Record<string, string> = { ...rootVars };
   if (accent !== 'sky') Object.assign(vars, parseBlockVars(themeCss, `html[data-accent='${accent}']`));
-  if (theme === 'warm') Object.assign(vars, parseBlockVars(themeCss, "html[data-variant='warm']"));
   if (theme === 'contrast') Object.assign(vars, parseBlockVars(themeCss, "html[data-theme='contrast']"));
-  if (theme === 'dark' || theme === 'graphite' || theme === 'oled') {
-    Object.assign(vars, parseBlockVars(themeCss, "html[data-theme='dark']"));
-    Object.assign(vars, parseBlockVars(themeCss, `html[data-theme='dark'][data-accent='${accent}']`));
-    if (theme === 'graphite') Object.assign(vars, parseBlockVars(themeCss, "html[data-theme='dark'][data-variant='graphite']"));
-    if (theme === 'oled') Object.assign(vars, parseBlockVars(themeCss, "html[data-theme='dark'][data-variant='oled']"));
-  }
+  if (theme === 'dark') Object.assign(vars, parseBlockVars(themeCss, "html[data-theme='dark']"));
   return vars;
 }
 
-test('tutti i 15 accenti e i rispettivi selettori data-accent sono presenti in theme-prefs.css', () => {
+test('i 5 colori, e solo quelli, hanno il loro selettore data-accent in theme-prefs.css', () => {
+  const selectors = [...themeCss.matchAll(/data-accent='([a-z]+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(selectors)].sort(), ACCENTS.filter((a) => a !== 'sky').sort());
   for (const accent of ACCENTS) {
     if (accent !== 'sky') {
       const block = parseBlockVars(themeCss, `html[data-accent='${accent}']`);
@@ -169,11 +164,11 @@ test('tutti i 15 accenti e i rispettivi selettori data-accent sono presenti in t
   }
 });
 
-test('matrice WCAG 2.1: 6 temi × 15 colori (90 combinazioni) rispettano AA, AAA in Alto contrasto e pillole leggibili', () => {
+test('matrice WCAG 2.1: 3 temi × 5 colori (15 combinazioni) rispettano AA, AAA in Alto contrasto e pillole leggibili', () => {
   const failures: string[] = [];
 
   for (const accent of ACCENTS) {
-    for (const theme of ['light', 'warm', 'contrast'] as const) {
+    for (const theme of ['light', 'contrast'] as const) {
       const v = computeVars(theme, accent);
       const minRatio = theme === 'contrast' ? 7.0 : 4.5;
       const surface = resolveColor(v['--color-surface'], v);
@@ -198,7 +193,7 @@ test('matrice WCAG 2.1: 6 temi × 15 colori (90 combinazioni) rispettano AA, AAA
       }
     }
 
-    for (const theme of ['dark', 'graphite', 'oled'] as const) {
+    for (const theme of ['dark'] as const) {
       const v = computeVars(theme, accent);
       const surface = resolveColor(v['--color-surface'], v);
       const head = resolveColor(v['--color-head'], v);
@@ -230,16 +225,16 @@ test('matrice WCAG 2.1: 6 temi × 15 colori (90 combinazioni) rispettano AA, AAA
   assert.deepEqual(failures, [], `Contrasti insufficienti:\n${failures.join('\n')}`);
 });
 
-test('semantica informativa fissa in tutti i 6 temi e usata da Notice, Toast e StatusBadge', () => {
-  for (const theme of ['light', 'warm', 'dark', 'graphite', 'oled', 'contrast'] as const) {
-    const v = computeVars(theme, 'rose');
+test('semantica informativa fissa in tutti i temi e usata da Notice, Toast e StatusBadge', () => {
+  for (const theme of THEMES) {
+    const v = computeVars(theme, 'orange');
     const minRatio = theme === 'contrast' ? 7.0 : 4.5;
     const bg = resolveColor(v['--info-bg'], v);
     const bgStrong = resolveColor(v['--info-bg-strong'], v);
     const text = resolveColor(v['--info-text'], v);
     assert.ok(contrast(text, bg) >= minRatio, `${theme}: --info-text su --info-bg sotto ${minRatio}`);
     assert.ok(contrast(text, bgStrong) >= minRatio, `${theme}: --info-text su --info-bg-strong sotto ${minRatio}`);
-    // Indipendenza dal colore principale scelto (rose vs sky devono coincidere per i token informativi)
+    // Indipendenza dal colore principale scelto (orange vs sky devono coincidere per i token informativi)
     const vSky = computeVars(theme, 'sky');
     assert.equal(v['--info-bg'], vSky['--info-bg'], `${theme}: --info-bg dipende dall'accento`);
     assert.equal(v['--info-text'], vSky['--info-text'], `${theme}: --info-text dipende dall'accento`);
@@ -252,27 +247,27 @@ test('semantica informativa fissa in tutti i 6 temi e usata da Notice, Toast e S
   assert.match(statusBadgeSrc, /FIRMATO:.*'tone-info-badge'/);
 });
 
-test('variante graphite garantisce leggibilità >= 4.5:1 per slate-600 e rose-600 su surface e head', () => {
-  const v = computeVars('graphite', 'sky');
+test('il tema scuro garantisce leggibilità >= 4.5:1 per slate-600 e rose-600 su surface e head', () => {
+  const v = computeVars('dark', 'sky');
   const surface = resolveColor(v['--color-surface'], v);
   const head = resolveColor(v['--color-head'], v);
   for (const token of ['--color-slate-600', '--color-rose-600']) {
     const col = resolveColor(v[token], v);
-    assert.ok(contrast(col, surface) >= 4.5, `graphite ${token} su surface = ${contrast(col, surface).toFixed(2)}`);
-    assert.ok(contrast(col, head) >= 4.5, `graphite ${token} su head = ${contrast(col, head).toFixed(2)}`);
+    assert.ok(contrast(col, surface) >= 4.5, `dark ${token} su surface = ${contrast(col, surface).toFixed(2)}`);
+    assert.ok(contrast(col, head) >= 4.5, `dark ${token} su head = ${contrast(col, head).toFixed(2)}`);
   }
 });
 
-test('tutti i 15 campioni colore in ui-prefs.ts garantiscono spunta bianca >= 4.5:1', () => {
+test('tutti i 5 campioni colore in ui-prefs.ts garantiscono spunta bianca >= 4.5:1', () => {
   const matches = [...uiPrefsSrc.matchAll(/\{\s*value:\s*'([a-z]+)',\s*label:\s*tr\([^)]+\),\s*swatch:\s*'([^']+)'\s*\}/g)];
-  assert.equal(matches.length, 15, 'Attesi 15 campioni in ACCENTS');
+  assert.deepEqual(matches.map((m) => m[1]), [...ACCENTS], 'Attesi i 5 campioni in ACCENTS');
   for (const [, name, swatch] of matches) {
     const ratio = contrast(WHITE, resolveColor(swatch, rootVars));
     assert.ok(ratio >= 4.5, `Swatch ${name} (${swatch}): contrasto con bianco ${ratio.toFixed(2)} < 4.5`);
   }
 });
 
-test('toni semantici, profili modulo, tab inattiva e bordo campo rispettano AA e AAA in tutti i 6 temi', () => {
+test('toni semantici, profili modulo, tab inattiva e bordo campo rispettano AA e AAA in tutti i temi', () => {
   for (const col of ['amber', 'rose', 'emerald'] as const) {
     for (const shade of ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950']) {
       if (themeRootVars[`--wl-${col}-${shade}`]) rootVars[`--color-${col}-${shade}`] = `var(--wl-${col}-${shade})`;
@@ -297,7 +292,7 @@ test('toni semantici, profili modulo, tab inattiva e bordo campo rispettano AA e
     ['condomini on condomini-soft', '--color-condomini', '--color-condomini-soft']
   ];
   const failures: string[] = [];
-  for (const theme of ['light', 'warm', 'dark', 'graphite', 'oled', 'contrast'] as const) {
+  for (const theme of THEMES) {
     const v = computeVars(theme, 'sky');
     for (const [label, fg, bg, isUi] of checks) {
       const minRatio = isUi ? 3.0 : theme === 'contrast' ? 7.0 : 4.5;
@@ -326,4 +321,39 @@ test('nessun file TSX usa classi di sfondo/bordo non compatibili con il tema scu
   };
   walk(webSrc);
   assert.deepEqual(hits, [], `Classi vietate trovate:\n${hits.join('\n')}`);
+});
+
+test('ogni tema e colore che non c\'è più passa a uno che esiste', () => {
+  const offered = (name: string) => {
+    const list = new RegExp(`export const ${name}[^=]*= \\[([\\s\\S]*?)\\n\\];`).exec(uiPrefsSrc)![1];
+    return [...list.matchAll(/value: '([a-z]+)'/g)].map((m) => m[1]);
+  };
+  assert.deepEqual(offered('THEMES'), [...THEMES, 'system']);
+  assert.deepEqual(offered('ACCENTS'), [...ACCENTS]);
+  assert.deepEqual(Object.keys(OLD_THEMES).sort(), ['graphite', 'oled', 'warm']);
+  assert.deepEqual(Object.keys(OLD_ACCENTS).sort(), ['amber', 'blue', 'cyan', 'fuchsia', 'green', 'indigo', 'purple', 'red', 'rose', 'teal']);
+  for (const to of Object.values(OLD_THEMES)) assert.ok(offered('THEMES').includes(to), to);
+  for (const to of Object.values(OLD_ACCENTS)) assert.ok(offered('ACCENTS').includes(to), to);
+  assert.deepEqual(OLD_LOOK_KEYS, ['ui.corners', 'ui.sidebar', 'ui.font']);
+  // Un valore di oggi, o qualunque altra cosa salvata, resta com'è
+  for (const v of ['dark', 'slate', 'constructor', undefined, 3]) assert.equal(fromOld(OLD_ACCENTS, v), v);
+});
+
+test('theme-boot.js applica gli stessi colori di look-legacy e ignora le opzioni tolte', () => {
+  const boot = fs.readFileSync(path.join(ROOT, 'web', 'public', 'theme-boot.js'), 'utf8');
+  const run = (saved: Record<string, unknown>) => {
+    const attrs: Record<string, string> = {};
+    vm.runInNewContext(boot, {
+      localStorage: { getItem: () => JSON.stringify(saved) },
+      matchMedia: () => ({ matches: true }),
+      document: { documentElement: { setAttribute: (k: string, v: string) => { attrs[k] = v; } } }
+    });
+    return attrs;
+  };
+  for (const accent of [...ACCENTS, ...Object.keys(OLD_ACCENTS)]) {
+    assert.equal(run({ 'data-accent': accent })['data-accent'], fromOld(OLD_ACCENTS, accent), accent);
+  }
+  assert.deepEqual(run({ 'data-theme': 'dark', 'data-variant': 'oled', 'data-accent': 'fuchsia', 'data-font': 'serif', 'data-sidebar': 'dark', 'data-corners': 'sharp' }),
+    { 'data-theme': 'dark', 'data-accent': 'violet' });
+  assert.equal(run({ system: true, 'data-theme': 'light' })['data-theme'], 'dark');
 });
