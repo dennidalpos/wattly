@@ -56,6 +56,7 @@ const steps = [
   { name: 'Modulo del portale tolto: nessuna pagina lo nomina', args: ['tests/no_portal_e2e.mjs'], expect: 'SENZA PORTALE E2E: TUTTO OK' },
   { name: 'Documenti e PDA superati: solo nello Storico', args: ['tests/superseded_documents_e2e.mjs'], expect: 'DOCUMENTI SUPERATI E2E: TUTTO OK' },
   { name: 'Anteprima dei documenti, accesso, velo e console', args: ['tests/viewer_look_e2e.mjs'], expect: 'ANTEPRIMA E ASPETTO E2E: TUTTO OK' },
+  { name: 'Screenshot, annotazioni e bozza email di supporto', args: ['tests/support_capture_e2e.mjs'], expect: 'SUPPORTO SCREENSHOT E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];
 

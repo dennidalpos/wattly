@@ -31,6 +31,7 @@ import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { NavigationTrailProvider } from './context/NavigationTrailContext';
 import { MenuCount, MenuCountsProvider, SectionCount } from './context/MenuCounts';
 import { TopBarProvider } from './context/TopBarContext';
+import { SupportCaptureProvider } from './components/support/SupportCaptureContext';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
 import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
@@ -168,6 +169,7 @@ function Frame({ user }: { user: UserInfo }) {
         </aside>
 
         <TopBarProvider>
+        <SupportCaptureProvider>
         <div className="flex-1 flex flex-col min-w-0">
           <TopBar user={{ name: user.fullName, role: roleLabel(user) }} onMenu={() => setNavOpen(true)} onSearch={() => setSearchOpen(true)} onLogout={logout} />
 
@@ -191,6 +193,7 @@ function Frame({ user }: { user: UserInfo }) {
             </ErrorBoundary>
           </MainArea>
         </div>
+        </SupportCaptureProvider>
         </TopBarProvider>
       </div>
     </MenuCountsProvider>

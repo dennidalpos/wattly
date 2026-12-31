@@ -443,6 +443,11 @@ export function prepare({ icon, dir, onLastClosed }) {
   const allowed = (what, from) => what === 'clipboard-sanitized-write' && sameSite(from);
   s.setPermissionRequestHandler((_page, what, done, details) => { done(allowed(what, details.requestingUrl)); });
   s.setPermissionCheckHandler((_page, what, from) => allowed(what, from));
+  // Cattura della finestra corrente per la funzione integrata di screenshot e supporto (solo dalla stessa origine di Wattly)
+  s.setDisplayMediaRequestHandler((req, done) => {
+    if (sameSite(req.securityOrigin) && req.frame) done({ video: req.frame });
+    else done({});
+  });
   // Con il server spento la sua porta può prenderla un altro programma: non deve ricevere né le pagine né l'accesso di chi usa Wattly
   s.webRequest.onBeforeRequest(({ id, url }, done) => {
     const toServer = /^(http|ws)s?:/.test(url);

@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, ClipboardPlus, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, Camera, CircleUserRound, CircleX, ClipboardPlus, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { koLink, useMenuCounts } from '../../context/MenuCounts';
 import { usePortal } from '../../context/PortalContext';
 import { AgentViewMenu } from '../../context/AgentViewContext';
 import { ScopeMenu } from '../../context/ScopeContext';
 import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
 import { useSlotHasContent, useTopBar } from '../../context/TopBarContext';
+import { useSupportCapture } from '../support/SupportCaptureContext';
 import { LOOK_KEYS } from '../../lib/ui-prefs';
 import { tr } from '../../i18n';
 import { LanguageSelect } from './LanguageSelect';
@@ -79,6 +80,7 @@ function LookMenu() {
  */
 export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: string; role: string }; onMenu: () => void; onSearch: () => void; onLogout: () => void }) {
   const slots = useTopBar();
+  const support = useSupportCapture();
   const hasTabs = useSlotHasContent(slots?.tabs ?? null);
   const hasActions = useSlotHasContent(slots?.actions ?? null);
   const hasSubtitle = useSlotHasContent(slots?.subtitle ?? null);
@@ -120,6 +122,16 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             <Item to="/pratiche?nuova=1" icon={ClipboardPlus}>{tr('Pratica')}</Item>
           </Menu>
           <JobsMenu />
+          <button
+            type="button"
+            onClick={support.openDraft}
+            title={tr('Segnala problema / Screenshot')}
+            aria-label={support.shotCount ? tr('Segnala problema ({{n}} screenshot in bozza)', { n: support.shotCount }) : tr('Segnala problema / Screenshot')}
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-field bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer focus-ring"
+          >
+            <Camera className="w-4 h-4" aria-hidden="true" />
+            {support.shotCount > 0 && <span aria-hidden="true" className="rounded px-1 bg-sky-100 text-brand tabular-nums font-semibold">{support.shotCount}</span>}
+          </button>
           <LookMenu />
           <AlertsMenu />
           <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4" aria-hidden="true" /> <span className="max-xl:hidden max-w-36 truncate">{user.name}</span></>}>
