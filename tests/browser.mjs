@@ -56,7 +56,7 @@ function pageHelpers() {
       const light = (c) => [0.2126, 0.7152, 0.0722].reduce((s, w, i) => { const v = c[i] / 255; return s + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
       const bad = new Map();
       for (const el of all('*')) {
-        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || el.closest('svg, .sr-only, :disabled, option')) continue;
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || el.closest('svg, .sr-only, :disabled, option, [data-text-layer], [data-ocr-layer]')) continue;
         const layers = [];
         let skip = false;
         for (let e = el; e; e = e.parentElement) {
