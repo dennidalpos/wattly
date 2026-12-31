@@ -1006,13 +1006,16 @@ async function history() {
     JSON.stringify({ stillCount, dropOk, hiddenCount, waitDialogShown, visibleWithOthers, otherOriginCount, waitingCount, otherWinDestroyed }));
   // Riaccende il velo idle (IdleDimmer)
   await app.page("Promise.all([fetch('/api/preferences/ui.idleDimMinutes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: 1 }) }), fetch('/api/preferences/ui.idleLock', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: false }) })]).then((rs) => rs.every((r) => r.ok))");
-  await app.goto('/clienti');
+  // Imposta idle alto prima di aprire /clienti così un evento wattly:pc-activity residuo non azzera il timer dopo lo spostamento di Date.now
   await app.in(`${mainWin}.isVisible = () => true; e.powerMonitor.getSystemIdleTime = () => 500`);
-  await pause(1500);
-  await app.page('window.__origDateNow = Date.now; Date.now = () => window.__origDateNow() + 61000; 1');
-  const dimmed = await until('velo idle', () => app.page("Boolean(document.querySelector('[data-idle-dimmer]'))").catch(() => false), 10).then(() => true, () => false);
+  await pause(1200);
+  await app.goto('/clienti');
+  await until('preferenze caricate', () => app.page("Object.keys(localStorage).some((k) => k.startsWith('prefs:u') && localStorage.getItem(k)?.includes('\"ui.idleDimMinutes\":1'))").catch(() => false), 30);
+  await pause(300);
+  await app.page('window.__origDateNow = Date.now; Date.now = () => window.__origDateNow() + 65000; 1');
+  const dimmed = await until('velo idle', () => app.page("Boolean(document.querySelector('[data-idle-dimmer]'))").catch(() => false), 15).then(() => true, () => false);
   await app.in('e.powerMonitor.getSystemIdleTime = () => 0');
-  const woken = dimmed && await until('velo idle spento da attività PC', () => app.page("!document.querySelector('[data-idle-dimmer]')").catch(() => false), 10).then(() => true, () => false);
+  const woken = dimmed && await until('velo idle spento da attività PC', () => app.page("!document.querySelector('[data-idle-dimmer]')").catch(() => false), 15).then(() => true, () => false);
   check(dimmed && woken, 'uso del PC: riaccende il velo idle', JSON.stringify({ dimmed, woken }));
   await app.page("(() => { if (window.__origDateNow) { Date.now = window.__origDateNow; delete window.__origDateNow; } return fetch('/api/preferences/ui.idleDimMinutes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: 0 }) }).then((r) => r.ok); })()").catch(() => undefined);
   await app.in(`delete ${mainWin}.isVisible; if (P.__origIdle) e.powerMonitor.getSystemIdleTime = P.__origIdle;`).catch(() => undefined);

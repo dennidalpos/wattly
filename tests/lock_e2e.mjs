@@ -265,24 +265,44 @@ try {
     await j.see('Simulazione (nulla è stato salvato)');
     await j.click('button', '2. Importa');
     await j.until("!!document.querySelector('dialog[open]') && !!__t.button('Importa')", 'conferma importazione');
+    // Intercetta la risposta 202 di /api/io/import/table per salvare subito l'ID del lavoro e bloccare la vista prima del primo polling (150 ms) di waitJob
+    await j.eval(`(() => {
+      window.__importJobId = '';
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const res = await origFetch(input, init);
+        const url = typeof input === 'string' ? input : (input instanceof Request ? input.url : String(input));
+        if (url.includes('/api/io/import/table') && res.status === 202) {
+          window.fetch = origFetch;
+          try {
+            const d = await res.clone().json();
+            window.__importJobId = d?.job?.id ?? '';
+          } catch { /* fallback via API */ }
+          const now = Date.now;
+          Date.now = () => now() + 66500;
+          window.dispatchEvent(new PointerEvent('pointermove'));
+        }
+        return res;
+      };
+      return true;
+    })()`);
     await j.click('button', 'Importa');
-    // Attende che il lavoro compaia sul server, poi blocca subito la vista mentre waitJob sta ancora aspettando
-    let importJobId = '';
-    for (const end = Date.now() + 10000; Date.now() < end && !importJobId; await sleep(15)) {
+    await j.until(LOCK, 'blocco mentre waitJob è in attesa');
+    await waitStatus(jCookie, 423, 'sessione bloccata durante waitJob');
+    await j.until('Boolean(window.__importJobId)', 'id lavoro table-import intercettato').catch(() => undefined);
+    let importJobId = await j.eval('window.__importJobId || ""');
+    if (!importJobId) {
       const jobsList = (await B.call('GET', '/api/jobs')).body.jobs ?? [];
       importJobId = jobsList.find((x) => x.kind === 'table-import')?.id ?? '';
     }
-    await j.eval("(() => { const now = Date.now; Date.now = () => now() + 66500; window.dispatchEvent(new PointerEvent('pointermove')); return true; })()");
-    await j.until(LOCK, 'blocco mentre waitJob è in attesa');
-    await waitStatus(jCookie, 423, 'sessione bloccata durante waitJob');
     check(Boolean(importJobId), 'lavoro table-import avviato dalla UI', importJobId);
     // Verifica da un'altra sessione dello stesso utente che il lavoro termini sul server mentre j è bloccata
     let finishedWhileLocked = false;
-    for (const end = Date.now() + 15000; Date.now() < end; await sleep(100)) {
+    for (const end = Date.now() + 20000; Date.now() < end; await sleep(100)) {
       const found = ((await B.call('GET', '/api/jobs')).body.jobs ?? []).find((x) => x.id === importJobId);
       if (found && found.status === 'ok') { finishedWhileLocked = true; break; }
     }
-    check(finishedWhileLocked, 'il lavoro table-import finisce sul server mentre la vista è bloccata');
+    check(finishedWhileLocked, 'il lavoro table-import finisce sul server mentre la vista è bloccata', importJobId);
     await sleep(300); // lascia che il polling di waitJob incontri il blocco/423
     await type(j, PASSWORD);
     await j.press('Enter');

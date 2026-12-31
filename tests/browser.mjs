@@ -197,7 +197,7 @@ export async function openBrowser() {
           await sleep(60);
         }
       },
-      see: (text) => page.until(`__t.text().includes(${JSON.stringify(text)})`, `testo "${text}"`),
+      see: (text, timeout) => page.until(`__t.text().includes(${JSON.stringify(text)})`, `testo "${text}"`, timeout),
       async goto(url) {
         // Con la sola àncora diversa il browser terrebbe la pagina di prima: qui la si vuole appena aperta
         if (url.includes('#') && await page.eval('location.href.split("#")[0]') === url.split('#')[0]) await cmd('Page.navigate', { url: 'about:blank' });

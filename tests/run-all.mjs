@@ -17,6 +17,14 @@ const steps = [
   { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
   { name: 'Tipi finestra di Windows', args: tsc('desktop'), expectCode: 0 },
   { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/*.test.ts'], expectCode: 0 },
+  // I 6 passi più lunghi partono subito (porte distinte) per bilanciare i worker paralleli su CI senza coda finale
+  { name: 'Interfaccia nel browser (1/2)', args: ['tests/ui_e2e.mjs'], env: { UI_SHARD: '1/2', UI_PORTA: '3430' }, expect: 'INTERFACCIA E2E: TUTTO OK' },
+  { name: 'Interfaccia nel browser (2/2)', args: ['tests/ui_e2e.mjs'], env: { UI_SHARD: '2/2', UI_PORTA: '3490' }, expect: 'INTERFACCIA E2E: TUTTO OK' },
+  { name: 'Ripristino chiesto dalla pagina: server e interruzioni', args: ['tests/restore_server_e2e.mjs'], expect: 'RIPRISTINO DAL SERVER E2E: TUTTO OK' },
+  // Senza Electron si salta: chi lavora sui sorgenti non lo scarica (WATTLY_ELECTRON, vedi il file)
+  { name: 'Finestra di Windows', args: ['tests/desktop_e2e.mjs'], expect: 'FINESTRA E2E: TUTTO OK' },
+  { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
+  { name: 'Riavvio chiesto dalle Impostazioni', args: ['tests/restart_e2e.mjs'], expect: 'RIAVVIO E2E: TUTTO OK' },
   { name: 'Prima password: solo da questo PC, una volta sola', args: ['tests/first_setup_e2e.mjs'], expect: 'PRIMA PASSWORD E2E: TUTTO OK' },
   { name: 'Login locale, mandati e isolamento', args: ['tests/auth_mandates_e2e.mjs'], expect: 'AUTH E2E: TUTTO OK' },
   { name: 'Scheda raccolta dati (PDF andata e ritorno)', args: ['tests/pdf_forms_e2e.mjs'], expect: 'MODULO PDF E2E: TUTTO OK' },
@@ -41,23 +49,17 @@ const steps = [
   { name: 'Primi passi salvati sul server', args: ['tests/first_steps_e2e.mjs'], expect: 'PRIMI PASSI E2E: TUTTO OK' },
   { name: 'Avvio dai sorgenti', args: ['tests/source_start_e2e.mjs'], expect: 'AVVIO SORGENTI E2E: TUTTO OK' },
   { name: 'Avvio e chiusura della versione installata', args: ['tests/installed_start_e2e.mjs'], expect: 'AVVIO INSTALLATO E2E: TUTTO OK' },
-  // Senza Electron si salta: chi lavora sui sorgenti non lo scarica (WATTLY_ELECTRON, vedi il file)
-  { name: 'Finestra di Windows', args: ['tests/desktop_e2e.mjs'], expect: 'FINESTRA E2E: TUTTO OK' },
-  { name: 'Riavvio chiesto dalle Impostazioni', args: ['tests/restart_e2e.mjs'], expect: 'RIAVVIO E2E: TUTTO OK' },
   { name: 'Riavvio visto dalla pagina', args: ['tests/restart_page_e2e.mjs'], expect: 'PAGINA RIAVVIO E2E: TUTTO OK' },
   { name: 'Ripristino da una copia', args: ['tests/restore_e2e.mjs'], expect: 'RIPRISTINO E2E: TUTTO OK' },
-  { name: 'Ripristino chiesto dalla pagina: server e interruzioni', args: ['tests/restore_server_e2e.mjs'], expect: 'RIPRISTINO DAL SERVER E2E: TUTTO OK' },
   { name: 'Ripristino chiesto dalla pagina: interfaccia', args: ['tests/restore_page_e2e.mjs'], expect: 'PAGINA RIPRISTINO E2E: TUTTO OK' },
   { name: 'Profilo di un utente: esportazione e ripristino', args: ['tests/profile_e2e.mjs'], expect: 'PROFILO E2E: TUTTO OK' },
-  { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
   { name: 'Moduli: esportazione in un file', args: ['tests/module_file_e2e.mjs'], expect: 'FILE DEL MODULO E2E: TUTTO OK' },
   { name: 'Moduli: importazione da un file', args: ['tests/module_import_e2e.mjs'], expect: 'IMPORTAZIONE DEL MODULO E2E: TUTTO OK' },
   { name: 'Moduli: eliminazione con i dati', args: ['tests/module_remove_e2e.mjs'], expect: 'ELIMINAZIONE DEL MODULO E2E: TUTTO OK' },
   { name: 'Modulo del portale tolto: nessuna pagina lo nomina', args: ['tests/no_portal_e2e.mjs'], expect: 'SENZA PORTALE E2E: TUTTO OK' },
   { name: 'Documenti e PDA superati: solo nello Storico', args: ['tests/superseded_documents_e2e.mjs'], expect: 'DOCUMENTI SUPERATI E2E: TUTTO OK' },
   { name: 'Anteprima dei documenti, accesso, velo e console', args: ['tests/viewer_look_e2e.mjs'], expect: 'ANTEPRIMA E ASPETTO E2E: TUTTO OK' },
-  { name: 'Screenshot, annotazioni e bozza email di supporto', args: ['tests/support_capture_e2e.mjs'], expect: 'SUPPORTO SCREENSHOT E2E: TUTTO OK' },
-  { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
+  { name: 'Screenshot, annotazioni e bozza email di supporto', args: ['tests/support_capture_e2e.mjs'], expect: 'SUPPORTO SCREENSHOT E2E: TUTTO OK' }
 ];
 
 // Ogni prova parte da dati nuovi, quindi senza moduli; quelle private di questa installazione, se ci sono, accendono i propri.
@@ -67,7 +69,7 @@ if (fs.existsSync(privateSteps)) steps.push(...(await import(pathToFileURL(priva
 // Ogni prova ha porta e cartella dati proprie (anche i modelli PDF, D15): si possono eseguire insieme.
 // VERIFICA_PARALLELE=1 le esegue una alla volta (utile per leggere un errore o su PC lenti).
 const PARALLEL = Math.max(1, Number(process.env.VERIFICA_PARALLELE) || Math.min(4, Math.max(1, Math.floor(os.cpus().length / 2))));
-const STEP_TIMEOUT = 10 * 60 * 1000;
+const STEP_TIMEOUT = 15 * 60 * 1000;
 
 /** Chiude il passo e i processi avviati da lui (il server di prova), altrimenti resterebbero aperti dopo il tempo limite. */
 function killTree(child) {

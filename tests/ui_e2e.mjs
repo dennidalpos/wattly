@@ -155,9 +155,27 @@ const queue = [];
 
 /** Mentre si corregge una prova: SOLO_GRUPPI='Colori|Forniture' esegue solo quei gruppi. L'esito lo dice, per non scambiarlo per la prova intera. */
 const ONLY = process.env.SOLO_GRUPPI ? new RegExp(`^(?:${process.env.SOLO_GRUPPI})$`) : null;
+/** Divisione deterministica in più processi su CI (UI_SHARD=1/2, UI_SHARD=2/2). Ogni processo ha il proprio database temporaneo. */
+const SHARD = (() => {
+  const m = /^(\d+)\/(\d+)$/.exec(process.env.UI_SHARD || '');
+  if (!m) return null;
+  const idx = Number(m[1]) - 1;
+  const total = Number(m[2]);
+  if (total < 2 || idx < 0 || idx >= total) throw new Error(`UI_SHARD non valido: ${process.env.UI_SHARD}`);
+  return { idx, total };
+})();
+const seenNames = new Map();
+function shardOf(key, total) {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % total;
+}
 /** Ogni gruppo ha la sua pagina con cookie propri: ne girano alcuni insieme e un errore in uno non ferma gli altri. */
 async function group(name, run) {
   if (ONLY && !ONLY.test(name)) return;
+  const occ = (seenNames.get(name) ?? 0) + 1;
+  seenNames.set(name, occ);
+  if (SHARD && shardOf(`${name}#${occ}`, SHARD.total) !== SHARD.idx) return;
   // Chi finisce passa il posto al primo in coda, senza liberarlo
   if (running < TOGETHER) running++;
   else await new Promise((go) => { queue.push(go); });
@@ -521,12 +539,11 @@ try {
     group('Ricerca e contatori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
-      const today = (await A.call('GET', '/api/dashboard/today')).body;
-      await p.until("document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]').length === 2", 'contatori nel menu');
-      const inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
       await p.goto(`${srv.base}/pratiche`);
       const badge = (path) => p.eval(`document.querySelector('.app-topbar [role=navigation] a[href="${path}"] [title]')?.title`);
-      await p.until("!!document.querySelector('.app-topbar [role=navigation] a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nelle linguette');
+      await p.until("document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]').length === 2 && !!document.querySelector('.app-topbar [role=navigation] a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nel menu e nelle linguette');
+      const today = (await A.call('GET', '/api/dashboard/today')).body;
+      const inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
       const shown = [await badge('/pratiche/scadenze'), await badge('/pratiche')];
       check(shown.join() === inMenu, 'menu: la voce Pratiche porta i numeri delle sue linguette', `${inMenu} | ${shown.join()}`);
       check(shown[0] === `Forniture da ricontattare: ${today.expiringCount}` && shown[1] === `Pratiche KO: ${today.koCount}`, 'menu: contatori uguali a Oggi', shown.join(', '));

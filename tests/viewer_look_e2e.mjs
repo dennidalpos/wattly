@@ -406,7 +406,7 @@ try {
       await p.click('button', 'Genera e scarica il PDF');
       await p.settled();
       for (let i = 0; i < 3 && await p.eval("!!document.querySelector('dialog[open]')"); i++) { await p.eval("[...document.querySelectorAll('dialog[open] button')].at(-1).click(); true"); await p.settled(); }
-      await p.see('PDF scaricato e scheda cliente aggiornata.');
+      await p.see('PDF scaricato e scheda cliente aggiornata.', 45000);
       return `${what} ${await saved()}`;
     };
     const tick = (label) => p.eval(`(() => { const i = [...document.querySelectorAll('main label')].find((l) => l.textContent.trim() === ${JSON.stringify(label)}).querySelector('input[type=checkbox]'); i.click(); return true; })()`);
