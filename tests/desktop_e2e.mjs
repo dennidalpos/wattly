@@ -1188,6 +1188,71 @@ async function packaged() {
   }
 }
 
+/** Luminosità media e deviazione di un rettangolo di un'immagine: per dire se una zona è vuota o ha contenuto. */
+function regionStats(img, rect) {
+  const { createCanvas } = requireServer('@napi-rs/canvas');
+  const c = createCanvas(img.width, img.height);
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const x = Math.max(0, Math.round(rect.x)), y = Math.max(0, Math.round(rect.y));
+  const w = Math.max(1, Math.min(img.width - x, Math.round(rect.width)));
+  const h = Math.max(1, Math.min(img.height - y, Math.round(rect.height)));
+  const d = g.getImageData(x, y, w, h).data;
+  let sum = 0, sumSq = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; sum += l; sumSq += l * l; n++; }
+  const mean = sum / n;
+  return { mean, stddev: Math.sqrt(Math.max(0, sumSq / n - mean * mean)) };
+}
+
+/**
+ * Screenshot dell'anteprima di un allegato: la cattura schermo deve partire davvero e riprendere il documento.
+ * Regressione del permesso `display-capture`: getDisplayMedia lo chiede a setPermissionRequestHandler PRIMA di
+ * setDisplayMediaRequestHandler; se negato, la cattura non parte (NotAllowedError) e l'overlay non compare mai.
+ * La prova headless (support_capture_e2e) simula getDisplayMedia, quindi questo percorso reale si copre solo qui.
+ */
+async function screenshot() {
+  const w = place('screenshot', PORT + 12);
+  const app = w.start();
+  await app.loaded();
+  const { A, id } = await newClient(w);
+  const fd = new FormData();
+  fd.append('clientId', String(id));
+  fd.append('category', 'BOLLETTA_LUCE');
+  fd.append('files', new Blob([await fakeBillPdf()], { type: 'application/pdf' }), 'bolletta-prova.pdf');
+  const up = await A.call('POST', '/api/media/upload', fd);
+  check(up.status === 201, 'allegato PDF di prova caricato', String(up.status));
+  await enter(app);
+  await app.goto(`/clienti/${id}/allegati`);
+  await until('riga allegato visibile', () => app.page(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'bolletta-prova.pdf')`), 60);
+  await app.page(`(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'bolletta-prova.pdf'); b.click(); })()`);
+  const preview = `[...document.querySelectorAll('dialog[open]')].find((d) => (d.getAttribute('aria-label') || '').startsWith('Anteprima'))`;
+  await until('anteprima aperta', () => app.page(`Boolean(${preview})`), 60);
+  await until('pdf renderizzato', () => app.page(`(() => { const c = ${preview}?.querySelector('canvas'); return !!c && c.width > 50 && c.height > 50; })()`), 60);
+  await pause(600);
+
+  const geo = await app.page(`(() => { const r = ${preview}.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, vw: window.innerWidth }; })()`);
+  // Verità di riferimento: screenshot reale della pagina (CDP), che include il dialog nel top layer
+  const truthB64 = await app.in(`const d = win().webContents.debugger; d.attach('1.3'); try { return (await d.sendCommand('Page.captureScreenshot', { format: 'png' })).data; } finally { d.detach(); }`);
+  // Clic vero (transient user activation): getDisplayMedia la richiede, un .click() sintetico non basta
+  const pt = await app.page(`(() => { const b = [...${preview}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Screenshot'); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await app.in(`const d = win().webContents.debugger; d.attach('1.3'); try { for (const type of ['mousePressed', 'mouseReleased']) await d.sendCommand('Input.dispatchMouseEvent', { type, x: ${pt.x}, y: ${pt.y}, button: 'left', clickCount: 1 }); } finally { d.detach(); }`);
+
+  const src = await until('overlay ritaglio con immagine catturata', () => app.page(`(() => { const ds = [...document.querySelectorAll('dialog[open]')]; const img = ds[ds.length - 1]?.querySelector('[data-support-overlay] img'); return img && img.src.startsWith('data:image/png') ? img.src : null; })()`), 30).catch(() => null);
+  check(Boolean(src), 'Screenshot nell\'anteprima allegato: la cattura schermo parte (permesso display-capture concesso)', src ? `${src.length} caratteri` : 'nessun overlay: cattura negata');
+  if (src) {
+    const { loadImage } = requireServer('@napi-rs/canvas');
+    const truth = await loadImage(Buffer.from(truthB64, 'base64'));
+    const cap = await loadImage(Buffer.from(src.split(',')[1], 'base64'));
+    const zone = (img) => regionStats(img, { x: geo.x * (img.width / geo.vw), y: geo.y * (img.width / geo.vw), width: geo.width * (img.width / geo.vw), height: geo.height * (img.width / geo.vw) });
+    const a = zone(truth), b = zone(cap);
+    check(Math.abs(a.mean - b.mean) < 12 && Math.abs(a.stddev - b.stddev) < 12 && b.stddev > 8,
+      'lo screenshot riprende davvero il documento nell\'anteprima, non un riquadro vuoto',
+      `verità ${a.mean.toFixed(1)}/${a.stddev.toFixed(1)} · cattura ${b.mean.toFixed(1)}/${b.stddev.toFixed(1)}`);
+  }
+  await w.script('--chiudi');
+  await app.exited;
+}
+
 try {
   if (fs.existsSync(path.join(ELECTRON, 'electron.d.ts'))) {
     const config = path.join(ROOT, 'tsconfig.json');
@@ -1198,7 +1263,7 @@ try {
   } else console.log('OK   tipi veri di Electron non controllati: electron.d.ts non è accanto a electron.exe');
   await buildProgram();
   // PROVA=nome ne esegue una sola
-  const all = { everyDay, problems, localhost, certificate, closings, history, troubles, packaged };
+  const all = { everyDay, problems, localhost, certificate, closings, history, troubles, packaged, screenshot };
   const jobs = Object.entries(all).filter(([n]) => !process.env.PROVA || process.env.PROVA === n);
   const parallel = Math.min(4, Math.max(2, Math.floor(os.cpus().length / 2)));
   await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, async () => {

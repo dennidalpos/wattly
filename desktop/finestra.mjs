@@ -1,6 +1,7 @@
 // Finestre di Wattly: mostrano solo le pagine del server acceso su questo PC. Nessuna istruzione del programma arriva alle pagine (nessun
 // preload, nessun messaggio tra pagina e programma), quindi una pagina qui può fare quello che farebbe in un browser, e niente di più.
-// Le altre regole: indirizzi esterni nel browser di Windows e solo di quattro tipi, nessun permesso oltre alla copia negli appunti,
+// Le altre regole: indirizzi esterni nel browser di Windows e solo di quattro tipi, nessun permesso oltre alla copia negli appunti e alla
+// cattura dello schermo per lo screenshot integrato (solo questa origine),
 // in HTTPS solo il certificato di questo server. Con modifiche non salvate Electron non chiude e non dice perché: qui lo si chiede.
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, screen, session, shell } from 'electron';
 import fs from 'node:fs';
@@ -440,7 +441,8 @@ export function prepare({ icon, dir, onLastClosed }) {
   });
 
   const s = session.defaultSession;
-  const allowed = (what, from) => what === 'clipboard-sanitized-write' && sameSite(from);
+  // getDisplayMedia chiede 'display-capture' qui prima di arrivare a setDisplayMediaRequestHandler: senza, lo screenshot non parte mai
+  const allowed = (what, from) => (what === 'clipboard-sanitized-write' || what === 'display-capture') && sameSite(from);
   s.setPermissionRequestHandler((_page, what, done, details) => { done(allowed(what, details.requestingUrl)); });
   s.setPermissionCheckHandler((_page, what, from) => allowed(what, from));
   // Cattura della finestra corrente per la funzione integrata di screenshot e supporto (solo dalla stessa origine di Wattly)
