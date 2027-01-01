@@ -921,6 +921,15 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'rapporto', PASSWORD);
       await p.goto(`${srv.base}/fornitori?supplier=${supplier.slug}`);
+      // Portatile con un documento affiancato (FilePreview scrive --dock-w): il fornitore scelto sopra, l'elenco sotto, tutto leggibile
+      await p.size(1366, 768);
+      const columns = "(() => { const [list, one] = [__t.field('Filtra fornitore...'), __t.button('Configura rapporto')].map((e) => e.getBoundingClientRect()); return [Math.round(list.width), list.top > one.bottom ? 'sotto' : 'accanto'].join(' '); })()";
+      await p.eval("document.documentElement.style.setProperty('--dock-w', '628px'); true");
+      const docked = await p.eval(columns);
+      await p.eval("document.documentElement.style.removeProperty('--dock-w'); true");
+      const whole = await p.eval(columns);
+      check(parseInt(docked, 10) >= 150 && docked.endsWith('sotto') && whole.endsWith('accanto'), 'Fornitori a 1366 px: elenco leggibile anche con un documento affiancato', `${docked} | ${whole}`);
+      await p.size(1920, 1080);
       await p.click('button', 'Configura rapporto');
       await p.click('button', 'Aggiungi codice');
       await p.fill('Codice 1', 'ZR-PROVA-1');

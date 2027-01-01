@@ -218,8 +218,9 @@ export function SuppliersPage() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className={`${cardClass} overflow-hidden h-fit ${asked ? 'max-lg:hidden' : ''}`}>
+        // Una o tre colonne secondo lo spazio vero (@container): con un documento affiancato il fornitore scelto sta sopra e l'elenco sotto
+        <div className="@container"><div className="grid grid-cols-1 @min-[45rem]:grid-cols-3 gap-6">
+          <div className={`${cardClass} overflow-hidden h-fit lg:@max-[45rem]:order-last ${asked ? 'max-lg:hidden' : ''}`}>
             <CardHeader
               title={tr('Fornitori')}
               count={suppliers.length}
@@ -299,7 +300,7 @@ export function SuppliersPage() {
             </ScrollBox>
           </div>
 
-          <div ref={detail} tabIndex={-1} className={`lg:col-span-2 min-w-0 space-y-2 scroll-mt-bar outline-none ${asked ? '' : 'max-lg:hidden'}`}>
+          <div ref={detail} tabIndex={-1} className={`@min-[45rem]:col-span-2 min-w-0 space-y-2 scroll-mt-bar outline-none ${asked ? '' : 'max-lg:hidden'}`}>
             <Link to="/fornitori" className="lg:hidden inline-block text-xs font-semibold text-brand tap-link hover:underline">{tr('Tutti i fornitori')}</Link>
             <SupplierDetail
               s={selected}
@@ -312,7 +313,7 @@ export function SuppliersPage() {
               onSaved={() => void reload()}
             />
           </div>
-        </div>
+        </div></div>
       )}
 
       <OtherSupplierLogosPanel open={logosOpen} onClose={() => setLogosOpen(false)} />
@@ -540,7 +541,7 @@ function RuleLevel({ s, chosen, canManage, onEdit, onSaved }: { s: Supplier; cho
           action={canManage && <Button variant="primary" onClick={onEdit}><Pencil className="w-4 h-4" /> {tr('Modifica regole')}</Button>}
         />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
+        <div className="grid grid-cols-1 @min-[62rem]:grid-cols-2 gap-x-6 gap-y-4">
           {describeRules(r).map((sec) => (
             <section key={sec.title}>
               <h3 className="font-semibold text-slate-900 mb-1">{sec.title}</h3>

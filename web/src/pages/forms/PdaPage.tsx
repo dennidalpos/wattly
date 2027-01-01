@@ -307,7 +307,8 @@ export function PdaPage() {
   const queryClientId = searchParams.get('clientId');
 
   return (
-    <div className="space-y-5">
+    // Colonne secondo lo spazio vero, non lo schermo: l'anteprima affiancata stringe la pagina
+    <div className="space-y-5 @container">
       <Breadcrumbs
         onlyExplicit
         currentLabel={tr('PDA precompilate')}
@@ -322,7 +323,7 @@ export function PdaPage() {
       )}
       {err && <Notice tone="error">{err}</Notice>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 @min-[45rem]:grid-cols-3 gap-4">
         {/* Cliente */}
         <div className={cardClass}>
           <CardHeader title={tr('1. Cliente')} />
@@ -378,14 +379,14 @@ export function PdaPage() {
         </div>
 
         {/* PDA */}
-        <div className={`${cardClass} lg:col-span-2`}>
+        <div className={`${cardClass} @min-[45rem]:col-span-2`}>
           <CardHeader title={tr('2. PDA del fornitore')} count={usable.length} />
           <div className="p-4 space-y-3 text-xs">
             {usable.length === 0 && <p className="text-muted">{tr('Nessuna PDA disponibile.')}</p>}
             {proposed.superseded && template?.supplierSlug !== proposed.superseded.supplierSlug && (
               <Notice tone="warning" role="status" title={tr('La PDA di {{name}} non è disponibile', { name: proposed.superseded.supplierLabel })}>{proposed.superseded.version!.message}</Notice>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 @min-[30rem]:grid-cols-2 gap-2">
               {bySupplier.map(([supplier, list]) => (
                 <div key={supplier} className="rounded-md border border-line p-2">
                   <div className="font-semibold text-slate-700 mb-1 flex items-center gap-2"><SupplierLogo name={supplier} slug={list[0]?.supplierSlug} />{supplier}</div>
@@ -477,7 +478,7 @@ export function PdaPage() {
                 ))}
               </fieldset>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 @min-[30rem]:grid-cols-2 @min-[62rem]:grid-cols-3 gap-4">
               {grouped.map(({ group, title, fields }) => (
                 <div key={group} className="rounded-md border border-line p-3 space-y-2">
                   <div className="font-semibold text-slate-700">{title}</div>
