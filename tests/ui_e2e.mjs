@@ -2274,7 +2274,8 @@ try {
       await p.click('button', 'Aggiornamento completo');
       await p.until("!!document.querySelector('dialog[open]')", 'conferma del completo');
       await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Ricontrolla tutto')).click()");
-      await p.until("!!document.querySelector('main progress')", 'aggiornamento completo partito');
+      // Con il servizio finto può finire prima che la barra si veda: contano gli indirizzi richiesti
+      for (const end = Date.now() + 60000; askedMap.length < quick + places.length && Date.now() < end;) await new Promise((r) => setTimeout(r, 60));
       await p.until("!document.querySelector('main progress')", 'aggiornamento completo finito', 60000);
       check(askedMap.length >= quick + places.length, 'mappa: il completo ricontrolla tutti gli indirizzi', `${quick} ${askedMap.length}`);
       // Un riquadro chiuso resta nella pagina finché sfuma
