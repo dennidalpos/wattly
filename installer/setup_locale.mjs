@@ -2,7 +2,7 @@
 // sola in setup/strumenti e se ne controlla lo SHA256; Inno Setup 7.1 deve essere già installato (WATTLY_INNO = cartella di ISCC.exe, se è altrove).
 // Compila l'ultimo commit in una copia temporanea: dati, moduli privati e modifiche senza commit non entrano. Non installa e non prova niente:
 // la prova su PC puliti la fa il workflow. Insieme crea lo ZIP senza installazione (prepara_zip.mjs). Risultato in setup/<versione>_<commit>_locale,
-// col Setup che si chiama Wattly-<versione>-build.<numero>-Setup.exe (numero = conteggio dei commit). Uso: npm run setup, oppure installer\crea_setup.ps1,
+// coi nomi Wattly-<versione>-build.<numero>-Setup.exe e Wattly-<versione>-build.<numero>-browser.zip (numero = conteggio dei commit). Uso: npm run setup, oppure installer\crea_setup.ps1,
 // che crea il Setup e cancella le build locali precedenti.
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -109,7 +109,7 @@ async function main() {
     say('Creo il Setup (è il passo più lungo) e lo ZIP...');
     const [, zipped] = await Promise.all([
       run(iscc, ['/Qp', `/DAppVersion=${version}`, `/DAppBuild=${build}`, 'installer\\wattly.iss'], COPY, env),
-      run(node, ['installer/prepara_zip.mjs'], COPY, env)
+      run(node, ['installer/prepara_zip.mjs'], COPY, { ...env, WATTLY_BUILD: build })
         .then(async (made) => made + await run(node, ['installer/controlla_pacchetto.mjs', 'installer/out/zip/Wattly', 'installer/out/contents-zip.txt', '--zip'], COPY, env))
     ]);
     console.log(zipped.trim());
@@ -118,7 +118,7 @@ async function main() {
     const OUT = path.join(APP, 'setup', `${version}_${commit}_locale`);
     fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
-    const zip = `Wattly-${version}-browser.zip`;
+    const zip = `Wattly-${version}-build.${build}-browser.zip`;
     for (const f of [name, 'contents.txt', zip, `${zip}.sha256`, 'contents-zip.txt']) fs.copyFileSync(path.join(COPY, 'installer', 'out', f), path.join(OUT, f));
     const sha = sha256(path.join(OUT, name));
     fs.writeFileSync(path.join(OUT, `${name}.sha256`), `${sha}  ${name}\n`);

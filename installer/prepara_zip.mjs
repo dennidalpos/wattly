@@ -1,6 +1,7 @@
 // Prepara la versione senza installazione: lo stesso pacchetto del Setup, senza la finestra (Electron) e con i file da aprire con un doppio clic
 // (installer/zip). L'unico .exe è node.exe, firmato da chi lo pubblica: i nostri, senza firma, sono quelli che Windows e gli antivirus fermano.
 // Uso, dopo prepara_pacchetto.mjs:  node installer/prepara_zip.mjs   →  installer/out/Wattly-<versione>-browser.zip e il suo .sha256
+// Con WATTLY_BUILD=<numero> (setup_locale.mjs) il nome è Wattly-<versione>-build.<numero>-browser.zip; le versioni pubblicate non lo usano
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -24,7 +25,9 @@ for (const name of fs.readdirSync(path.join(HERE, 'zip'))) {
 }
 
 const { version } = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'));
-const name = `Wattly-${version}-browser.zip`;
+const build = process.env.WATTLY_BUILD;
+if (build && !/^\d+$/.test(build)) throw new Error(`WATTLY_BUILD non è un numero: ${build}`);
+const name = `Wattly-${version}${build ? `-build.${build}` : ''}-browser.zip`;
 const zip = path.join(HERE, 'out', name);
 fs.rmSync(zip, { force: true });
 // Il tar di Windows scrive anche gli ZIP; quello di Git, che può venire prima nel PATH, no
