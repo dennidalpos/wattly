@@ -130,7 +130,7 @@ const API = Symbol.for('wattly.modules');
 
 /**
  * `import … from 'wattly'` in a module: Node looks for that name in the `node_modules` folders above the file, so one with the names of
- * `api.ts` is written in `moduli` at every start. It only passes on the objects of the running program. No Node hooks: `registerHooks` came after 22.13.
+ * `api.ts` is written in `moduli` at every start. It only passes on the objects of the running program. No Node hooks.
  */
 async function offerProgram(): Promise<void> {
   const api = { ...(await import('./api.js')) };

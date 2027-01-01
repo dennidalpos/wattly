@@ -125,7 +125,7 @@ In the installed version, *Wattly* in the Start menu or on the desktop opens Wat
 
 ### From source
 
-1. Requirements: Node.js 22.13 or later. Microsoft Edge is needed to generate the PDF templates.
+1. Requirements: Node.js 24 or later. Microsoft Edge is needed to generate the PDF templates.
 2. Download the project (**Code → Download ZIP** on GitHub, or `git clone https://github.com/dennidalpos/wattly.git`) and
    double-click **`avvia_app.bat`** in its folder. On first start, and after every file update, it installs what is needed and builds the app.
    **Updating**: close Wattly first (`Ctrl+C` in its window), then replace the files and run `avvia_app.bat` again. While Wattly is running it stops without changing anything.

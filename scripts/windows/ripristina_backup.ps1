@@ -173,7 +173,7 @@ if (-not $scelta) { Write-Host "Copia $Copia non trovata (usa -Elenco)" -Foregro
 
 # Senza, nei dati ripristinati varrebbero ancora gli accessi del giorno della copia, e partirebbero moduli messi nella copia da altri
 if (-not $regole) { Write-Host "Mancano dei file del programma in ${app}: reinstallare Wattly, poi rilanciare. Nessun dato è stato toccato." -ForegroundColor Red; exit 1 }
-if (-not (Test-Node)) { Write-Host 'Per ripristinare serve Node.js 22.13 o successivo, lo stesso di Wattly: installarlo, poi rilanciare. Nessun dato è stato toccato.' -ForegroundColor Red; exit 1 }
+if (-not (Test-Node)) { Write-Host 'Per ripristinare serve Node.js 24 o successivo, lo stesso di Wattly: installarlo, poi rilanciare. Nessun dato è stato toccato.' -ForegroundColor Red; exit 1 }
 if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 Write-Host "Ripristino da: $(if ($sceltaSlot) { $sceltaSlot.FullName } else { $scelta.FullName })"

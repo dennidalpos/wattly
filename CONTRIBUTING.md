@@ -5,7 +5,7 @@ Thank you for your interest. Before opening a pull request, read the technical n
 
 ## Set up
 
-1. Node.js 22.13 or later (on Windows, Microsoft Edge is needed to generate the PDF templates).
+1. Node.js 24 or later (on Windows, Microsoft Edge is needed to generate the PDF templates).
 2. From the project folder: `npm run prepara` (installs dependencies and builds).
 3. Start with `npm run start`, then open `http://localhost:3000` and choose the administrator's password (new data have none).
    With `npm run dev` and `npm run dev:web` the same page is at `http://localhost:5173`; do not open Vite to the network (`--host`) before the password is chosen, since the server sees every visitor of Vite as this PC. Tests use `adminSession` in `tests/helpers.mjs`.

@@ -3,7 +3,7 @@
   "version": "1.8.1",
   "private": true,
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "description": "Wattly: management app for multi-mandate electricity and gas agents (clients, contracts, expiries, commissions, mandator portals)",
   "scripts": {

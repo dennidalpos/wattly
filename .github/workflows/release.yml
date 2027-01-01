@@ -15,8 +15,8 @@ concurrency:
 
 env:
   # Node included in the installer (nodejs.org) and Inno Setup: change version and SHA256 together
-  NODE_VERSION: 24.24.0
-  NODE_SHA256: 97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc
+  NODE_VERSION: 26.15.1
+  NODE_SHA256: d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e
   INNO_VERSION: 6.7.4
   INNO_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
   # Electron, the Windows window (github.com/electron/electron): change version and both SHA256 together, here and in ci.yml
