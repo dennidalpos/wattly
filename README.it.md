@@ -251,11 +251,11 @@ procacciatore d'affari, incaricato alla vendita a domicilio, dipendente o intern
 e non sostituisce il commercialista. In *Impostazioni → Utenti → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
 permessi vede solo i propri clienti. Solo un Amministratore cambia i ruoli; gli altri gestiscono solo utenti e
-ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nuova password, disattivazione ed eliminazione sono nel menu *Altre azioni* (⋯) accanto a *Scheda*. Nell'elenco degli utenti
+ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nuova password, disattivazione ed eliminazione sono nel menu *Altre azioni* (⋯) accanto a *Scheda*. La propria password si cambia solo da *Cambia password*, con quella attuale. Un utente con compensi o estratti conto registrati si può solo disattivare, e un mandato con pratiche o estratti conto si imposta come cessato: i dati contabili non vanno persi. Nell'elenco degli utenti
 contatti, codice fiscale, IBAN e note li vede solo chi gestisce gli utenti. I codici agente non stanno sulla scheda utente ma nei mandati.
 
 **Passaggio clienti**: compare a chi ha il permesso di riassegnare i clienti (anche il Backoffice), l'unico che può cambiare l'agente di un cliente;
-chi non vede tutti i clienti cede solo il proprio portafoglio. Con i mandati passano anche i collegamenti ai portali, ma non nome utente e password:
+chi non vede tutti i clienti cede solo il proprio portafoglio. Con i mandati passano anche i loro estratti conto trimestrali e i collegamenti ai portali, ma non nome utente e password (i compensi registrati restano a chi li ha incassati):
 il nuovo agente accede con i suoi in *Portali → Accessi ai portali*. Mentre uno di quei portali si aggiorna, il passaggio con i mandati viene rifiutato.
 
 **Scheda cliente semplice, profili separati e allegati accanto ai dati**: l'elenco clienti e l'Anagrafica separano **Privati**, **Condomini** e **Aziende / P.IVA** (con campi e modelli PDF v3 dedicati per ciascun profilo, incluso il modulo Condomini). L'Anagrafica mostra solo i dati essenziali (cliente,

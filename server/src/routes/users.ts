@@ -403,7 +403,11 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   if (!target) throw new HttpError(404, 'Utente non trovato');
   assertManageable(req.user!, target.role_id);
   // Con la password di un altro si entra al suo posto e si vedono i suoi clienti
-  if (b.newPassword !== undefined && id !== req.user!.id && !canAccessAll(req.user!)) {
+  // La propria si cambia da Cambia password, che chiede quella attuale: su un PC lasciato aperto chiunque potrebbe sostituirla
+  if (b.newPassword !== undefined && id === req.user!.id) {
+    throw new HttpError(400, 'La tua password si cambia da Cambia password, dove si scrive anche quella attuale', { field: 'newPassword' });
+  }
+  if (b.newPassword !== undefined && !canAccessAll(req.user!)) {
     throw new HttpError(403, 'Per dare una nuova password a un altro utente serve il permesso di vedere tutti i clienti', { field: 'newPassword' });
   }
 
@@ -469,6 +473,12 @@ usersRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
       : `L'utente ha ${used.clients} clienti: chiedi a chi può riassegnarli di passarli a un altro utente, poi eliminalo`);
   }
   if (used.contracts > 0) throw new HttpError(409, `L'utente ha ${used.contracts} pratiche legate ai suoi mandati: passa clienti e mandati a un altro utente, poi eliminalo`);
+  // Il database li toglierebbe insieme all'utente: sono dati contabili, si perdono solo se qualcuno li elimina uno a uno
+  const books = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM earnings_entries WHERE user_id = ?) as earnings,
+    (SELECT COUNT(*) FROM commission_statements WHERE user_id = ? OR mandate_id IN (SELECT id FROM agent_mandates WHERE user_id = ?)) as statements`).get(id, id, id) as { earnings: number; statements: number };
+  if (books.earnings + books.statements > 0) {
+    throw new HttpError(409, `L'utente ha dati contabili registrati (compensi: ${books.earnings}, estratti conto trimestrali: ${books.statements}), che andrebbero persi: disattivalo invece di eliminarlo`);
+  }
   const files = (sqlite.prepare('SELECT id FROM agent_mandates WHERE user_id = ?').all(id) as Array<{ id: number }>).flatMap((m) => recordFilesOf('mandate', m.id));
   sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);
   setAsideFiles(files);

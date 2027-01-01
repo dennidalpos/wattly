@@ -73,7 +73,7 @@ function refuseWhileUpdating(userId: number, portalId: number): void {
 /**
  * Trasferisce l'intero portafoglio di un utente a un altro.
  * Con `includeMandates` passano anche mandati (con codici e piani), collegamenti ai portali e dati scaricati dai
- * portali: serve quando lo stesso lavoro cambia intestatario (es. i dati caricati da un utente tecnico). Un
+ * portali, e gli estratti conto trimestrali dei mandati: serve quando lo stesso lavoro cambia intestatario (es. i dati caricati da un utente tecnico). Un
  * collegamento allo stesso portale, o un mandato con lo stesso fornitore o la stessa agenzia, che il destinatario ha già
  * resta all'origine: le pratiche passano al suo. Nome utente e password del portale sono di chi li ha scritti e non passano:
  * il destinatario accede con i suoi, fino ad allora niente aggiornamento automatico. Non passa nemmeno il nome letto dal portale. Con un aggiornamento in corso si rifiuta.
@@ -94,6 +94,7 @@ export function transferPortfolio(
            SELECT 1 FROM agent_mandates n WHERE n.user_id = ? AND n.kind = agent_mandates.kind AND n.status <> 'CESSATO'
              AND n.supplier_id IS agent_mandates.supplier_id AND n.agency_id IS agent_mandates.agency_id))`
       ).run(toUserId, fromUserId, toUserId).changes);
+      realignStatementOwners();
       const accounts = sqlite.prepare('SELECT id, portal_id FROM portal_accounts WHERE user_id = ?').all(fromUserId) as Array<{ id: number; portal_id: number }>;
       for (const a of accounts) {
         if (sqlite.prepare('SELECT 1 FROM portal_accounts WHERE user_id = ? AND portal_id = ?').get(toUserId, a.portal_id)) continue;
@@ -129,6 +130,16 @@ function movePortfolio(fromUserId: number, toUserId: number, byUserId: number): 
     followMandates(toUserId);
     return { clients: Number(c.changes), contracts: Number(k.changes) };
   }
+}
+
+/** Gli estratti conto trimestrali sono di chi ha il mandato (idempotente, a ogni passaggio e all'avvio). I compensi registrati restano di chi li ha incassati. */
+export function realignStatementOwners(): number {
+  return Number(sqlite
+    .prepare(
+      `UPDATE OR IGNORE commission_statements SET user_id = (SELECT m.user_id FROM agent_mandates m WHERE m.id = commission_statements.mandate_id)
+       WHERE user_id <> (SELECT m.user_id FROM agent_mandates m WHERE m.id = commission_statements.mandate_id)`
+    )
+    .run().changes);
 }
 
 /** Corregge pratiche intestate a un utente diverso da quello del cliente (idempotente, all'avvio). */

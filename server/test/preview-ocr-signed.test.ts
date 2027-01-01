@@ -42,6 +42,11 @@ test('extractQuickCopyFields estrae CF, POD, PDR, IBAN, P.IVA, Email, Tel, N° D
   assert.ok(chips.some((c) => c.label === 'Data' && c.value === '10/02/2030'));
 });
 
+test('extractQuickCopyFields: POD con la quindicesima lettera e di Areti', () => {
+  const pods = extractQuickCopyFields('POD IT001E12345678A\nPOD IT 002E 1234567B\nPOD IT001E87654321').filter((c) => c.label === 'POD').map((c) => c.value);
+  assert.deepEqual(pods, ['IT001E12345678A', 'IT002E1234567B', 'IT001E87654321']);
+});
+
 test('applyPdfEdits supporta annotazione cover con sfondo bianco opaco', async () => {
   const doc = await PDFDocument.create();
   doc.addPage([400, 600]);

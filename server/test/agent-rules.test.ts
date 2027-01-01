@@ -241,7 +241,7 @@ describe('avvisi di legge e soglie', () => {
     insertContract(uid, cid, { commissionPaid: 4200 });
     let st = evaluateAgentStatus(uid, TODAY);
     assert.ok(st.warnings.some((w) => w.code === 'INCARICATO_NEAR_5000' && w.sourceKey === 'vendita-domicilio'));
-    assert.ok(st.warnings.some((w) => w.code === 'BADGE_EXPIRED' && w.field === 'badgeExpiry' && w.link === '/impostazioni/profilo?campo=badgeExpiry#account'));
+    assert.ok(st.warnings.some((w) => w.code === 'BADGE_EXPIRED' && /scaduto il \d\d\/\d\d\/\d{4}:/.test(w.message) && w.field === 'badgeExpiry' && w.link === '/impostazioni/profilo?campo=badgeExpiry#account'));
 
     insertContract(uid, cid, { commissionPaid: 1000 });
     sqlite.prepare('UPDATE users SET badge_expiry = ? WHERE id = ?').run('2026-12-30', uid);

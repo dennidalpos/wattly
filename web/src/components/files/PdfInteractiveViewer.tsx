@@ -20,6 +20,7 @@ import {
   ZoomOut
 } from 'lucide-react';
 import { localDay } from '@shared/local-day';
+import { rotatePointPct, unrotatePointPct, unrotateShiftPct } from '../../lib/pdf-rotation';
 import { Button, IconButton } from '../ui';
 import type { OcrWordBox } from './ImageView';
 import { tr } from '../../i18n';
@@ -92,22 +93,6 @@ function rotateRectPct(r: { xPct: number; yPct: number; wPct: number; hPct: numb
   if (rot === 180) return { xPct: 1 - r.xPct - r.wPct, yPct: 1 - r.yPct - r.hPct, wPct: r.wPct, hPct: r.hPct };
   if (rot === 270) return { xPct: r.yPct, yPct: 1 - r.xPct - r.wPct, wPct: r.hPct, hPct: r.wPct };
   return r;
-}
-
-function unrotatePointPct(xPct: number, yPct: number, rotation: number) {
-  const rot = ((rotation % 360) + 360) % 360;
-  if (rot === 90) return { xPct: yPct, yPct: 1 - xPct };
-  if (rot === 180) return { xPct: 1 - xPct, yPct: 1 - yPct };
-  if (rot === 270) return { xPct: 1 - yPct, yPct: xPct };
-  return { xPct, yPct };
-}
-
-function rotatePointPct(xPct: number, yPct: number, rotation: number) {
-  const rot = ((rotation % 360) + 360) % 360;
-  if (rot === 90) return { xPct: 1 - yPct, yPct: xPct };
-  if (rot === 180) return { xPct: 1 - xPct, yPct: 1 - yPct };
-  if (rot === 270) return { xPct: yPct, yPct: 1 - xPct };
-  return { xPct, yPct };
 }
 
 function PdfPageCanvas({
@@ -381,13 +366,10 @@ function PdfPageCanvas({
                 if (!d || d.id !== ann.id || !box) return;
                 const dx = (e.clientX - d.startX) / Math.max(1, box.clientWidth);
                 const dy = (e.clientY - d.startY) / Math.max(1, box.clientHeight);
-                const delta = unrotatePointPct(dx, dy, rotation);
-                const base = rotation % 360 === 0
-                  ? { xPct: d.origX + dx, yPct: d.origY + dy }
-                  : { xPct: d.origX + delta.xPct, yPct: d.origY + delta.yPct };
+                const delta = unrotateShiftPct(dx, dy, rotation);
                 onUpdateAnnotation(ann.id, {
-                  xPct: Math.max(0, Math.min(0.95, base.xPct)),
-                  yPct: Math.max(0, Math.min(0.95, base.yPct))
+                  xPct: Math.max(0, Math.min(0.95, d.origX + delta.xPct)),
+                  yPct: Math.max(0, Math.min(0.95, d.origY + delta.yPct))
                 });
               }}
               onPointerUp={() => { dragAnnRef.current = null; }}

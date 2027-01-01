@@ -384,13 +384,13 @@ export function syncSupplyPointsFromPdf(
     const luceMercato = checkboxes.luce_mercato_libero
       ? 'LIBERO'
       : (checkboxes.luce_mercato_tutela || checkboxes.luce_mercato_stg)
-        ? (mode === 'business' ? 'STG' : 'TUTELA')
+        ? (mode === 'privati' ? 'TUTELA' : 'STG')
         : null;
     upsertSp('LUCE', luceTarget, {
       code: pod || null,
       fornitoreAttuale: values.luce_fornitore_uscente || null,
       distributore: values.luce_distributore || null,
-      tipologiaCliente: mode === 'business' ? keepIfSameBox(luceTarget?.tipologiaCliente, luceTipo, ['bta', 'dom_res', 'non_res', 'pertinenza', 'comm', 'ind']) : luceTipo,
+      tipologiaCliente: mode !== 'privati' ? keepIfSameBox(luceTarget?.tipologiaCliente, luceTipo, ['bta', 'dom_res', 'non_res', 'pertinenza', 'comm', 'ind']) : luceTipo,
       mercatoAttuale: keepIfSameBox(luceTarget?.mercatoAttuale, luceMercato, ['STG', 'TUTELA']),
       potenzaImpegnataKw: parseItalianNumber(mode === 'privati' ? values.luce_potenza_imp : values.luce_pot_imp, { decimalPoint: true }),
       potenzaDisponibileKw: parseItalianNumber(values.luce_pot_disp, { decimalPoint: true }),
@@ -418,21 +418,21 @@ export function syncSupplyPointsFromPdf(
     const hasAnyUso = Boolean(
       checkboxes.gas_uso_risc || checkboxes.gas_uso_cottura || checkboxes.gas_uso_acqua || checkboxes.gas_uso_tec || checkboxes.gas_uso_proc
     );
-    // «Tecnologico» c'è solo nel modulo privati e «processo» solo in quello aziende: l'uso senza casella resta com'era
+    // «Tecnologico» c'è solo nel modulo privati e «processo» solo in quelli aziende e condomini: l'uso senza casella resta com'era
     const had = gasUses(gasTarget?.gasUsiJson);
     const usiJson = hasAnyUso
       ? JSON.stringify({
           risc: Boolean(checkboxes.gas_uso_risc),
           cottura: Boolean(checkboxes.gas_uso_cottura),
           acqua: Boolean(checkboxes.gas_uso_acqua),
-          tec: Boolean(checkboxes.gas_uso_tec || (mode === 'business' && had.tec)),
+          tec: Boolean(checkboxes.gas_uso_tec || (mode !== 'privati' && had.tec)),
           proc: Boolean(checkboxes.gas_uso_proc || (mode === 'privati' && had.proc))
         })
       : null;
 
     let gasDist = values.gas_distributore || null;
     let gasRemi = values.gas_remi || null;
-    if (mode === 'business' && values.gas_distributore_remi) {
+    if (mode !== 'privati' && values.gas_distributore_remi) {
       const parts = values.gas_distributore_remi.split('/').map((s) => s.trim()).filter(Boolean);
       if (parts.length >= 2) {
         gasDist = gasDist || parts[0];

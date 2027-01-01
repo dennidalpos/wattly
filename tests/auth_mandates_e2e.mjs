@@ -179,6 +179,11 @@ try {
   check(bulk.status === 200 && bulk.body.updated === 1, 'bulk link', JSON.stringify(bulk.body));
   bulk = await M.call('POST', '/api/contracts/bulk-mandate', { contractIds: [ct.body.contract.id], mandateId: null });
   check(bulk.body.updated === 1 && (await M.call('GET', '/api/contracts?mandateId=none')).body.contracts.length === 1, 'bulk unlink');
+  const label = async () => (await M.call('GET', '/api/contracts?mandateId=none')).body.contracts[0]?.mandateChannel;
+  check(await label() === 'Senza mandato', 'unlinked: the old mandate name is gone', String(await label()));
+  await M.call('POST', '/api/contracts/bulk-mandate', { contractIds: [ct.body.contract.id], mandateId: agMandate.body.mandate.id });
+  const unlinked = await M.call('PUT', `/api/contracts/${ct.body.contract.id}`, { mandateId: null });
+  check(unlinked.status === 200 && unlinked.body.contract.mandateChannel === 'Senza mandato', 'unlinked from the contract: same', JSON.stringify(unlinked.body).slice(0, 200));
   check((await M.call('POST', '/api/contracts/bulk-mandate', { contractIds: [], mandateId: agMandate.body.mandate.id })).status === 400, 'empty list rejected');
 
   // Isolation: another agent sees nothing of Mario's

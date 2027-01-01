@@ -180,6 +180,9 @@ mandatesRouter.delete('/:id', (req, res) => {
   const user = req.user!;
   const m = assertMandateAccess(user, Number(req.params.id));
   if (m.contracts > 0) throw new HttpError(409, `Il mandato ha ${m.contracts} pratiche collegate: impostalo come CESSATO invece di eliminarlo`);
+  // Il database li toglierebbe insieme al mandato
+  const { n: statements } = sqlite.prepare('SELECT COUNT(*) as n FROM commission_statements WHERE mandate_id = ?').get(m.id) as { n: number };
+  if (statements > 0) throw new HttpError(409, `Il mandato ha estratti conto trimestrali registrati (${statements}): impostalo come CESSATO invece di eliminarlo`);
   const files = recordFilesOf('mandate', m.id);
   sqlite.prepare('DELETE FROM agent_mandates WHERE id = ?').run(m.id);
   setAsideFiles(files);

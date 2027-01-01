@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { createCanvas } from '@napi-rs/canvas';
+import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_pdf_ops_'));
 process.env.APP_DATA_DIR = dir;
@@ -179,4 +180,66 @@ test('copyModulisticaToClientMedia conserva copia storica immutabile anche se la
   assert.equal(mediaRow.contract_id, contractId);
   const snapshotAbs = path.join(UPLOADS_DIR, mediaRow.stored_path);
   assert.equal(fs.existsSync(snapshotAbs), true, 'la copia storica sulla pratica resta integra');
+});
+
+test('caratteri che il PDF non sa scrivere: il resto si salva, gli a capo restano', async () => {
+  const doc = await PDFDocument.create();
+  const field = doc.getForm().createTextField('note');
+  field.enableMultiline();
+  field.addToPage(doc.addPage([595, 842]), { x: 40, y: 600, width: 300, height: 100 });
+  const edited = await applyPdfEdits(await doc.save(), {
+    fields: { note: 'Kovačić 😀\nseconda riga' },
+    annotations: [{ pageIndex: 0, xPct: 0.2, yPct: 0.5, text: 'Čapek ✅', kind: 'text' }, { pageIndex: 0, xPct: 0.2, yPct: 0.6, text: 'Łódź', kind: 'cover', wPct: 0.3 }]
+  });
+  const lines = (await PDFDocument.load(edited)).getForm().getTextField('note').getText()!.split('\n');
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^Kova/);
+  assert.equal(lines[1], 'seconda riga');
+});
+
+/** Precompila un modulo fatto solo di questi campi. */
+async function prefilled(client: number, want: Record<string, string | undefined>, supplyPointId?: number) {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  Object.keys(want).forEach((name, i) => doc.getForm().createTextField(name).addToPage(page, { x: 40, y: 20 + i * 28, width: 200, height: 20 }));
+  const form = (await PDFDocument.load((await autoPrefillGenericPdf(await doc.save(), client, supplyPointId)).bytes)).getForm();
+  return Object.fromEntries(Object.keys(want).map((name) => [name, form.getTextField(name).getText()]));
+}
+
+test('autoPrefillGenericPdf: nascita, fornitura e rappresentante non prendono i dati di un altro campo', async () => {
+  const person = Number(sqlite.prepare(
+    `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, birth_date, birth_place, birth_prov, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, created_at, updated_at)
+     VALUES (?, 'PRIVATE', 'VERDI ANNA', 'VERDI', 'ANNA', '1980-02-01', 'VERONA', 'VR', 'VIA ROMA', '1', '20100', 'MILANO', 'MI', ?, ?)`
+  ).run(userId, DAY, DAY).lastInsertRowid);
+  const supply = Number(sqlite.prepare(
+    `INSERT INTO supply_points (client_id, commodity, code, indirizzo_uguale_principale, via, civico, cap, comune, provincia, created_at, updated_at) VALUES (?, 'LUCE', 'IT001E11112222', 0, 'VIA PO', '7', '46100', 'MANTOVA', 'MN', ?, ?)`
+  ).run(person, DAY, DAY).lastInsertRowid);
+  const wantPerson = {
+    comune_nascita: 'VERONA', provincia_nascita: 'VR', data_nascita: '01/02/1980', comune_residenza: 'MILANO', provincia: 'MI',
+    indirizzo_fornitura: 'VIA PO 7', cap_fornitura: '46100', comune_fornitura: 'MANTOVA', provincia_fornitura: 'MN', specifica_offerta: undefined, provvigione: undefined
+  };
+  assert.deepEqual(await prefilled(person, wantPerson, supply), wantPerson);
+  const firm = Number(sqlite.prepare(
+    `INSERT INTO clients (assigned_agent_id, client_type, display_name, ragione_sociale, partita_iva, cf_azienda, rapp_cf, rapp_birth_place, created_at, updated_at)
+     VALUES (?, 'BUSINESS', 'PROVA SRL', 'PROVA SRL', '12345678903', '12345678903', 'RSSMRA80A01F205X', 'VENEZIA', ?, ?)`
+  ).run(userId, DAY, DAY).lastInsertRowid);
+  const wantFirm = { cf_rappresentante: 'RSSMRA80A01F205X', codice_fiscale: '12345678903', luogo_nascita: 'VENEZIA' };
+  assert.deepEqual(await prefilled(firm, wantFirm), wantFirm);
+});
+
+test('mergeMediaToSinglePdf: foto girata dal telefono raddrizzata, PNG chiamato .jpg accettato', async () => {
+  const canvas = createCanvas(200, 100);
+  canvas.getContext('2d').fillRect(0, 0, 100, 100);
+  const jpeg = canvas.toBuffer('image/jpeg');
+  // EXIF con il solo verso: 6 = da girare di 90 gradi in senso orario
+  const exif = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000', 'hex');
+  const file = (name: string, bytes: Buffer) => { fs.writeFileSync(path.join(dir, name), bytes); return { absPath: path.join(dir, name), mimeType: 'image/jpeg', originalName: name }; };
+  const sizes = [];
+  for (const item of [file('dritta.jpg', jpeg), file('girata.jpg', Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)]))]) {
+    const images = (await PDFDocument.load((await mergeMediaToSinglePdf([item])).bytes)).context.enumerateIndirectObjects()
+      .map(([, o]) => o).filter((o): o is PDFRawStream => o instanceof PDFRawStream && String(o.dict.get(PDFName.of('Subtype'))) === '/Image');
+    sizes.push(images.map((o) => [String(o.dict.get(PDFName.of('Width'))), String(o.dict.get(PDFName.of('Height')))].join('x')).join());
+  }
+  assert.deepEqual(sizes, ['200x100', '100x200']);
+  assert.equal((await mergeMediaToSinglePdf([file('finta.jpg', ONE_PX_PNG)])).pageCount, 1);
 });

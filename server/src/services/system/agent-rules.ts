@@ -100,7 +100,8 @@ const yearAgoDay = (today: string): string => {
   return localDay(0, new Date((y || 2000) - 1, (m || 1) - 1, d || 1));
 };
 
-const fmtEur = (n: number): string => n.toFixed(2).replace('.', ',');
+const fmtEur = (n: number): string => n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
+const itDate = (iso: string): string => iso.slice(0, 10).split('-').reverse().join('/');
 
 const profileLinkFor = (field?: string | null): string =>
   field ? `/impostazioni/profilo?campo=${field}#account` : '/impostazioni/profilo#account';
@@ -322,7 +323,7 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
         warnings.push({
           code: 'BADGE_EXPIRED',
           severity: 'warning',
-          message: `Il tesserino di riconoscimento è scaduto il ${profile.badgeExpiry}: aggiornalo nel profilo.`,
+          message: `Il tesserino di riconoscimento è scaduto il ${itDate(profile.badgeExpiry)}: aggiornalo nel profilo.`,
           field: 'badgeExpiry',
           link: profileLinkFor('badgeExpiry'),
           sourceKey: 'vendita-domicilio'
@@ -331,7 +332,7 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
         warnings.push({
           code: 'BADGE_EXPIRING',
           severity: 'warning',
-          message: `Il tesserino di riconoscimento scade il ${profile.badgeExpiry}: ricordati di rinnovarlo.`,
+          message: `Il tesserino di riconoscimento scade il ${itDate(profile.badgeExpiry)}: ricordati di rinnovarlo.`,
           field: 'badgeExpiry',
           link: profileLinkFor('badgeExpiry'),
           sourceKey: 'vendita-domicilio'

@@ -387,7 +387,7 @@ export function UsersAdminPage() {
 
 
   const removeUser = async (u: UserRow) => {
-    if (!(await confirm({ title: tr('Eliminare l\'utente {{fullName}}?', { fullName: u.fullName }), message: hasPortals ? tr('Vengono eliminati anche i suoi mandati, i loro documenti e il collegamento al portale. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente.') : tr('Vengono eliminati anche i suoi mandati, i loro documenti e i suoi accessi salvati. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    if (!(await confirm({ title: tr('Eliminare l\'utente {{fullName}}?', { fullName: u.fullName }), message: hasPortals ? tr('Vengono eliminati anche i suoi mandati, i loro documenti e il collegamento al portale. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente. Con compensi o estratti conto registrati si può solo disattivare.') : tr('Vengono eliminati anche i suoi mandati, i loro documenti e i suoi accessi salvati. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente. Con compensi o estratti conto registrati si può solo disattivare.'), confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/users/${u.id}`, { method: 'DELETE' });
       flash(tr('Utente eliminato.'));
@@ -460,15 +460,13 @@ export function UsersAdminPage() {
   const actions = (u: UserRow) => !manageable(u) ? <span className="text-muted whitespace-normal">{tr('Non gestibile con il tuo ruolo')}</span> : (
     <div className="flex flex-wrap xl:flex-nowrap justify-end gap-1">
       <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
-      <Menu label={tr('Altre azioni per {{label}}', { label: u.fullName })} size="xs" trigger={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}>
-        {(u.id === me?.id || can(me, 'clients.all')) && <MenuItem onClick={() => void resetPassword(u)} icon={<KeyRound className="w-4 h-4" aria-hidden="true" />}>{tr('Reset password')}</MenuItem>}
-        {u.id !== me?.id && (
-          <MenuItem onClick={() => void patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} icon={<Power className="w-4 h-4" aria-hidden="true" />}>
-            {u.active ? tr('Disattiva') : tr('Riattiva')}
-          </MenuItem>
-        )}
-        {u.id !== me?.id && <MenuItem danger onClick={() => void removeUser(u)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina')}</MenuItem>}
-      </Menu>
+      {u.id !== me?.id && <Menu label={tr('Altre azioni per {{label}}', { label: u.fullName })} size="xs" trigger={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}>
+        {can(me, 'clients.all') && <MenuItem onClick={() => void resetPassword(u)} icon={<KeyRound className="w-4 h-4" aria-hidden="true" />}>{tr('Reset password')}</MenuItem>}
+        <MenuItem onClick={() => void patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} icon={<Power className="w-4 h-4" aria-hidden="true" />}>
+          {u.active ? tr('Disattiva') : tr('Riattiva')}
+        </MenuItem>
+        <MenuItem danger onClick={() => void removeUser(u)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina')}</MenuItem>
+      </Menu>}
     </div>
   );
   const table = useDataTable({ rows: filtered, columns, rowKey: (u) => u.id, persistKey: 'users', defaultSort: { key: 'status' } });

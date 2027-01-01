@@ -35,7 +35,7 @@ import { preferencesRouter } from './routes/preferences.js';
 import { auditLog, ensureAuditTable, errorHandler, refuseOtherSites, securityHeaders } from './middleware/security.js';
 import { sameData } from './middleware/same-data.js';
 import { auditRouter } from './routes/audit.js';
-import { realignContractOwners } from './services/clients/portfolio.js';
+import { realignContractOwners, realignStatementOwners } from './services/clients/portfolio.js';
 import { modulesRouter } from './routes/modules.js';
 import { clearTempFiles } from './services/modules/module-export.js';
 import { normalizeImportedFolders } from './services/files/folder-cleanup.js';
@@ -144,6 +144,9 @@ async function bootstrap() {
   // Pratiche sempre intestate all'assegnatario del cliente
   const realigned = realignContractOwners();
   if (realigned > 0) console.log(`[Portafogli] Riallineate ${realigned} pratiche all'assegnatario del cliente`);
+  // Estratti conto rimasti a chi aveva il mandato prima di un passaggio: non li vedeva più nessuno
+  const statements = realignStatementOwners();
+  if (statements > 0) console.log(`[Portafogli] Riallineati ${statements} estratti conto trimestrali a chi ha il mandato`);
 
   const app = express();
   // Dietro un proxy/tunnel (es. Cloudflare Tunnel, reverse proxy) impostare TRUST_PROXY

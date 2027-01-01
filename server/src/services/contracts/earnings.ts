@@ -666,7 +666,8 @@ function normalizeEntryInput(userId: number, input: EarningsInput, existing?: Ra
       mandateId = n;
     }
   }
-  assertOwnedMandate(userId, mandateId);
+  // Dopo un passaggio il mandato di prima è di un altro utente: la voce già registrata si deve poter correggere lo stesso
+  if (!existing || mandateId !== existing.mandate_id) assertOwnedMandate(userId, mandateId);
 
   const docTypeRaw = input.docType !== undefined ? String(input.docType || 'FATTURA') : (existing?.doc_type ?? 'FATTURA');
   if (!(EARNINGS_DOC_TYPES as readonly string[]).includes(docTypeRaw)) {
@@ -728,6 +729,10 @@ function normalizeEntryInput(userId: number, input: EarningsInput, existing?: Ra
 
 export function createEarningsEntry(userId: number, input: EarningsInput): EarningsEntryDto {
   const f = normalizeEntryInput(userId, input);
+  // Un secondo clic, o la stessa proposta aperta in due finestre, conterebbe due volte lo stesso compenso
+  if (f.sourceKey && sqlite.prepare('SELECT 1 FROM earnings_entries WHERE user_id = ? AND source_key = ?').get(userId, f.sourceKey)) {
+    throw new HttpError(409, 'Questa proposta è già stata registrata: ricarica la pagina per vederla');
+  }
   const now = new Date().toISOString();
   const id = Number(
     sqlite
@@ -1099,11 +1104,11 @@ export async function buildEarningsWorkbook(userId: number, year: number): Promi
   wsSummary.addRow([]);
   const secQuarters = wsSummary.addRow(['Totali per trimestre (per data di incasso)']);
   secQuarters.font = { bold: true };
-  const qHeader = wsSummary.addRow(['Trimestre', 'Voci', 'Imponibile (€)', 'IVA (€)', 'Ritenuta (€)', 'Enasarco (€)', 'Storni (€)', 'Netto (€)']);
+  const qHeader = wsSummary.addRow(['Trimestre', 'Voci', 'Imponibile (€)', 'IVA (€)', 'Ritenuta (€)', 'Enasarco (€)', 'Altre trattenute (€)', 'Storni (€)', 'Netto (€)']);
   qHeader.font = { bold: true };
   for (const q of data.byQuarter) {
-    const r = wsSummary.addRow([q.label, q.count, q.taxableAmount, q.vatAmount, q.withholdingAmount, q.enasarcoAmount, q.reversalsAmount, q.netAmount]);
-    for (let i = 3; i <= 8; i++) r.getCell(i).numFmt = eurFmt;
+    const r = wsSummary.addRow([q.label, q.count, q.taxableAmount, q.vatAmount, q.withholdingAmount, q.enasarcoAmount, q.otherDeductions, q.reversalsAmount, q.netAmount]);
+    for (let i = 3; i <= 9; i++) r.getCell(i).numFmt = eurFmt;
   }
   const qTotal = wsSummary.addRow([
     'Totale anno',
@@ -1112,11 +1117,12 @@ export async function buildEarningsWorkbook(userId: number, year: number): Promi
     data.totals.vatAmount,
     data.totals.withholdingAmount,
     data.totals.enasarcoAmount,
+    data.totals.otherDeductions,
     data.totals.reversalsAmount,
     data.totals.netAmount
   ]);
   qTotal.font = { bold: true };
-  for (let i = 3; i <= 8; i++) qTotal.getCell(i).numFmt = eurFmt;
+  for (let i = 3; i <= 9; i++) qTotal.getCell(i).numFmt = eurFmt;
 
   wsSummary.addRow([]);
   const secUncollected = wsSummary.addRow(['Voci senza data di incasso (escluse dal totale fiscale)', data.uncollectedTotals.count, data.uncollectedTotals.netAmount]);
@@ -1126,11 +1132,11 @@ export async function buildEarningsWorkbook(userId: number, year: number): Promi
   wsSummary.addRow([]);
   const secPrincipal = wsSummary.addRow(['Totali per mandante / preponente']);
   secPrincipal.font = { bold: true };
-  const pHeader = wsSummary.addRow(['Mandante / Preponente', 'Voci', 'Imponibile (€)', 'IVA (€)', 'Ritenuta (€)', 'Enasarco (€)', 'Storni (€)', 'Netto (€)']);
+  const pHeader = wsSummary.addRow(['Mandante / Preponente', 'Voci', 'Imponibile (€)', 'IVA (€)', 'Ritenuta (€)', 'Enasarco (€)', 'Altre trattenute (€)', 'Storni (€)', 'Netto (€)']);
   pHeader.font = { bold: true };
   for (const pr of data.byPrincipal) {
-    const r = wsSummary.addRow([pr.principalName, pr.count, pr.taxableAmount, pr.vatAmount, pr.withholdingAmount, pr.enasarcoAmount, pr.reversalsAmount, pr.netAmount]);
-    for (let i = 3; i <= 8; i++) r.getCell(i).numFmt = eurFmt;
+    const r = wsSummary.addRow([pr.principalName, pr.count, pr.taxableAmount, pr.vatAmount, pr.withholdingAmount, pr.enasarcoAmount, pr.otherDeductions, pr.reversalsAmount, pr.netAmount]);
+    for (let i = 3; i <= 9; i++) r.getCell(i).numFmt = eurFmt;
   }
 
   wsSummary.addRow([]);

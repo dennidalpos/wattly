@@ -221,6 +221,28 @@ test('accountant Excel has 4 sheets and totals row matches exact sum of collecte
   assert.equal(Number((totalRow as ExcelJS.Row).getCell(16).value), rowNetCents / 100);
 });
 
+test('una proposta già registrata non si registra due volte', () => {
+  const input = { principalName: 'Alfa Energia', taxableAmount: 10, sourceKey: 'o:prova:2025-01' };
+  createEarningsEntry(agentId, input);
+  assert.throws(() => createEarningsEntry(agentId, input), (e: Error & { status?: number }) => e.status === 409 && /già stata registrata/.test(e.message));
+});
+
+test('Excel: nel riepilogo il netto torna anche con altre trattenute', async () => {
+  createEarningsEntry(agentId, { principalName: 'Mandante Trattenute', collectionDate: '2024-02-10', taxableAmount: 100, otherDeductions: 30 });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await buildEarningsWorkbook(agentId, 2024) as unknown as ExcelJS.Buffer);
+  const sheet = wb.getWorksheet('Riepilogo e dati fiscali')!;
+  const rows = sheet.getSheetValues().filter(Array.isArray) as unknown[][];
+  const header = rows.filter((r) => r.includes('Netto (€)') && r.includes('Imponibile (€)'));
+  assert.equal(header.length, 2, 'per trimestre e per mandante');
+  for (const [label, h] of [['Totale anno', header[0]], ['Mandante Trattenute', header[1]]] as const) {
+    const row = rows.find((r) => r[1] === label)!;
+    const at = (name: string) => Number(row[h.indexOf(name)]);
+    assert.equal(at('Altre trattenute (€)'), 30, label);
+    assert.equal(at('Imponibile (€)') + at('IVA (€)') - at('Ritenuta (€)') - at('Enasarco (€)') - at('Altre trattenute (€)') - at('Storni (€)'), at('Netto (€)'), label);
+  }
+});
+
 test('profile payload schema stays compatible with older exports lacking earnings fields', () => {
   const oldPayload = {
     format: 1,

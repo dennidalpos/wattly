@@ -225,6 +225,11 @@ test('scheduler opt-in (default OFF) e divergenze con acknowledge/riapertura e m
   assert.ok(d1.divergences.some((d) => d.supplierSlug === 'beta-nolink' && d.kind === 'UNLINKED_VAT' && d.suggestedVat === vatDual));
   assert.ok(d1.divergences.some((d) => d.supplierSlug === 'sparito' && d.kind === 'MISSING_IN_CATALOG'));
 
+  // La P.IVA trovata dal nome è già di un altro fornitore: non si scrive due volte
+  const noLink = d1.divergences.find((d) => d.supplierSlug === 'beta-nolink')!.supplierId;
+  assert.throws(() => applyAuthoritativeData(noLink, 'UNLINKED_VAT'), (e: Error & { status?: number }) => e.status === 409 && /già del fornitore/.test(e.message));
+  assert.equal((sqlite.prepare('SELECT partita_iva AS v FROM suppliers WHERE id = ?').get(noLink) as { v: string | null }).v, null);
+
   // Acknowledge spegne l'avviso con la stessa impronta
   const userId = (sqlite.prepare('SELECT id FROM users LIMIT 1').get() as { id: number } | undefined)?.id ?? 1;
   sqlite.prepare("INSERT OR IGNORE INTO users (id, username, full_name, password_hash, role_id, active, created_at) VALUES (1, 'admin-test', 'Admin Test', 'x', 1, 1, 'x')").run();

@@ -1229,6 +1229,10 @@ async function screenshot() {
   await until('anteprima aperta', () => app.page(`Boolean(${preview})`), 60);
   await until('pdf renderizzato', () => app.page(`(() => { const c = ${preview}?.querySelector('canvas'); return !!c && c.width > 50 && c.height > 50; })()`), 60);
   await pause(600);
+  // La spia non mostra le finestre, e senza scheda video una finestra mai mostrata può non disegnare: qui si mostra davvero,
+  // trasparente e senza prendere clic. Sopra le altre: coperta smetterebbe di disegnare
+  await app.in('const w = win(); w.setOpacity(0); w.setIgnoreMouseEvents(true); w.setSkipTaskbar(true); w.setAlwaysOnTop(true); w.showInactive();');
+  await until('finestra disegnata', () => app.page('new Promise((ok) => { requestAnimationFrame(() => ok(true)); setTimeout(() => ok(false), 2000); })'), 60);
 
   const geo = await app.page(`(() => { const r = ${preview}.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, vw: window.innerWidth }; })()`);
   // Verità di riferimento: screenshot reale della pagina (CDP), che include il dialog nel top layer

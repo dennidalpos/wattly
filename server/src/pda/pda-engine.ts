@@ -32,7 +32,7 @@ function asBool(v: PdaValue): boolean {
 }
 
 /** Rimuove i caratteri non rappresentabili in WinAnsi (font standard). */
-function sanitizeForFont(text: string, font: PDFFont): string {
+export function sanitizeForFont(text: string, font: PDFFont): string {
   let out = '';
   for (const ch of text) {
     try {
@@ -102,6 +102,11 @@ function setFieldFontSize(field: PDFTextField, size: number): void {
     const da = w.getDefaultAppearance();
     if (da) w.setDefaultAppearance(da.replace(/\S+(\s+Tf)/, `${size}$1`));
   }
+}
+
+function tooLongWarning(cited: string, result: PdaFillResult): void {
+  const warning = `Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "${cited}". Abbreviarlo o controllare la pagina`;
+  if (!result.warnings.includes(warning)) result.warnings.push(warning);
 }
 
 function fitSize(font: PDFFont, text: string, size: number, maxWidth?: number): number {
@@ -176,7 +181,10 @@ export async function fillPdaTemplate(
         field.setText(value);
         if (spec.fit) {
           const width = field.acroField.getWidgets()[0]?.getRectangle().width;
-          setFieldFontSize(field, fitSize(font, value, spec.fontSize ?? 9, width && width - 6));
+          const size = fitSize(font, value, spec.fontSize ?? 9, width && width - 6);
+          setFieldFontSize(field, size);
+          // Nemmeno al minimo ci sta: sul modulo la fine non si vede
+          if (width && font.widthOfTextAtSize(value, size) > width - 6) tooLongWarning(value, result);
         } else if (spec.fontSize) setFieldFontSize(field, spec.fontSize);
         result.filled++;
       } else {
@@ -255,9 +263,7 @@ export async function fillPdaTemplate(
             ? size
             : fitSize(font, raw, size, spec.cellPitch ? spec.cellPitch * (spec.combCells ?? Math.max(raw.length, 1)) : spec.maxWidth);
           if (spec.minSize && s < spec.minSize) {
-            const cited = spec.warnText ? asText(resolvePdaSource(spec.warnText, data)) : raw;
-            const warning = `Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "${cited}". Abbreviarlo o controllare la pagina`;
-            if (!result.warnings.includes(warning)) result.warnings.push(warning);
+            tooLongWarning(spec.warnText ? asText(resolvePdaSource(spec.warnText, data)) : raw, result);
           }
           const p = visualToUser(page, spec.x + dx, spec.y);
           const tf = form.createTextField(`__ov_${overlayIdx++}`);
@@ -286,9 +292,7 @@ export async function fillPdaTemplate(
           // Più lettere che caselle: tutto il testo, rimpicciolito, nello spazio del pettine
           const s = fitSize(font, raw, size, spec.cellPitch ? spec.cellPitch * spec.combCells! : spec.maxWidth);
           if (spec.minSize && s < spec.minSize) {
-            const cited = spec.warnText ? asText(resolvePdaSource(spec.warnText, data)) : raw;
-            const warning = `Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "${cited}". Abbreviarlo o controllare la pagina`;
-            if (!result.warnings.includes(warning)) result.warnings.push(warning);
+            tooLongWarning(spec.warnText ? asText(resolvePdaSource(spec.warnText, data)) : raw, result);
           }
           drawVisualText(page, raw, spec.x + dx, spec.y, s, font, spec.vertical);
         }

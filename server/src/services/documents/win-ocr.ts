@@ -97,7 +97,7 @@ export function extractQuickCopyFields(text: string): QuickCopyChip[] {
   for (const m of src.matchAll(/\b([A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z])\b/gi)) {
     push('CF', m[1]!.toUpperCase());
   }
-  for (const m of src.matchAll(/\b(IT\s*\d{3}\s*E\s*\d{8})\b/gi)) {
+  for (const m of src.matchAll(/\b(IT\s*(?:\d{3}\s*E\s*\d{8}[A-Z0-9]?|002\s*E\s*\d{7}[A-Z]))\b/gi)) {
     push('POD', m[1]!.replace(/\s+/g, '').toUpperCase());
   }
   for (const m of src.matchAll(/\b(IT\s*\d{2}\s*[A-Z]\s*(?:[A-Z0-9]\s*){22})\b/gi)) {

@@ -243,6 +243,19 @@ try {
 
   // Verify deleting entry succeeds
   check((await anna.call('DELETE', `/api/earnings/${unpaidId}`)).status === 200, 'DELETE /api/earnings');
+
+  // Dati contabili registrati: né l'utente né il mandato si eliminano, e non si perde niente
+  const noUser = await A.call('DELETE', `/api/users/${annaId}`);
+  const noMandate = await anna.call('DELETE', `/api/mandates/${mandateId}`);
+  const left = await A.call('GET', `/api/earnings?userId=${annaId}&year=2026`);
+  check(noUser.status === 409 && noMandate.status === 409 && /CESSATO/.test(noMandate.body.error) && left.body.entries.length === 1, 'utente e mandato con pratiche o dati contabili non si eliminano', `${JSON.stringify(noUser.body)} ${JSON.stringify(noMandate.body)}`);
+  const loneMandate = (await bruno.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: supId, startDate: '2026-01-01', status: 'ATTIVO' })).body.mandate.id;
+  const loneEntry = (await bruno.call('POST', '/api/earnings', { principalName: 'FORNITORE COMPENSI', taxableAmount: 10, collectionDate: '2026-02-01' }));
+  await bruno.call('PUT', '/api/earnings/statements', { mandateId: loneMandate, year: 2026, quarter: 1, statementAmount: 12 });
+  const refusedUser = await A.call('DELETE', `/api/users/${brunoId}`);
+  check(loneEntry.status < 300 && refusedUser.status === 409 && /compensi: 1, estratti conto trimestrali: 1.*disattivalo/.test(refusedUser.body.error), 'utente senza clienti ma con compensi: si può solo disattivare', JSON.stringify(refusedUser.body));
+  const refusedMandate = await bruno.call('DELETE', `/api/mandates/${loneMandate}`);
+  check(refusedMandate.status === 409 && /estratti conto trimestrali registrati \(1\)/.test(refusedMandate.body.error), 'mandato senza pratiche ma con un estratto conto: non si elimina', JSON.stringify(refusedMandate.body));
   check(brunoId > 0 && fs.existsSync(path.join(DATA, 'uploads', 'compensi')), 'cartella uploads/compensi creata');
 } catch (e) {
   console.error('ERR:', e);

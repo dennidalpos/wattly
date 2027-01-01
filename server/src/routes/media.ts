@@ -444,6 +444,8 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
       storedPath: path.relative(UPLOADS_DIR, absNew),
       mimeType: 'application/pdf',
       sizeBytes: edited.length,
+      issueDate: item.issueDate,
+      expiryDate: item.expiryDate,
       notes: item.notes ? `${item.notes} (modificato)` : 'Copia modificata in anteprima',
       uploadedByUserId: req.user!.id,
       createdAt: now
@@ -572,8 +574,10 @@ mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
       const srcPath = resolveStoredFile(item);
       if (!srcPath) throw new HttpError(404, 'File originale non trovato.');
       const clientDir = path.join(UPLOADS_DIR, String(item.clientId));
+      fs.mkdirSync(clientDir, { recursive: true });
       const ext = path.extname(item.originalName).toLowerCase() || '.pdf';
-      const base = path.basename(item.originalName, ext);
+      // L'estensione com'è scritta: «.PDF» resterebbe in mezzo al nome
+      const base = path.basename(item.originalName, path.extname(item.originalName));
       const signedName = `${base}_firmata${ext}`;
       const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(signedName)}${ext}`;
       const absDest = path.join(clientDir, storedName);
@@ -587,6 +591,8 @@ mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
         storedPath: path.relative(UPLOADS_DIR, absDest),
         mimeType: item.mimeType,
         sizeBytes: item.sizeBytes,
+        issueDate: item.issueDate,
+        expiryDate: item.expiryDate,
         notes: 'Versione marcata come firmata (copia precompilata conservata in storico)',
         uploadedByUserId: req.user!.id,
         createdAt: now

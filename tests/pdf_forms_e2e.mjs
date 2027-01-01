@@ -299,6 +299,16 @@ try {
     check(had.split(',').length === 2 && (await uses()) === had, `${mode}: salvare senza modifiche tiene gli usi del gas`, `${had} → ${await uses()}`);
   }
 
+  // Il modulo condomini ha i campi di quello aziende: distributore, REMI e mercato si leggono allo stesso modo
+  {
+    const condo = (await A.call('POST', '/api/clients', { clientType: 'CONDOMINIUM', ragioneSociale: 'CONDOMINIO MODULO' })).body.client.id;
+    const form = (await A.call('GET', `/api/pdf-forms/prefill/${condo}`)).body;
+    await save(condo, 'condomini', { ...form.values, luce_pod: 'IT001E55557777', gas_pdr: '00881111000003', gas_distributore_remi: 'DISTRIBUTORE C / 34567800' }, { ...form.checkboxes, fornitura_luce: true, fornitura_gas: true, luce_mercato_stg: true });
+    const d = await detailOf(condo);
+    const [light, gas] = [supply(d, 'LUCE')[0], supply(d, 'GAS')[0]];
+    check(light?.mercatoAttuale === 'STG' && gas?.distributore === 'DISTRIBUTORE C' && gas.gasRemi === '34567800', 'modulo condomini: distributore, REMI e mercato letti', JSON.stringify([light?.mercatoAttuale, gas?.distributore, gas?.gasRemi]));
+  }
+
   // Tipo della fornitura luce di un'azienda: il modulo ha solo BTA e Condominio, salvare senza modifiche tiene quello che c'è
   const firm = (await A.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'TIPO LUCE SRL' })).body.client.id;
   const lightId = (await A.call('POST', '/api/supply-points', { clientId: firm, commodity: 'LUCE', code: 'IT001E55556666' })).body.supplyPoint.id;

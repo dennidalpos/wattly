@@ -13,6 +13,7 @@ import {
   PDFCheckBox,
   PDFDocument,
   PDFDropdown,
+  type PDFFont,
   PDFRadioGroup,
   PDFTextField,
   StandardFonts,
@@ -25,6 +26,8 @@ import { HttpError } from '../../middleware/auth.js';
 import { fileInside, safeBase } from '../files/stored-files.js';
 import { heicPreview } from '../files/heic-preview.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
+import { supplyAddressParts } from '../clients/address.js';
+import { sanitizeForFont } from '../../pda/pda-engine.js';
 
 export interface PdfAnnotation {
   id?: string;
@@ -61,12 +64,16 @@ async function loadForChange(bytes: Uint8Array, name?: string): Promise<PDFDocum
   return doc;
 }
 
+/** Testo che il carattere del PDF sa scrivere, con i suoi a capo: una «č» o un'emoji farebbero fallire tutto il salvataggio. */
+const writable = (text: string, font: PDFFont): string => text.split(/\r\n|\r|\n/).map((line) => sanitizeForFont(line.replace(/\t/g, ' '), font)).join('\n');
+
 /** Applica valori AcroForm e annotazioni libere (testo/spunta/data) a un PDF esistente. */
 export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload): Promise<Uint8Array> {
   const doc = await loadForChange(pdfBytes);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
 
+  let appearances = true;
   if (edits.fields && Object.keys(edits.fields).length > 0) {
     const form = doc.getForm();
     for (const [name, rawVal] of Object.entries(edits.fields)) {
@@ -79,7 +86,7 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
       if (!field) continue;
       try {
         if (field instanceof PDFTextField) {
-          field.setText(rawVal == null || rawVal === false ? '' : String(rawVal === true ? 'X' : rawVal));
+          field.setText(rawVal == null || rawVal === false ? '' : writable(String(rawVal === true ? 'X' : rawVal), font));
         } else if (field instanceof PDFCheckBox) {
           const checked = rawVal === true || rawVal === 'true' || rawVal === 'Yes' || rawVal === 'On' || rawVal === 'X' || rawVal === '1';
           if (checked) field.check();
@@ -99,7 +106,8 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
     try {
       form.updateFieldAppearances(font);
     } catch {
-      // Alcuni PDF esterni hanno font/apparenze parziali
+      // Alcuni PDF esterni hanno font/apparenze parziali: il salvataggio non deve riprovarci, fallirebbe
+      appearances = false;
     }
   }
 
@@ -107,7 +115,7 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
   for (const ann of edits.annotations || []) {
     const page = pages[ann.pageIndex];
     if (!page) continue;
-    const text = String(ann.text ?? '').trim();
+    const text = writable(String(ann.text ?? '').trim(), font);
     if (!text && ann.kind !== 'check' && ann.kind !== 'cover') continue;
     const { width, height } = page.getSize();
     const xPct = Math.max(0, Math.min(0.98, Number(ann.xPct) || 0));
@@ -156,7 +164,7 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
     }
   }
 
-  return doc.save();
+  return doc.save({ updateFieldAppearances: appearances });
 }
 
 /** Riconoscimento euristico di nomi campi AcroForm comuni per precompilare CTE generiche. */
@@ -176,7 +184,12 @@ export async function autoPrefillGenericPdf(
   const isPriv = client.client_type === 'PRIVATE';
   const addr = [client.residenza_via, client.residenza_civ].filter(Boolean).join(' ');
   const fullAddr = [addr, client.residenza_cap, client.residenza_comune, client.residenza_prov].filter(Boolean).join(', ');
-  const spAddr = sp ? [sp.via, sp.civico].filter(Boolean).join(' ') : '';
+  // Dove arriva la fornitura: non sempre è la residenza o la sede
+  const main = { via: client.residenza_via, civico: client.residenza_civ, cap: client.residenza_cap, comune: client.residenza_comune, provincia: client.residenza_prov };
+  const supply = sp
+    ? supplyAddressParts({ sameAsMain: sp.indirizzo_uguale_principale, via: sp.via, civico: sp.civico, cap: sp.cap, comune: sp.comune, provincia: sp.provincia }, main)
+    : main;
+  const spAddr = [supply.via, supply.civico].filter(Boolean).join(' ');
 
   const fmtIt = (v: unknown): string => {
     const s = String(v ?? '').trim();
@@ -198,7 +211,14 @@ export async function autoPrefillGenericPdf(
     if (/cognomee?nome|nomee?cognome/.test(n)) return isPriv ? fullName : [client.rapp_cognome, client.rapp_nome].filter(Boolean).join(' ');
     if (/cognome/.test(n)) return String(isPriv ? client.cognome || '' : client.rapp_cognome || '');
     if (/^nome$|nomecliente|nomeintestatario/.test(n)) return String(isPriv ? client.nome || '' : client.rapp_nome || '');
+    if (/nascit/.test(n)) {
+      const born = (k: string) => String(client[isPriv ? k : `rapp_${k}`] || '');
+      if (/prov/.test(n)) return born('birth_prov');
+      if (/data/.test(n)) return fmtIt(born('birth_date'));
+      return /comune|luogo|citta/.test(n) ? born('birth_place') : null;
+    }
     if (/(partitaiva|piva)/.test(n)) return String(client.partita_iva || '');
+    if (!isPriv && /(codicefiscale|^cf).*(rappr|legale|titolare)/.test(n)) return String(client.rapp_cf || '');
     if (/(codicefiscale|^cf$|cfcliente|cfintestatario)/.test(n)) return String(isPriv ? client.codice_fiscale || '' : client.cf_azienda || client.rapp_cf || '');
     if (/(scad.*doc|doc.*scad|valid.*doc|datascadenza)/.test(n)) return docScad;
     if (/(rilasc.*doc|doc.*rilasc|datarilascio|dataemissione|emessoil)/.test(n)) return docRil;
@@ -207,15 +227,22 @@ export async function autoPrefillGenericPdf(
     if (/\bpod\b|codicepod|podcode/.test(n)) return sp?.commodity === 'LUCE' ? String(sp.code || '') : '';
     if (/\bpdr\b|codicepdr|pdrcode/.test(n)) return sp?.commodity === 'GAS' ? String(sp.code || '') : '';
     if (/iban/.test(n)) return String(client.iban || '');
-    if (/pec/.test(n)) return String(client.pec || '');
+    // Non «specifica»
+    if (/(?<!s)pec/.test(n)) return String(client.pec || '');
     if (/mail/.test(n)) return String(client.email || client.email_amm || '');
     if (/(cellulare|telefono|tel\b)/.test(n)) return String(client.cellulare || client.rapp_cellulare || client.telefono_fisso || '');
     if (/sdi|codicedestinatario/.test(n)) return String(client.sdi || '');
-    if (/indirizzofornitura|viafornitura/.test(n)) return spAddr || addr;
+    if (/indirizzo(di)?fornitura|via(di)?fornitura/.test(n)) return spAddr;
+    if (/fornitura/.test(n)) {
+      if (n.startsWith('cap')) return String(supply.cap || '');
+      if (/comune|citta/.test(n)) return String(supply.comune || '');
+      if (/^prov|provincia/.test(n)) return String(supply.provincia || '');
+    }
     if (/indirizzo|^via$/.test(n)) return fullAddr || addr;
     if (/^cap|cap$/.test(n) && !/capitale/.test(n)) return String(client.residenza_cap || '');
     if (/comune|citta(?!din)/.test(n)) return String(client.residenza_comune || '');
-    if (/^prov|provincia/.test(n)) return String(client.residenza_prov || '');
+    // Non «provvigione» o «provenienza»
+    if (/^prov(?!v|en)|provincia/.test(n)) return String(client.residenza_prov || '');
     if (/^data$|datafirma|datacomp/.test(n)) return today.split('-').reverse().join('/');
     return null;
   };
@@ -264,6 +291,7 @@ export async function autoPrefillGenericPdf(
   const fields = form.getFields();
   if (fields.length === 0) return { bytes: pdfBytes, filledCount: 0 };
 
+  const font = await doc.embedFont(StandardFonts.Helvetica);
   let filledCount = 0;
   for (const field of fields) {
     if (field instanceof PDFCheckBox) {
@@ -295,7 +323,7 @@ export async function autoPrefillGenericPdf(
     const val = matchValue(field.getName());
     if (val && val.trim()) {
       try {
-        field.setText(val.trim());
+        field.setText(writable(val.trim(), font));
         filledCount++;
       } catch {
         // Ignora campi incompatibili
@@ -303,31 +331,48 @@ export async function autoPrefillGenericPdf(
     }
   }
   if (filledCount === 0) return { bytes: pdfBytes, filledCount: 0 };
+  let appearances = true;
   try {
-    const font = await doc.embedFont(StandardFonts.Helvetica);
     form.updateFieldAppearances(font);
   } catch {
-    // Non bloccante
+    appearances = false; // non bloccante: il salvataggio non deve riprovarci
   }
-  return { bytes: await doc.save(), filledCount };
+  return { bytes: await doc.save({ updateFieldAppearances: appearances }), filledCount };
+}
+
+/** Verso in cui va girata una foto JPEG, scritto dal telefono nei dati EXIF: 1 = già dritta. pdf-lib non lo guarda. */
+function jpegOrientation(b: Buffer): number {
+  for (let at = 2; at + 4 <= b.length && b[at] === 0xff && b[at + 1] !== 0xda; at += 2 + b.readUInt16BE(at + 2)) {
+    if (b[at + 1] !== 0xe1 || b.toString('latin1', at + 4, at + 10) !== 'Exif\0\0') continue;
+    const tiff = at + 10;
+    if (tiff + 8 > b.length) return 1;
+    const little = b.toString('latin1', tiff, tiff + 2) === 'II';
+    const u16 = (p: number) => (p + 2 > b.length ? 0 : little ? b.readUInt16LE(p) : b.readUInt16BE(p));
+    const list = tiff + (little ? b.readUInt32LE(tiff + 4) : b.readUInt32BE(tiff + 4));
+    for (let i = 0, n = u16(list); i < n; i++) if (u16(list + 2 + i * 12) === 0x0112) return u16(list + 2 + i * 12 + 8) || 1;
+    return 1;
+  }
+  return 1;
 }
 
 /** Converte un'immagine (JPG, PNG, WebP, BMP, HEIC) in PNG/JPEG incorporabile da pdf-lib. */
 async function imageToEmbeddable(absPath: string, originalName: string): Promise<{ bytes: Uint8Array; kind: 'png' | 'jpg' }> {
   const ext = path.extname(originalName || absPath).toLowerCase();
   const raw = fs.readFileSync(absPath);
-  if (ext === '.jpg' || ext === '.jpeg') return { bytes: raw, kind: 'jpg' };
-  if (ext === '.png') return { bytes: raw, kind: 'png' };
+  // Conta che cos'è davvero: un PNG chiamato .jpg non si aprirebbe
+  const isJpeg = raw[0] === 0xff && raw[1] === 0xd8;
+  if (isJpeg && jpegOrientation(raw) === 1) return { bytes: raw, kind: 'jpg' };
+  if (raw.length > 8 && raw.readUInt32BE(0) === 0x89504e47) return { bytes: raw, kind: 'png' };
   if (ext === '.heic') {
     const jpeg = await heicPreview(absPath);
     return { bytes: new Uint8Array(jpeg), kind: 'jpg' };
   }
-  // WebP / BMP / altro formato leggibile da @napi-rs/canvas
+  // WebP, BMP e foto da raddrizzare: @napi-rs/canvas legge anche il verso EXIF
   const img = await loadImage(raw);
   const canvas = createCanvas(img.width, img.height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0);
-  return { bytes: canvas.toBuffer('image/png'), kind: 'png' };
+  return isJpeg ? { bytes: canvas.toBuffer('image/jpeg', 90), kind: 'jpg' } : { bytes: canvas.toBuffer('image/png'), kind: 'png' };
 }
 
 /**
@@ -379,7 +424,7 @@ export async function mergeMediaToSinglePdf(
         imgKind = 'png';
       }
       const img = imgKind === 'jpg'
-        ? await merged.embedJpg(imgBytes)
+        ? await merged.embedJpg(new Uint8Array(imgBytes)) // copia: pdf-lib legge dall'inizio della memoria, che un Buffer può condividere
         : await merged.embedPng(imgBytes);
       const landscape = img.width > img.height * 1.15;
       const pageW = landscape ? A4_H : A4_W;

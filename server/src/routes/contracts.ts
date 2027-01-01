@@ -405,7 +405,7 @@ contractsRouter.post('/bulk-mandate', (req, res) => {
 
   const sel = sqlite.prepare('SELECT c.id, cl.assigned_agent_id as agentId FROM contracts c JOIN clients cl ON cl.id = c.client_id WHERE c.id = ?');
   const upd = unlink
-    ? sqlite.prepare('UPDATE contracts SET mandate_id = NULL, updated_at = ? WHERE id = ?')
+    ? sqlite.prepare('UPDATE contracts SET mandate_id = NULL, mandate_channel = ?, updated_at = ? WHERE id = ?')
     : sqlite.prepare('UPDATE contracts SET mandate_id = ?, mandate_channel = ?, updated_at = ? WHERE id = ?');
   const now = new Date().toISOString();
   let updated = 0;
@@ -417,7 +417,7 @@ contractsRouter.post('/bulk-mandate', (req, res) => {
       const r = sel.get(id) as { id: number; agentId: number } | undefined;
       if (!r || (!canAccessAll(user) && Number(r.agentId) !== user.id)) { notFound++; continue; }
       if (mandate && Number(r.agentId) !== mandate.userId) { otherAgent++; continue; }
-      if (unlink) upd.run(now, id); else upd.run(mandate!.id, mandate!.label, now, id);
+      if (unlink) upd.run(DEFAULT_MANDATE_CHANNEL, now, id); else upd.run(mandate!.id, mandate!.label, now, id);
       updated++;
     }
     sqlite.exec('COMMIT');
@@ -481,13 +481,14 @@ contractsRouter.put('/:id', async (req, res, next) => {
         supplierId,
         supplierName,
         mandateId: mandate === undefined ? existing.mandateId : mandate?.id ?? null,
-        mandateChannel: mandate ? mandate.label : b.mandateChannel ?? existing.mandateChannel,
+        // Scollegato dal mandato, il nome di quello di prima direbbe che c'è ancora
+        mandateChannel: mandate ? mandate.label : b.mandateChannel ?? (mandate === null && existing.mandateId !== null ? DEFAULT_MANDATE_CHANNEL : existing.mandateChannel),
         commodity: newCommodity,
         operationType: b.operationType ?? existing.operationType,
         offerName: b.offerName !== undefined && b.offerName !== existing.offerName
           ? (pickedNewCte ? (b.offerName || null) : styleManual(b.offerName))
           : existing.offerName,
-        cteCode: b.cteCode !== undefined ? b.cteCode : existing.cteCode,
+        cteCode: b.cteCode !== undefined ? (b.cteCode || null) : existing.cteCode,
         priceType: b.priceType && b.priceType !== existing.priceType ? priceTypeForContract(b.priceType) : existing.priceType,
         status: newStatus,
         signDate: b.signDate !== undefined ? (b.signDate || null) : existing.signDate,
@@ -496,7 +497,7 @@ contractsRouter.put('/:id', async (req, res, next) => {
         durationMonths,
         expiryDate,
         isIndefinite,
-        crmContractCode: b.crmContractCode !== undefined ? b.crmContractCode : existing.crmContractCode,
+        crmContractCode: b.crmContractCode !== undefined ? (b.crmContractCode || null) : existing.crmContractCode,
         partnerOutcome: b.partnerOutcome !== undefined && b.partnerOutcome !== existing.partnerOutcome ? styleManual(b.partnerOutcome) : existing.partnerOutcome,
         koReason: b.koReason !== undefined && b.koReason !== existing.koReason ? styleManual(b.koReason) : existing.koReason,
         ridFlag: b.ridFlag !== undefined ? Boolean(b.ridFlag) : existing.ridFlag,
@@ -506,8 +507,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
         paymentDate: b.paymentDate !== undefined ? (b.paymentDate || null) : existing.paymentDate,
         commissionReversed,
         reversalDate,
-        prevHolderName: b.prevHolderName !== undefined ? b.prevHolderName : existing.prevHolderName,
-        prevHolderCfPiva: b.prevHolderCfPiva !== undefined ? b.prevHolderCfPiva : existing.prevHolderCfPiva,
+        prevHolderName: b.prevHolderName !== undefined ? (b.prevHolderName || null) : existing.prevHolderName,
+        prevHolderCfPiva: b.prevHolderCfPiva !== undefined ? (b.prevHolderCfPiva || null) : existing.prevHolderCfPiva,
         contactType: b.contactType !== undefined ? (b.contactType || null) : existing.contactType,
         earlyExecution: b.earlyExecution !== undefined ? yesNo(b.earlyExecution) : existing.earlyExecution,
         summarySheetDate: b.summarySheetDate !== undefined ? (b.summarySheetDate || null) : existing.summarySheetDate,
@@ -516,8 +517,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
         hasPenalties: b.hasPenalties !== undefined
           ? (b.hasPenalties === true || b.hasPenalties === '1' ? true : b.hasPenalties === false || b.hasPenalties === '0' ? false : null)
           : existing.hasPenalties,
-        penaltiesNotes: b.penaltiesNotes !== undefined ? (b.penaltiesNotes || null) : existing.penaltiesNotes,
-        notes: b.notes !== undefined ? b.notes : existing.notes,
+        penaltiesNotes: b.penaltiesNotes !== undefined && b.penaltiesNotes !== existing.penaltiesNotes ? styleManual(b.penaltiesNotes) : existing.penaltiesNotes,
+        notes: b.notes !== undefined ? (b.notes || null) : existing.notes,
         updatedAt: now
       })
       .where(eq(contracts.id, id));

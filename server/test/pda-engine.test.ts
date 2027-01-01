@@ -53,3 +53,14 @@ test('dimensione minima: un testo diviso su più righe è segnalato una volta so
   assert.equal(warnings.length, 1);
   assert.ok(warnings[0].includes(`"${nome}"`), warnings[0]);
 });
+
+test('campo del modulo: un testo che non ci sta nemmeno al minimo è segnalato', async () => {
+  const blank = await PDFDocument.create();
+  blank.getForm().createTextField('nome').addToPage(blank.addPage([300, 200]), { x: X, y: 100, width: 60, height: 14 });
+  const file = await blank.save();
+  const model = { mode: 'acroform', fields: [{ kind: 'acroText', name: 'nome', value: 'codice', fit: true }] } as unknown as PdaTemplate;
+  assert.deepEqual((await fillPdaTemplate(model, file, { codice: 'CORTO' })).warnings, []);
+  const { warnings } = await fillPdaTemplate(model, file, { codice: 'RAGIONE SOCIALE DAL NOME DAVVERO MOLTO LUNGO SRL' });
+  assert.equal(warnings.length, 1, warnings.join());
+  assert.match(warnings[0], /stampato molto piccolo: "RAGIONE SOCIALE/);
+});

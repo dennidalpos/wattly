@@ -235,11 +235,13 @@ try {
   r = await U.call('PATCH', `/api/users/${bare.id}`, { cellulare: '3334445555' });
   check(r.status === 200, 'gestore: un utente senza ruolo non ha permessi, si può gestire', seen(r));
 
-  // Sé stessi: i propri dati e la password sì, un ruolo più alto no
+  // Sé stessi: i propri dati sì, la password solo da Cambia password (chiede quella attuale), un ruolo più alto no
   const V = await signedIn('gestore2', gestione.id);
-  r = await V.call('PATCH', `/api/users/${V.id}`, { newPassword: 'Provvisoria5' });
-  check(r.status === 200 && await enters('gestore2', 'Provvisoria5'), 'gestore: dà una password provvisoria a sé stesso', seen(r));
-  await V.login('gestore2', 'Provvisoria5', PW);
+  for (const [who, s, id] of [['gestore', V, V.id], ['amministratore', A, (await A.call('GET', '/api/auth/me')).body.user.id]]) {
+    r = await s.call('PATCH', `/api/users/${id}`, { newPassword: 'Provvisoria5' });
+    check(r.status === 400 && r.body.field === 'newPassword' && /Cambia password/.test(r.body.error), `${who}: la propria password non si cambia senza quella attuale`, seen(r));
+  }
+  check(!(await enters('gestore2', 'Provvisoria5')) && (await A.call('GET', '/api/users')).status === 200, '  e resta quella di prima');
   check((await V.call('PATCH', `/api/users/${V.id}`, { cellulare: '3336667777', roleId: gestione.id })).status === 200, 'gestore: modifica la propria scheda');
   refused(await V.call('PATCH', `/api/users/${V.id}`, { roleId: role('admin').id }), NOT_ROLE, 'gestore: non promuove sé stesso', 'roleId');
   check((await userNow(V.id)).roleId === gestione.id, '  e il suo ruolo resta quello');

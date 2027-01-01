@@ -192,6 +192,14 @@ try {
     check(wrong.join() === '400,400,400,400' && onDisk() === files + 1, 'tipo o pratica sbagliati: rifiutati, nessun file senza riga', `${wrong} ${onDisk() - files}`);
     const joined = await merge({});
     check(joined.status === 201 && joined.body.file.category === 'ALTRO', 'unione senza tipo: salvata come Altro', JSON.stringify(joined.body).slice(0, 160));
+    const upper = new FormData();
+    upper.append('clientId', String(q.id));
+    upper.append('category', 'ALTRO');
+    upper.append('files', new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }), 'Modulo.PDF');
+    const toSign = (await A.call('POST', '/api/media/upload', upper)).body.files[0];
+    const signed = (await A.call('POST', `/api/media/${toSign.id}/mark-signed`, { category: 'CTE_FIRMATA' })).body;
+    check(signed.file?.originalName === 'Modulo_firmata.pdf', 'copia firmata di un .PDF maiuscolo: il nome resta pulito', JSON.stringify(signed).slice(0, 200));
+    for (const m of [toSign, signed.file]) if (m) await A.call('DELETE', `/api/media/${m.id}`);
     await A.call('DELETE', `/api/media/${image.id}`);
     await A.call('DELETE', `/api/media/${joined.body.file?.id}`);
   }

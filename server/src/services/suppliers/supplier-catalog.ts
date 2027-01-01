@@ -782,6 +782,8 @@ export function applyAuthoritativeData(
     const matches = [...catalog.values()].filter((r) => plainName(r.name) === plainName(s.name));
     if (matches.length !== 1) throw new HttpError(409, 'Nessun abbinamento univoco nell\'elenco ufficiale.');
     row = matches[0];
+    const taken = sqlite.prepare('SELECT name FROM suppliers WHERE partita_iva = ? AND id <> ?').get(row.vat, supplierId) as { name: string } | undefined;
+    if (taken) throw new HttpError(409, `La P.IVA ${row.vat} è già del fornitore «${taken.name}»: se sono la stessa azienda uniscili, invece di averne due`);
   } else if (s.vat) {
     row = catalog.get(s.vat);
   }

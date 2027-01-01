@@ -19,6 +19,8 @@ const { errorHandler } = await import('../src/middleware/security.js');
 const { activeModules } = await import('../src/plugins/index.js');
 const { portalRouter } = await import('../src/routes/portal.js');
 const { usersRouter } = await import('../src/routes/users.js');
+const { realignStatementOwners } = await import('../src/services/clients/portfolio.js');
+const { createEarningsEntry, updateEarningsEntry } = await import('../src/services/contracts/earnings.js');
 const { listMandates } = await import('../src/services/suppliers/mandates.js');
 
 /** Aggiornamenti in corso, come `utente:portale`. */
@@ -137,6 +139,23 @@ test('stato dell\'aggiornamento non leggibile: il passaggio si rifiuta, il porta
     assert.equal(saved.status, 200);
     assert.equal((sqlite.prepare('SELECT adapter FROM portals WHERE id = ?').get(portal) as { adapter: string }).adapter, 'finto', 'il tipo lo dà il modulo: non cambia');
   } finally { jobError = false; }
+});
+
+test('estratti conto trimestrali con il mandato che passa, compensi a chi li ha incassati', async () => {
+  const mandate = (sqlite.prepare('SELECT id FROM agent_mandates WHERE user_id = ?').get(from) as { id: number }).id;
+  insert('INSERT INTO commission_statements (user_id, mandate_id, year, quarter, statement_amount, created_at, updated_at) VALUES (?, ?, 2026, 1, 100, ?, ?)', from, mandate, DAY, DAY);
+  const entry = createEarningsEntry(from, { principalName: 'Mandante Prova', mandateId: mandate, taxableAmount: 100, sourceKey: `m:${mandate}:2026-01` });
+  try {
+    assert.equal((await handOver(true)).status, 200);
+    assert.deepEqual((sqlite.prepare('SELECT user_id FROM commission_statements').all() as Array<{ user_id: number }>).map((r) => r.user_id), [to]);
+    assert.equal((sqlite.prepare('SELECT user_id FROM earnings_entries').get() as { user_id: number }).user_id, from);
+    // Il mandato ora è di un altro: la voce già registrata si corregge lo stesso, una nuova non lo può usare
+    assert.equal(updateEarningsEntry(entry.id, { notes: 'CORRETTA' }).notes, 'CORRETTA');
+    assert.throws(() => createEarningsEntry(from, { principalName: 'Altro', mandateId: mandate, taxableAmount: 1 }));
+    // Passaggi fatti prima di questa regola: li riallinea l'avvio
+    sqlite.prepare('UPDATE commission_statements SET user_id = ?').run(from);
+    assert.deepEqual([realignStatementOwners(), realignStatementOwners()], [1, 0]);
+  } finally { sqlite.exec('DELETE FROM commission_statements; DELETE FROM earnings_entries'); }
 });
 
 test('senza i mandati: il collegamento non si muove e l\'aggiornamento non ferma il passaggio', async () => {

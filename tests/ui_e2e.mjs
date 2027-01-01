@@ -149,7 +149,7 @@ async function menuCounts(p) {
 // GRUPPI_INSIEME=4 riproduce qui il ritmo di GitHub.
 /** Apre le parti chiuse di una pratica (provvigioni, consegne, penali), come farebbe chi le deve compilare. */
 const openParts = (p) => p.eval("document.querySelectorAll('dialog[open] details').forEach((d) => { d.open = true; }); true");
-const TOGETHER = Math.max(1, Number(process.env.GRUPPI_INSIEME) || os.cpus().length);
+const TOGETHER = Math.max(1, Number(process.env.GRUPPI_INSIEME) || Math.min(6, os.cpus().length));
 let running = 0;
 const queue = [];
 
@@ -378,8 +378,8 @@ try {
         await p.eval(`${row}.querySelector('[popover]').hidePopover()`);
         return items;
       };
-      const [other, self] = [await actions('TANTE PRATICHE'), await actions('GESTORE PROVA')];
-      check(other === 'Disattiva,Elimina' && self === 'Reset password', 'gestore: nuova password solo per sé, non per un agente di cui non vede i clienti', `${other} — ${self}`);
+      const [other, self] = [await actions('TANTE PRATICHE'), await p.eval("[...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('GESTORE PROVA')).querySelectorAll('button[popovertarget]').length")];
+      check(other === 'Disattiva,Elimina' && self === 0, 'gestore: niente nuova password per un agente di cui non vede i clienti, e per sé solo la scheda', `${other} — ${self}`);
       check(await p.eval("!!__t.link('Utenti') && !!__t.button('Ruoli e permessi') && !__t.button('Passaggio clienti')"), 'gestore: Passaggio clienti non si vede');
       await p.goto(`${srv.base}/impostazioni/utenti#passaggio`);
       check(await p.eval("__t.text().includes('La parte di pagina chiesta non c') && !__t.text().includes('Passaggio clienti') && !__t.text().includes('Trasferisci tutto il portafoglio')"), 'gestore: Passaggio clienti non si apre nemmeno dall\'indirizzo', await p.eval("document.querySelector('main').innerText.slice(0, 200)"));

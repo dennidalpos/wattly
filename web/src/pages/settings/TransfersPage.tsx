@@ -93,7 +93,7 @@ export function TransfersPage() {
           <Checkbox checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} className="items-start">
             <span>
               {hasPortals ? tr('Includi mandati, codici, piani e collegamenti portale') : tr('Includi mandati, codici, piani e accessi salvati')}
-              <span className="block text-muted">{tr('Solo per spostare un account, non quando un agente lascia il team.')}</span>
+              <span className="block text-muted">{tr('Passano anche gli estratti conto trimestrali dei mandati, non i compensi registrati. Solo per spostare un account, non quando un agente lascia il team.')}</span>
             </span>
           </Checkbox>
           <Button type="submit">{tr('Trasferisci')}</Button>
