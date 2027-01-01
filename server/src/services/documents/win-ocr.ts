@@ -163,7 +163,7 @@ function runWindowsOcr(pngPath: string): Promise<{ text: string; words: OcrWordB
       ['-NoProfile', '-NonInteractive', '-Command', WIN_OCR_SCRIPT],
       {
         env: { ...process.env, WATTLY_OCR_PATH: pngPath },
-        timeout: 45_000,
+        timeout: 90_000,
         maxBuffer: 10 * 1024 * 1024
       },
       (err, stdout) => {
@@ -189,8 +189,10 @@ async function runImageOcr(png: Buffer, origBytes: Uint8Array, ext: string): Pro
     try {
       const r = await runWindowsOcr(tmpPng);
       return { ...r, engine: 'windows-ocr' };
-    } catch {
-      // Fallback a tesseract.js locale se WinRT OCR non è disponibile
+    } catch (err) {
+      // Fallback a tesseract.js locale se WinRT OCR non è disponibile. Il motivo va nel registro, senza testo del documento.
+      const e = err as { killed?: boolean; message?: string };
+      console.warn('[OCR Windows] non disponibile, passo a Tesseract:', e?.killed ? 'tempo scaduto (90s)' : e?.message || String(err));
     } finally {
       fs.rmSync(tmpPng, { force: true });
     }
