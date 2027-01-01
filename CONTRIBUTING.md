@@ -151,6 +151,14 @@ and to `FUSES` in `desktop/prepara.mjs`.
 
 Actions in the workflows are pinned by commit, with the version in a comment: when you update one, change both, in `ci.yml` and `release.yml`.
 
+### Updating dependencies and tools
+
+- **Node.js**: the packages ship the version pinned in `release.yml`, an LTS. *Checks* runs on the oldest version we support, so that both are tried. When you raise the minimum, change together `engines` in the three
+  `package.json` files, `node-version` in `ci.yml`, `@types/node` (same major as the minimum, or newer functions would pass the type check), the READMEs, this guide and the message in `scripts/windows/ripristina_backup.ps1`.
+- **Inno Setup**: version and SHA256 are in `release.yml`; `installer/setup_locale.mjs` looks for the folder of that major version. From version 7 the download name ends in `-x64.exe`.
+- **npm packages**: run `npm outdated` and `npm audit` in the root, `server` and `web`. Wait until a version has been out for about a week, transitive ones included, unless it fixes a vulnerability. No alpha, beta or rc versions.
+- After any of these run the full check with `WATTLY_ELECTRON` set, then start the *Release* workflow by hand: only there is the installer tried, alone and over the previous version.
+
 ## Reports
 
 Use the templates under *Issues*. Do not open a public issue for a security problem: write privately to the project maintainer.
