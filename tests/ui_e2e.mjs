@@ -790,6 +790,212 @@ try {
       await A.call('DELETE', `/api/clients/${newId}`);
     }),
 
+    group('Documenti: PDF unico e copri', async () => {
+      const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+      const { getDocument } = await import(pathToFileURL(requireServer.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href);
+      const id = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'FASCICOLO', nome: 'PROVA' })).body.client.id;
+      const attach = async (name, pages) => {
+        const doc = await PDFDocument.create();
+        const font = await doc.embedFont(StandardFonts.Helvetica);
+        for (let i = 1; i <= pages; i++) doc.addPage([595, 842]).drawText(`${name} pagina ${i}`, { x: 40, y: 800, size: 12, font });
+        const bytes = Buffer.from(await doc.save());
+        const form = new FormData();
+        form.append('clientId', String(id));
+        form.append('files', new Blob([bytes], { type: 'application/pdf' }), `${name}.pdf`);
+        const r = await A.call('POST', '/api/media/upload', form);
+        return { bytes, name: `${name}.pdf`, status: r.status };
+      };
+      const [one, two] = [await attach('primo', 1), await attach('secondo', 2)];
+      const media = async () => (await A.call('GET', `/api/clients/${id}`)).body.media;
+      const saved = async (name) => {
+        const m = (await media()).find((x) => x.originalName === name);
+        return m && (await A.call('GET', `/api/media/${m.id}/view`)).body;
+      };
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      // Un fuso in cui oggi non è il giorno di Greenwich: il nome deve portare la data del PC di chi lavora, non quella UTC
+      const zone = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Etc/GMT+12';
+      await p.cmd('Emulation.setTimezoneOverride', { timezoneId: zone });
+      await p.goto(`${srv.base}/clienti/${id}/allegati`);
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+      await p.click('button', 'Crea PDF unico');
+      await p.click('field', one.name);
+      await p.click('field', two.name);
+      const rotate = `document.querySelectorAll('dialog[open] [aria-label="Ruota pagina 90°"]')`;
+      await p.until(`${rotate}.length === 2`, 'pagine del secondo allegato');
+      await p.eval(`${rotate}[1].click()`);
+      await p.click('button', 'Salva nella scheda cliente');
+      await p.see('PDF unico salvato nella scheda cliente (3 pagine).');
+      const name = `Fascicolo_${day}.pdf`;
+      const merged = await saved(name);
+      check(Boolean(merged), 'PDF unico: salvato nella scheda con la data locale nel nome', (await media()).map((m) => m.originalName).join());
+      const angles = merged ? (await PDFDocument.load(merged)).getPages().map((x) => x.getRotation().angle).join() : '';
+      check(angles === '0,0,90', 'PDF unico: tre pagine, ruotata solo quella scelta', angles);
+
+      // Copri e riscrivi, salvato come copia: l'originale resta com'era
+      await p.click('button', `Anteprima ${one.name}`);
+      await p.until("!!document.querySelector('dialog[open] [data-pdf-page] canvas')?.width", 'pagina disegnata');
+      await p.click('button', 'Copri e riscrivi');
+      await p.click('css', 'dialog[open] [data-pdf-page]');
+      await p.until("document.activeElement?.placeholder === 'Testo sostitutivo…'", 'riquadro per riscrivere');
+      await p.cmd('Input.insertText', { text: 'RISCRITTO DI PROVA' });
+      await p.click('button', 'Salva come copia');
+      await p.see('Copia modificata salvata negli allegati.');
+      const words = async (bytes) => {
+        if (!bytes) return '';
+        const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+        const { items } = await (await (await task.promise).getPage(1)).getTextContent();
+        await task.destroy();
+        return items.map((i) => i.str).join(' ');
+      };
+      const copy = await words(await saved('primo_modificato.pdf'));
+      check(copy.includes('RISCRITTO DI PROVA'), 'Copri e riscrivi: la copia contiene il testo scritto', copy);
+      const original = await saved(one.name);
+      check(one.status === 201 && original?.equals(one.bytes), 'Copri e riscrivi: l\'originale è identico byte per byte', `${one.status} ${original?.length} ${one.bytes.length}`);
+      check(p.errors.length === 0, 'PDF unico e copri: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/clients/${id}`);
+    }),
+
+    group('Documenti: leggi e affianca', async () => {
+      const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+      const id = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'LETTURA', nome: 'PROVA' })).body.client.id;
+      // Testo nativo nel PDF: la lettura non dipende dall'OCR di Windows
+      const doc = await PDFDocument.create();
+      const sheet = doc.addPage([595, 842]);
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      ['Documento di prova con testo leggibile', 'Codice POD: IT001E12345678', 'IBAN IT60X0542811101000000123456'].forEach((line, i) => sheet.drawText(line, { x: 40, y: 800 - i * 22, size: 11, font }));
+      const form = new FormData();
+      form.append('clientId', String(id));
+      form.append('category', 'CI_FRONTE_RETRO');
+      form.append('files', new Blob([await doc.save()], { type: 'application/pdf' }), 'lettura-di-prova.pdf');
+      await A.call('POST', '/api/media/upload', form);
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      await p.goto(`${srv.base}/clienti/${id}`);
+      await p.click('button', 'Anteprima lettura-di-prova.pdf');
+      await p.click('button', 'Leggi testo');
+      await p.until("document.querySelector('aside textarea')?.value.includes('Documento di prova con testo leggibile')", 'testo letto');
+      await p.eval("window.__copied = null; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; true");
+      await p.click('button', 'POD:');
+      await p.until('window.__copied !== null', 'dato copiato');
+      const chips = await p.eval("[...document.querySelectorAll('aside button[title^=\"Copia \"]')].map((b) => b.textContent).filter((t) => /^(POD|IBAN):/.test(t)).sort().join()");
+      const copied = await p.eval('window.__copied');
+      check(chips === 'IBAN:IT60X0542811101000000123456,POD:IT001E12345678' && copied === 'IT001E12345678', 'Leggi testo: testo mostrato e dati da copiare con un clic', `${chips} | ${copied}`);
+      // Affiancata: sotto si scrive e si salva senza chiudere l'anteprima.
+      // Si salva con Invio: a 1920 px il pulsante «Salva» in fondo alla scheda resta coperto dal pannello affiancato
+      await p.click('button', 'Affianca');
+      await p.until("!document.querySelector('dialog[open]') && !!document.querySelector('[role=complementary][aria-label^=\"Anteprima affiancata\"]')", 'anteprima affiancata');
+      await p.click('field', 'Rilasciato da');
+      check(await p.eval("document.activeElement === __t.field('Rilasciato da')"), 'Affianca: il campo sotto si raggiunge con il mouse');
+      await p.cmd('Input.insertText', { text: 'comune di prova' });
+      await p.press('Enter');
+      await p.click('button', 'Salva comunque');
+      let written = '';
+      for (const end = Date.now() + 10000; Date.now() < end && !written; await new Promise((r) => setTimeout(r, 100))) written = (await A.call('GET', `/api/clients/${id}`)).body.client.docEmessoDa || '';
+      check(written.toLowerCase() === 'comune di prova' && await p.eval("!!document.querySelector('[role=complementary] aside textarea')"), 'Affianca: la scheda si salva con l\'anteprima aperta', written);
+      // Telefono: il testo letto sta sotto il documento
+      await p.size(390, 780, 1, true);
+      await p.goto(`${srv.base}/clienti/${id}`);
+      await p.click('button', 'Anteprima lettura-di-prova.pdf');
+      await p.click('button', 'Leggi testo');
+      await p.until("document.querySelector('aside textarea')?.value.includes('IT001E12345678')", 'testo letto sul telefono');
+      const box = await p.eval("(() => { const [d, t] = ['dialog[open] [data-pdf-src]', 'dialog[open] aside'].map((s) => document.querySelector(s).getBoundingClientRect()); return [Math.round(d.bottom), Math.round(t.top), Math.round(d.width), Math.round(t.width), Math.round(t.height)]; })()");
+      check(box[1] >= box[0] - 1 && Math.abs(box[3] - box[2]) <= 2 && box[4] > 100, 'Leggi testo a 390 px: il testo sta sotto il documento, largo quanto lui', box.join());
+      check(p.errors.length === 0, 'leggi e affianca: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/clients/${id}`);
+    }),
+
+    group('Fornitori: rapporto ed elenco ufficiale', async () => {
+      const { user } = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'rapporto', password: 'AgenteProva2027', fullName: 'RAPPORTO PROVA', roleId: await roleId(A, 'admin') })).body;
+      await session(srv.base, 'UiTest/1.0').login('rapporto', 'AgenteProva2027', PASSWORD);
+      const { supplier } = (await A.call('POST', '/api/suppliers', { name: 'ZETA RAPPORTO PROVA' })).body;
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'rapporto', PASSWORD);
+      await p.goto(`${srv.base}/fornitori?supplier=${supplier.slug}`);
+      await p.click('button', 'Configura rapporto');
+      await p.click('button', 'Aggiungi codice');
+      await p.fill('Codice 1', 'ZR-PROVA-1');
+      await p.click('button', 'Salva mandato');
+      await p.see('Mandato salvato.');
+      const made = (await A.call('GET', '/api/mandates')).body.mandates.filter((m) => m.userId === user.id);
+      const seen = made.map((m) => [m.kind, m.supplierId, m.codes.map((x) => x.code).join()].join(' ')).join('; ');
+      check(seen === `DIRETTO ${supplier.id} ZR-PROVA-1`, 'Configura rapporto: mandato diretto salvato per quel fornitore', seen);
+      for (const m of made) await A.call('DELETE', `/api/mandates/${m.id}`);
+      await A.call('DELETE', `/api/suppliers/${supplier.id}`);
+
+      // Elenco ufficiale: con un periodo scelto il server controllerebbe ARERA dopo 2 minuti dall'avvio e poi ogni ora.
+      // Un controllo segnato come appena fatto lo rimanda di almeno 7 giorni: nessuno scarico durante la prova
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      db.prepare("INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ('catalogLastAutoCheck', ?, ?)").run(JSON.stringify(new Date().toISOString()), new Date().toISOString());
+      db.close();
+      const settings = async () => (await A.call('GET', '/api/supplier-catalog/settings')).body;
+      const label = 'Aggiornamento automatico';
+      try {
+        await p.goto(`${srv.base}/fornitori?tab=ufficiale`);
+        for (const [choice, message] of [['WEEKLY', 'impostato ogni 7 giorni'], ['MONTHLY', 'impostato ogni 30 giorni'], ['OFF', 'automatico spento']]) {
+          await p.choose(label, choice);
+          await p.see(message);
+          await p.reload();
+          // Prima che l'elenco arrivi la scelta mostra «Spento»: si aspetta la risposta
+          await p.until(`performance.getEntriesByType('resource').some((e) => e.name.includes('/api/supplier-catalog?') && e.responseEnd) && __t.field('${label}')?.value === '${choice}'`, `scelta ${choice} dopo il ricarico`);
+          const { autoUpdate, lastRun } = await settings();
+          check(autoUpdate === choice && !lastRun, `elenco ufficiale, aggiornamento ${choice}: resta dopo il ricarico, senza scarichi`, `${autoUpdate} ${JSON.stringify(lastRun)}`);
+        }
+      } finally {
+        await A.call('PUT', '/api/supplier-catalog/settings', { autoUpdate: 'OFF' });
+      }
+      check(p.errors.length === 0, 'fornitori, rapporto ed elenco: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Avvisi nascosti', async () => {
+      // Con i soli dati d'identità l'agente lavora e ha l'avviso del profilo da completare
+      await A.call('POST', '/api/users', { username: 'avvisato', password: 'Provvisoria1', nome: 'Mario', cognome: 'Avvisato', codiceFiscale: 'RSSMRA80A01F205X', agentFigure: 'AGENTE', roleId: await roleId(A, 'agent') });
+      const G = session(srv.base, 'UiTest/1.0');
+      await G.login('avvisato', 'Provvisoria1', PASSWORD);
+      const codes = (await G.call('GET', '/api/users/me/status')).body.warnings.map((w) => w.code);
+      const hidden = async () => (await G.call('GET', '/api/preferences')).body.preferences['ui.dismissedAgentWarnings'] || [];
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'avvisato', PASSWORD);
+      const notices = "document.querySelectorAll('main [aria-label=\"Nascondi avviso\"]').length";
+      await p.until(`${notices} === ${codes.length}`, 'avvisi in Oggi');
+      for (let left = codes.length; left > 0; left--) {
+        await p.click('button', 'Nascondi avviso');
+        await p.until(`${notices} === ${left - 1}`, 'avviso nascosto');
+      }
+      let stored = [];
+      for (const end = Date.now() + 10000; Date.now() < end && stored.length < codes.length; await new Promise((r) => setTimeout(r, 100))) stored = await hidden();
+      check(codes.includes('PROFILE_INCOMPLETE') && [...stored].sort((a, b) => a.localeCompare(b)).join() === [...codes].sort((a, b) => a.localeCompare(b)).join(), 'Nascondi: la scelta è salvata sul server', `${codes} | ${stored}`);
+      await p.goto(`${srv.base}/impostazioni/profilo`);
+      await p.see('avvisi nascosti nel gestionale');
+      check(await p.eval(notices) === 0, 'avvisi nascosti anche in un\'altra pagina');
+      await p.goto(`${srv.base}/`);
+      await p.reload();
+      check(await p.eval(notices) === 0, 'avvisi nascosti anche dopo il ricarico');
+      await p.goto(`${srv.base}/impostazioni/profilo`);
+      await p.click('button', 'Ripristina tutti gli avvisi');
+      await p.until(`${notices} === ${codes.length}`, 'avvisi tornati');
+      await p.goto(`${srv.base}/`);
+      check(await p.eval(notices) === codes.length, 'Ripristina tutti gli avvisi: tornano anche in Oggi');
+      check(p.errors.length === 0, 'avvisi nascosti: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Copia dati cliente', async () => {
+      const id = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'COPIATO', nome: 'PROVA', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3335550101', email: 'copiato@example.com', residenzaVia: 'Via Roma', residenzaCiv: '10', residenzaComune: 'Mantova', iban: 'IT60X0542811101000000123456' })).body.client.id;
+      await A.call('POST', '/api/supply-points', { clientId: id, commodity: 'LUCE', code: 'IT001E31313131' });
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      await p.goto(`${srv.base}/clienti/${id}`);
+      await p.eval('window.__copied = null; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; true');
+      await p.click('button', 'Copia dati per il portale');
+      await p.until('window.__copied !== null', 'dati copiati');
+      const text = await p.eval('window.__copied');
+      const missing = ['COPIATO PROVA', 'RSSMRA80A01F205X', '3335550101', 'copiato@example.com', 'IT60X0542811101000000123456', 'IT001E31313131', 'MANTOVA'].filter((x) => !text.toUpperCase().includes(x.toUpperCase()));
+      check(missing.length === 0, 'Copia dati per il portale: il testo copiato ha i dati del cliente', `mancano ${missing.join()} in: ${text}`);
+      check(p.errors.length === 0, 'copia dati: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/clients/${id}`);
+    }),
+
     group('Documento non riconosciuto', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
