@@ -159,7 +159,8 @@ function runWindowsOcr(pngPath: string): Promise<{ text: string; words: OcrWordB
     const cmd = fs.existsSync(psExe) ? psExe : 'powershell.exe';
     execFile(
       cmd,
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', WIN_OCR_SCRIPT],
+      // Senza -ExecutionPolicy Bypass: riguarda solo i file .ps1, e insospettisce gli antivirus
+      ['-NoProfile', '-NonInteractive', '-Command', WIN_OCR_SCRIPT],
       {
         env: { ...process.env, WATTLY_OCR_PATH: pngPath },
         timeout: 45_000,

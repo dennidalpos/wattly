@@ -62,12 +62,12 @@ export function pickWindowsFolder(
     throw new HttpError(409, 'È già aperta una finestra di scelta cartella: completala o chiudila prima di aprirne un\'altra');
   }
   pickerOpen = true;
-  const encoded = Buffer.from(PICKER_SCRIPT, 'utf16le').toString('base64');
   const startDir = initialDir && path.isAbsolute(initialDir) && fs.existsSync(initialDir) ? initialDir : '';
   return new Promise((resolve, reject) => {
     const child = spawn(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', encoded],
+      // In chiaro: gli antivirus sospettano di -EncodedCommand
+      ['-NoProfile', '-NonInteractive', '-STA', '-Command', PICKER_SCRIPT],
       {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
