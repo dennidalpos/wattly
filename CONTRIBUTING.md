@@ -44,6 +44,7 @@ other than 3000.
 - A red GitHub run can depend on time alone. Read the failed step and compare its duration with the last green runs; if the commit does not touch that part, run the failed job again on the
   same commit, and write down what failed. Do not raise a time limit or repeat a request in the test without knowing the cause.
 - A key pressed right after typing reaches the page before React effects have run: tell the panel about unsaved text in `onChange`, not in an effect, or an immediate Esc closes it without asking.
+- `tests/image_text_e2e.mjs` reads a generated image with the Windows OCR; without an OCR language in Windows it is skipped and says so. In made-up texts for it avoid short capital words such as `DI`: in Arial a capital I looks like a lower-case L.
 - Test programs run at the same time: a new one needs a port that no other uses (search `tests/` for the number) and a line in `tests/run-all.mjs`. A fix comes with a check that fails on the old code.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only, QHD, each page fully in view) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
