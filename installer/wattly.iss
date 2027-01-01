@@ -9,6 +9,14 @@
 #ifndef AppVersion
   #error Indicare la versione con /DAppVersion=x.y.z
 #endif
+; Il numero di build lo passa solo setup_locale.mjs: il rilascio pubblicato resta senza, coi suoi nomi
+#ifdef AppBuild
+  #define BuildName "-build." + AppBuild
+  #define BuildTitle " (build " + AppBuild + ")"
+#else
+  #define BuildName ""
+  #define BuildTitle ""
+#endif
 #define Launcher "scripts\windows\avvia_installato.mjs"
 #define Exe "electron\Wattly.exe"
 ; Lo stesso di desktop/main.mjs: la barra delle applicazioni unisce così la finestra e il collegamento
@@ -18,7 +26,7 @@
 AppId={{E47C1A52-6D0B-4C39-9E0F-5B7C3F2D8A61}
 AppName=Wattly
 AppVersion={#AppVersion}
-AppVerName=Wattly {#AppVersion}
+AppVerName=Wattly {#AppVersion}{#BuildTitle}
 AppPublisher=Danny Perondi
 AppPublisherURL=https://github.com/dennidalpos/wattly
 AppSupportURL=https://github.com/dennidalpos/wattly
@@ -34,7 +42,7 @@ DisableProgramGroupPage=yes
 ; La chiusura ordinata la fa PrepareToInstall: Windows non deve forzarla
 CloseApplications=no
 OutputDir=out
-OutputBaseFilename=Wattly-{#AppVersion}-Setup
+OutputBaseFilename=Wattly-{#AppVersion}{#BuildName}-Setup
 SetupIconFile=out\app\wattly.ico
 UninstallDisplayIcon={app}\wattly.ico
 WizardStyle=modern

@@ -1,7 +1,9 @@
 // Crea il Setup su questo PC, con gli stessi passi e le stesse versioni di .github/workflows/release.yml: Node ed Electron si scaricano una volta
 // sola in setup/strumenti e se ne controlla lo SHA256; Inno Setup 7.1 deve essere già installato (WATTLY_INNO = cartella di ISCC.exe, se è altrove).
 // Compila l'ultimo commit in una copia temporanea: dati, moduli privati e modifiche senza commit non entrano. Non installa e non prova niente:
-// la prova su PC puliti la fa il workflow. Insieme crea lo ZIP senza installazione (prepara_zip.mjs). Risultato in setup/<versione>_<commit>_locale. Uso: npm run setup
+// la prova su PC puliti la fa il workflow. Insieme crea lo ZIP senza installazione (prepara_zip.mjs). Risultato in setup/<versione>_<commit>_locale,
+// col Setup che si chiama Wattly-<versione>-build.<numero>-Setup.exe (numero = conteggio dei commit). Uso: npm run setup, oppure installer\crea_setup.ps1,
+// che crea il Setup e cancella le build locali precedenti.
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -91,7 +93,8 @@ async function main() {
     git('clone', '--quiet', '--no-hardlinks', APP, COPY);
     git('-C', COPY, 'checkout', '--quiet', '--detach', commit);
     const { version } = JSON.parse(fs.readFileSync(path.join(COPY, 'package.json'), 'utf8'));
-    say(`Wattly ${version}, commit ${commit}: installo i componenti...`);
+    const build = git('-C', COPY, 'rev-list', '--count', 'HEAD');
+    say(`Wattly ${version} (build ${build}), commit ${commit}: installo i componenti...`);
     // Si compila con il Node che va nel pacchetto. Porta 0: un Wattly acceso in un'altra cartella non c'entra con questa copia
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|port|app_data_dir|npm_.*)$/i.test(k)));
     Object.assign(env, { PATH: `${NODE};${process.env.PATH}`, PORT: '0' });
@@ -105,13 +108,13 @@ async function main() {
     console.log(content.trim());
     say('Creo il Setup (è il passo più lungo) e lo ZIP...');
     const [, zipped] = await Promise.all([
-      run(iscc, ['/Qp', `/DAppVersion=${version}`, 'installer\\wattly.iss'], COPY, env),
+      run(iscc, ['/Qp', `/DAppVersion=${version}`, `/DAppBuild=${build}`, 'installer\\wattly.iss'], COPY, env),
       run(node, ['installer/prepara_zip.mjs'], COPY, env)
         .then(async (made) => made + await run(node, ['installer/controlla_pacchetto.mjs', 'installer/out/zip/Wattly', 'installer/out/contents-zip.txt', '--zip'], COPY, env))
     ]);
     console.log(zipped.trim());
 
-    const name = `Wattly-${version}-Setup.exe`;
+    const name = `Wattly-${version}-build.${build}-Setup.exe`;
     const OUT = path.join(APP, 'setup', `${version}_${commit}_locale`);
     fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
