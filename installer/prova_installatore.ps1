@@ -35,7 +35,8 @@ Check ((Test-Path "$data\wattly.db") -and -not (Test-Path "$app\data")) "dati in
 Wait-Templates
 
 Write-Host '--- Riavvio e ripristino chiesti come fa la pagina'
-$copy = Split-Path -Leaf (Invoke-Api POST '/api/io/backup/run').dbFile
+$copy = (Invoke-Api POST '/api/io/backup/run').backupFolder
+Check ($status -eq 200 -and $copy -match '^backup_\d+_') "copia di sicurezza $copy"
 Invoke-Api POST '/api/clients' @{ clientType = 'PRIVATE'; displayName = 'PRIMA DEL RIPRISTINO' } | Out-Null
 $r = Invoke-Api POST '/api/system/restart'
 Check ($status -eq 200) 'riavvio accettato'
@@ -49,16 +50,17 @@ $names = @(Get-ClientNames)
 Check ('PROVA INSTALLATORE' -in $names -and 'PRIMA DEL RIPRISTINO' -notin $names) 'tornati i dati della copia'
 Check ((Invoke-Api GET '/api/system/restore').last.ok -and (Test-Path "$root\$($r.aside)\wattly.db") -and (Test-Document $fileId $png)) "allegato della copia, dati di prima in $($r.aside)"
 Invoke-Api POST '/api/system/restore/seen' | Out-Null
+Check ($status -eq 200 -and -not (Test-Path "$root\$($r.aside)")) 'esito letto: dati di prima tolti'
 
 Write-Host '--- Copia di sicurezza e ripristino con lo script'
 $b = Invoke-Api POST '/api/io/backup/run'
-Check ($b.ok -and (Test-Path "$root\data_backup\db\wattly_*.db")) 'copia accanto ai dati, fuori dal programma'
+Check ($b.ok -and (Test-Path "$root\data_backup\$($b.backupFolder)\wattly.db")) 'copia accanto ai dati, fuori dal programma'
 Invoke-Api POST '/api/clients' @{ clientType = 'PRIVATE'; displayName = 'DOPO LA COPIA' } | Out-Null
 Check ('DOPO LA COPIA' -in @(Get-ClientNames)) 'secondo cliente creato dopo la copia'
 Stop-FromLink
 Check ((Get-CloseCount) -gt 0) 'chiusura ordinata scritta nel registro'
 'SI' | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$app\scripts\windows\ripristina_backup.ps1" -Backup "$root\data_backup"
-Check ($LASTEXITCODE -eq 0 -and @(Get-Item "$root\data_prima_del_ripristino_*").Count -eq 2) 'ripristino eseguito, dati precedenti conservati'
+Check ($LASTEXITCODE -eq 0 -and @(Get-Item "$root\data_prima_del_ripristino_*").Count -eq 1) 'ripristino eseguito, dati precedenti conservati'
 Start-FromLink $startup
 Check (Test-Login $password) 'accesso dopo il ripristino'
 $names = @(Get-ClientNames)

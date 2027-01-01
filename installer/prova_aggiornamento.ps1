@@ -68,6 +68,13 @@ function Add-TrialData {
   $private.id, $company.id
 }
 function Read-Cards([int[]]$ids) { foreach ($id in $ids) { Invoke-Api GET "/api/clients/$id" } }
+# Differenze volute tra le versioni, e solo queste: email e note passano in maiuscolo (1.6.0); legacyFileRef, mai usato, non c'è più e
+# una pratica senza mandato lo dice (versione 32 del database)
+function Test-Intended([string]$name, $old, $now) {
+  if ($name -in 'email', 'emailAmm', 'notes') { return $null -ne $old -and $now -ceq "$old".ToUpperInvariant() }
+  if ($name -eq 'legacyFileRef') { return $null -eq $old }
+  $name -eq 'mandateChannel' -and $old -ceq 'Portale mandante' -and $now -ceq 'Senza mandato'
+}
 # Campi delle schede di prima che ora mancano o hanno un altro valore (quelli aggiunti dalla versione nuova non contano)
 function Get-CardChanges($before, $after) {
   for ($i = 0; $i -lt $before.Count; $i++) {
@@ -75,6 +82,7 @@ function Get-CardChanges($before, $after) {
       foreach ($old in $before[$i].$part) {
         $now = $after[$i].$part | Where-Object { $_.id -eq $old.id }
         foreach ($f in $old.PSObject.Properties) {
+          if ($now -and (Test-Intended $f.Name $f.Value $now.($f.Name))) { continue }
           if (-not $now -or $f.Name -notin $now.PSObject.Properties.Name -or (ConvertTo-Json -InputObject $f.Value -Compress) -cne (ConvertTo-Json -InputObject $now.($f.Name) -Compress)) { "$part $($old.id): $($f.Name)" }
         }
       }
