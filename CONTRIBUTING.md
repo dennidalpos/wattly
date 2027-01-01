@@ -26,7 +26,7 @@ other than 3000.
 - A document docked beside a page narrows it without narrowing the window: pages that can have one choose their columns from their own width (`@container`, `@min-[…rem]:`), not from the screen (`md:`, `lg:`). Check them at 1366 px with a document open.
 - The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change
   (to compare two counters, read the server before and after the page and compare only when the two readings are equal),
-  and waits for the element it reads, not just for the page address. Look for the record the check has just changed, never for the first of its kind: another group may have created one. Wait for the result, such as the number of requests made, not for something that passes, such as a progress bar: with made-up services it can be over before the check looks. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
+  and waits for the element it reads, not just for the page address. Look for the record the check has just changed, never for the first of its kind: another group may have created one. Wait for the result, such as the number of requests made, not for something that passes, such as a progress bar: with made-up services it can be over before the check looks. A success notice closes after 4.5 seconds: start looking for it at the click, as `tests/viewer_look_e2e.mjs` does. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
   `SOLO_GRUPPI='GroupA|GroupB'` runs only the named groups while debugging; `UI_SHARD=1/2` / `2/2` with distinct `UI_PORTA` (used by `tests/run-all.mjs` on ports `3430` and `3490`) splits the suite deterministically across isolated databases.
@@ -121,7 +121,8 @@ People update Wattly on the data they work with, or restore a backup made with a
 `.github/workflows/release.yml` builds the Windows installer (`installer/`), tries it on clean runners, alone and over the previous public
 version with made-up data, and, only on a `v*` tag, publishes it with its SHA256. Set the new version in the three `package.json` files
 and their lockfiles (`npm version <version> --no-git-tag-version` in the root, `server` and `web`), write `docs/releases/v<version>.md` and push `main`.
-Start the workflow by hand on that commit as a trial; when it and *Checks* are green, push the `v<version>` tag on the same commit. If a new version adds or
+Start the workflow by hand on that commit as a trial; when it and *Checks* are green, push the `v<version>` tag on the same commit.
+That commit must already be on `main`, or the workflow stops at once: if the trial ran on a release branch, merge the branch (without squashing it) before you push the tag. If a new version adds or
 removes rows of existing tables on purpose, list those tables in `installer/prova_aggiornamento.ps1`.
 The notes file becomes the text of the release as it is: no title and no *draft* line, and *Before you update* starts from the last version **published**, not from the last number used.
 At every public version check again the links and texts in `shared/src/sources.ts`, then update `SOURCES_CHECKED_ON`.
