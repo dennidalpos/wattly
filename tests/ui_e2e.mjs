@@ -890,11 +890,16 @@ try {
       await p.cmd('Input.insertText', { text: 'comune di prova' });
       const [record, panel] = await p.eval("['main', '[role=complementary]'].map((s) => document.querySelector(s).getBoundingClientRect()).map((b, i) => Math.round(i ? b.left : b.right))");
       check(record <= panel, 'Affianca: il riquadro non copre la scheda', `${record} ${panel}`);
+      // Portatile: la scheda è stretta, le colonne diminuiscono e nei campi si legge ancora
+      await p.size(1366, 768);
+      const narrow = await p.eval("Math.min(...['Numero', 'Rilasciato da', 'Cellulare', 'Comune di nascita'].map((n) => Math.round(__t.field(n).getBoundingClientRect().width)))");
+      check(narrow >= 150, 'Affianca a 1366 px: i campi della scheda restano larghi', narrow);
       await p.click('css', 'main form button[type=submit]');
       await p.click('button', 'Salva comunque');
       let written = '';
       for (const end = Date.now() + 10000; Date.now() < end && !written; await new Promise((r) => setTimeout(r, 100))) written = (await A.call('GET', `/api/clients/${id}`)).body.client.docEmessoDa || '';
       check(written.toLowerCase() === 'comune di prova' && await p.eval("!!document.querySelector('[role=complementary] aside textarea')"), 'Affianca: la scheda si salva con l\'anteprima aperta', written);
+      await p.size(1920, 1080);
       await p.click('button', 'Centra');
       await p.until(`document.querySelector('main').getBoundingClientRect().right === ${wide}`, 'pagina larga come prima');
       // Telefono: il testo letto sta sotto il documento
