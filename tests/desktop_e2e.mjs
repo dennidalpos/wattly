@@ -94,7 +94,18 @@ setInterval(() => { try { process.kill(Number(process.env.PROVA_PID), 0); } catc
 const every = globalThis.setInterval;
 globalThis.setInterval = (fn, ms, ...a) => { if (ms >= 60000) P.every.push(fn); return every(fn, ms, ...a); };
 const spawn = cp.spawn;
-cp.spawn = (...a) => { P.child = spawn(...a); P.servers++; return P.child; };
+// Chiusura tenuta a metà finché lo dice la prova: il server esce, ma il programma lo sa solo dopo P.letGo(). I 10 secondi che il server
+// concede a una richiesta possono finire prima che su un PC lento parta un secondo programma
+let held = null;
+P.hold = () => { held = []; };
+P.letGo = () => { const all = held ?? []; held = null; for (const f of all) f(); };
+cp.spawn = (...a) => {
+  const c = spawn(...a);
+  const emit = c.emit;
+  c.emit = (...x) => { if (x[0] === 'close' && held) { held.push(() => emit.apply(c, x)); return true; } return emit.apply(c, x); };
+  P.child = c; P.servers++;
+  return c;
+};
 syncBuiltinESMExports();
 const relaunch = e.app.relaunch;
 e.app.relaunch = (o) => { tell('RIPARTE'); relaunch.call(e.app, o); };
@@ -182,6 +193,9 @@ function place(name, port = PORT, program = PROGRAM) {
       page: (js) => app.in(`return page(${JSON.stringify(js)})`),
       question: (...words) => until(`domanda «${words[0]}»`, async () => { const q = await app.in('return question()'); return q && has(`${q.message} ${q.detail}`, ...words) && q; }),
       answer: (n) => app.in(`answer(${n})`),
+      hold: () => app.in('P.hold()'),
+      /** Un attimo dopo la risposta: lasciato andare, il programma può uscire subito. */
+      letGo: () => app.in('setTimeout(P.letGo, 200)'),
       loaded: () => until('pagina di Wattly', async () => {
         const r = await app.in(`const q = question(); if (q) return { q }; const w = win(); return { ok: Boolean(w?.webContents.getURL().includes(':${port}')) && !w.webContents.isLoading() && Boolean(await page("document.querySelector('#root')?.children.length > 0")) };`).catch(() => null);
         if (r?.q && has(`${r.q.message} ${r.q.detail}`, 'già usata da un altro programma', 'already used by another program')) {
@@ -432,6 +446,7 @@ async function everyDay() {
   await app.loaded();
   const slow = await halfRequest(PORT);
   const first = await w.instance();
+  await app.hold();
   await app.in('tray(2)');
   await app.question('Uscire da Wattly', 'Exit Wattly');
   await app.answer(0);
@@ -439,6 +454,7 @@ async function everyDay() {
   check(has(await app.in('return P.tip'), 'si sta chiudendo', 'is closing') && app.proc.exitCode === null, 'chiusura con una richiesta a metà: l\'icona dice che si sta chiudendo');
   await w.start().exited;
   slow.destroy();
+  await app.letGo();
   await app.exited;
   const next = await until('ripartito', w.health).catch(() => null);
   check(next && next.instance !== first, 'riaperto mentre si chiudeva: riparte appena ha finito');
@@ -755,12 +771,14 @@ async function closings() {
 
   // Riaperto mentre lo chiude l'installatore, con una richiesta a metà che lo tiene occupato
   let slow = await halfRequest(w.port);
+  await app.hold();
   let asked = await askClose(w);
   await until('chiusura in corso', async () => !(await w.health()));
   const closing = await app.in('return P.tip');
   await w.start().exited;
   await app.in("P.tray.emit('click')");
   slow.destroy();
+  await app.letGo();
   let end = await app.exited;
   asked.destroy();
   check(end.code === 0 && (await pending).code === 0 && !w.said().includes('RIPARTE'), 'riaperto mentre lo chiude l\'installatore: non riparte');
@@ -771,12 +789,14 @@ async function closings() {
     app = w.start();
     await app.loaded();
     slow = await halfRequest(w.port);
+    await app.hold();
     await app.in('tray(2)');
     await app.question('Uscire da Wattly', 'Exit Wattly');
     await app.answer(0);
     await until('chiusura in corso', async () => !(await w.health()));
     if (reopened) { await w.start().exited; asked = await askClose(w); } else await app.in("P.tray.emit('click')");
     slow.destroy();
+    await app.letGo();
     end = await app.exited;
     check(end.code === 0 && !w.said().includes('RIPARTE'), reopened ? 'Esci, riaperto, poi l\'installatore: non riparte' : 'Esci, poi un clic sull\'icona: non riparte');
   }
