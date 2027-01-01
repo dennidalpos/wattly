@@ -13,7 +13,8 @@ const SYSTEM = path.join(process.env.SystemRoot, 'System32');
 const PORT = 3457;
 const base = `http://127.0.0.1:${PORT}`;
 // Spazi e accenti, come nelle cartelle vere
-const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_zip_'));
+// Nome per esteso: sui runner la cartella temporanea è scritta con il nome breve di Windows (RUNNER~1), e i percorsi non si confronterebbero
+const ROOT = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_zip_')));
 const PLACE = path.join(ROOT, 'Programmi di Niccolò');
 const APP = path.join(PLACE, 'Wattly');
 const LINKS = path.join(ROOT, 'collegamenti');
@@ -77,7 +78,7 @@ try {
 
   // Aggiornamento come nel LEGGIMI: chiudere, eliminare la cartella, estrarre nello stesso punto
   const closed = cmd(APP, 'Chiudi Wattly.cmd');
-  t.check(closed.status === 0 && !(await answers()), 'Chiudi: Wattly è spento', closed.stdout);
+  t.check(closed.status === 0 && !(await answers()), 'Chiudi: Wattly è spento', `${closed.status} ${closed.signal ?? ''} ${closed.stdout}${closed.stderr}`);
   fs.rmSync(APP, { recursive: true, maxRetries: 10, retryDelay: 300 });
   extract();
   ps('Start-Process -FilePath $env:FILE', { FILE: startup });
