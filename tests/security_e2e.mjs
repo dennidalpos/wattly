@@ -353,6 +353,11 @@ try {
     await G2.login('agentesec', 'AgenteSec2027');
     await G2.call('POST', '/api/auth/change-password', { currentPassword: 'AgenteSec2027', newPassword: 'AgenteSec2028' });
     check(await asked(token) === 401 && (await G2.call('GET', '/api/auth/me')).status === 200 && rows().length === 1, 'cambio password: si chiudono le altre sessioni, non la propria');
+    // Uno script può mandare il codice della sessione in Authorization invece che nel cookie: l'uscita vale lo stesso
+    const G3 = session(srv.base, 'SecTest/1.0');
+    await G3.login('agentesec', 'AgenteSec2028');
+    await fetch(`${srv.base}/api/auth/logout`, { method: 'POST', headers: { 'User-Agent': 'SecTest/1.0', Authorization: `Bearer ${G3.cookie.split('=')[1]}` } });
+    check((await G3.call('GET', '/api/auth/me')).status === 401 && (await G2.call('GET', '/api/auth/me')).status === 200, 'uscita con Authorization: si chiude quella sessione, non le altre');
     await G2.call('POST', '/api/auth/logout');
     check(rows().length === 0, 'uscita: la sessione si toglie dal database');
     file.close();

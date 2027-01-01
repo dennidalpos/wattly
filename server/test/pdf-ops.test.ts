@@ -105,6 +105,33 @@ test('mergeMediaToSinglePdf unisce PDF + PNG riordinando e rimuovendo pagine', a
   assert.equal(merged.getPageCount(), 4);
 });
 
+test('autoPrefillGenericPdf: «telefono_cliente» prende il telefono, non il nome', async () => {
+  const want: Record<string, string | undefined> = {
+    cliente: 'ROSSI MARIO', nome_cognome_cliente: 'ROSSI MARIO', nome_cognome: 'ROSSI MARIO', cognome_cliente: 'ROSSI', nome_cliente: 'MARIO', email_cliente: 'MARIO@EXAMPLE.COM',
+    telefono_cliente: '3331234567', comune_intestatario: 'MILANO', cap: '20100', recapito: undefined, cittadinanza: undefined
+  };
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  Object.keys(want).forEach((name, i) => doc.getForm().createTextField(name).addToPage(page, { x: 40, y: 40 + i * 30, width: 200, height: 20 }));
+  const form = (await PDFDocument.load((await autoPrefillGenericPdf(await doc.save(), clientId)).bytes)).getForm();
+  assert.deepEqual(Object.fromEntries(Object.keys(want).map((name) => [name, form.getTextField(name).getText()])), want);
+});
+
+test('PDF protetto: unione e modifiche rifiutate con il motivo, la precompilazione lo lascia com\'è', async () => {
+  const doc = await PDFDocument.load(await makeFormPdf());
+  doc.context.trailerInfo.Encrypt = doc.context.obj({ Filter: 'Standard', V: 1, R: 2, P: -44 });
+  const locked = await doc.save({ useObjectStreams: false });
+  const file = path.join(dir, 'protetto.pdf');
+  fs.writeFileSync(file, locked);
+  const refused = (re: RegExp) => (e: Error & { status?: number }) => e.status === 400 && re.test(e.message);
+  await assert.rejects(mergeMediaToSinglePdf([{ absPath: file, mimeType: 'application/pdf', originalName: 'protetto.pdf' }]), refused(/«protetto\.pdf» è protetto/));
+  await assert.rejects(applyPdfEdits(locked, { fields: { nome: 'X' } }), refused(/è protetto/));
+  await assert.rejects(applyPdfEdits(new Uint8Array([1, 2, 3]), {}), refused(/non si legge/));
+  const same = await autoPrefillGenericPdf(locked, clientId);
+  assert.equal(same.filledCount, 0);
+  assert.equal(same.bytes, locked);
+});
+
 test('copyModulisticaToClientMedia conserva copia storica immutabile anche se la modulistica cambia o sparisce', async () => {
   const srcRel = 'fornitore-test/CTE/Offerta_Test.pdf';
   const srcAbs = path.join(MODULISTICA_DIR, ...srcRel.split('/'));

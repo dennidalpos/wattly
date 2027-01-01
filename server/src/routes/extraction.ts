@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
+import { safeFileType } from '../middleware/security.js';
 import { canAccessAll, HttpError, requireAuth, resolveAssignee } from '../middleware/auth.js';
 import { viewerOf } from '../services/clients/data-scope.js';
 import { FIELD_LABELS } from '../services/documents/doc-extract.js';
@@ -197,7 +198,7 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           // Un documento d'identità (anche la tessera sanitaria) è del cliente, non di una fornitura
-          .run(clientId, spCreated.length === 1 && ![...ID_COPY_CATEGORIES, 'TESSERA_SANITARIA'].includes(category) ? spCreated[0] : null, category, finalName, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
+          .run(clientId, spCreated.length === 1 && ![...ID_COPY_CATEGORIES, 'TESSERA_SANITARIA'].includes(category) ? spCreated[0] : null, category, finalName, path.relative(UPLOADS_DIR, stored), safeFileType(finalName).type, req.file.size, user.id, now);
         mediaId = Number(m.lastInsertRowid);
         sqlite
           .prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, document_ref, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?, ?)")

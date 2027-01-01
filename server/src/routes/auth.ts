@@ -140,8 +140,7 @@ authRouter.post('/setup', async (req, res, next) => {
 
 authRouter.post('/logout', async (req, res, next) => {
   try {
-    const token = req.cookies?.[SESSION_COOKIE_NAME];
-    if (token) await deleteSession(token);
+    await deleteSession(tokenOf(req));
     res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
     res.json({ ok: true });
   } catch (err) {
@@ -198,8 +197,7 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
       .set({ passwordHash: hashPassword(parsed.data.newPassword), mustChangePassword: false })
       .where(eq(users.id, req.user!.id));
     // Chiude le altre sessioni aperte con la vecchia password (resta valida solo quella corrente)
-    const current = req.cookies?.[SESSION_COOKIE_NAME] || '';
-    await db.delete(sessions).where(and(eq(sessions.userId, req.user!.id), ne(sessions.token, tokenHash(current))));
+    await db.delete(sessions).where(and(eq(sessions.userId, req.user!.id), ne(sessions.token, tokenHash(tokenOf(req)))));
     res.json({ ok: true });
   } catch (err) {
     next(err);

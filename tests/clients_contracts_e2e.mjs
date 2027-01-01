@@ -167,6 +167,31 @@ try {
     return (await A.call('POST', '/api/media/upload', fd)).body.files[0].storedPath;
   };
   const [gone, kept] = [await attach(b.id), await attach(q.id)];
+
+  {
+    // Sostituzione chiesta senza file: rifiutata, il documento di prima resta
+    const listedMedia = async (id) => (await A.call('GET', `/api/clients/${id}`)).body.media;
+    const before = (await listedMedia(q.id))[0];
+    const empty = new FormData();
+    empty.append('clientId', String(q.id));
+    empty.append('replaceMediaId', String(before.id));
+    const none = await A.call('POST', '/api/media/upload', empty);
+    check(none.status === 400 && (await listedMedia(q.id)).some((m) => m.id === before.id), 'sostituzione senza file: rifiutata, il documento resta', `${none.status} ${JSON.stringify(none.body)}`);
+    // Tipo di documento fuori elenco: rifiutato anche da unione, modifiche e firma, senza file in più sul disco
+    const onDisk = () => fs.readdirSync(path.join(DATA, 'uploads', String(q.id))).length;
+    const files = onDisk();
+    const png = new FormData();
+    png.append('clientId', String(q.id));
+    png.append('files', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')], { type: 'image/png' }), 'foto.png');
+    const image = (await A.call('POST', '/api/media/upload', png)).body.files[0];
+    const merge = (extra) => A.call('POST', `/api/media/client/${q.id}/merge`, { items: [{ mediaId: image.id }], ...extra });
+    const wrong = [await merge({ category: 'INVENTATA' }), await merge({ contractId: 999999 }), await A.call('POST', `/api/media/${image.id}/mark-signed`, { category: 'INVENTATA' }), await A.call('POST', `/api/media/${before.id}/save-edits`, { mode: 'copy', category: 'INVENTATA' })].map((r) => r.status);
+    check(wrong.join() === '400,400,400,400' && onDisk() === files + 1, 'tipo o pratica sbagliati: rifiutati, nessun file senza riga', `${wrong} ${onDisk() - files}`);
+    const joined = await merge({});
+    check(joined.status === 201 && joined.body.file.category === 'ALTRO', 'unione senza tipo: salvata come Altro', JSON.stringify(joined.body).slice(0, 160));
+    await A.call('DELETE', `/api/media/${image.id}`);
+    await A.call('DELETE', `/api/media/${joined.body.file?.id}`);
+  }
   const uploads = path.join(DATA, 'uploads');
   check((await A.call('DELETE', `/api/clients/${b.id}`)).status === 200, 'cliente eliminato');
   check(!fs.existsSync(path.join(uploads, gone)) && fs.existsSync(path.join(uploads, '_eliminati', gone)), 'cliente eliminato: allegato messo da parte', gone);

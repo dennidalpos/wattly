@@ -153,6 +153,13 @@ test('mandati, agenzie e pratiche che lo usano già: si vedono con il suo nome, 
     assert.deepEqual(suppliersOf(), kept, 'i fornitori nascosti restano dell\'agenzia');
     assert.equal(one('SELECT portal_id FROM agencies WHERE id = ?', agency).portal_id, ids.portal, 'e così il suo portale');
     refused(await call('POST', '/mandates/agencies', { name: 'Agenzia Nuova', portalId: ids.portal, supplierIds: [] }), 'agenzia nuova con il portale nascosto');
+    // Rifiutata per un fornitore: non resta un'agenzia a metà, né un nome cambiato
+    refused(await call('POST', '/mandates/agencies', { name: 'Agenzia Metà', supplierIds: [ids.hand, ids.beta] }), 'agenzia nuova con un fornitore nascosto');
+    assert.equal(one("SELECT COUNT(*) as n FROM agencies WHERE name LIKE 'AGENZIA MET%'").n, 0);
+    const plain = (await call('POST', '/mandates/agencies', { name: 'Agenzia Intera', supplierIds: [ids.hand] })).body.agency.id as number;
+    refused(await call('PUT', `/mandates/agencies/${plain}`, { name: 'Agenzia Cambiata', supplierIds: [ids.beta] }), 'fornitore nascosto aggiunto a un\'agenzia');
+    assert.equal(one('SELECT name FROM agencies WHERE id = ?', plain).name, 'AGENZIA INTERA');
+    assert.equal((await call('DELETE', `/mandates/agencies/${plain}`)).status, 200);
 
     const row = (await call('GET', '/contracts')).body.contracts.find((c: { id: number }) => c.id === contract);
     assert.equal(row.supplierName, 'ALFA PROVA');

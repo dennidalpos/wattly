@@ -15,7 +15,6 @@ import { dayOrNull } from '../services/documents/form-dates.js';
 import { resolveStoredFile, safeBase, sendStoredFile } from '../services/files/stored-files.js';
 import { applyPdfEdits, copyModulisticaToClientMedia, mergeMediaToSinglePdf } from '../services/documents/pdf-ops.js';
 import { ocrSinglePage } from '../services/documents/win-ocr.js';
-import { dropThumbnails } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 import { CATEGORY_STANDARD_PREFIX, formatStandardMediaName, isValidMediaCategory, PENDING_CATEGORY_FOR_SIGNED, SIGNED_CATEGORY_FOR, uniqueStandardMediaName } from '../../../shared/src/media-naming.js';
 
@@ -32,6 +31,13 @@ async function clientFolder(req: Request): Promise<string> {
   const dir = path.join(UPLOADS_DIR, String(clientId));
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+/** Tipo di documento scelto nella richiesta, null se manca; uno fuori elenco si rifiuta: i filtri e i controlli non lo troverebbero. */
+function chosenCategory(v: unknown): string | null {
+  const category = String(v ?? '').trim();
+  if (category && !isValidMediaCategory(category)) throw new HttpError(400, `Tipo di documento non valido: ${category}`);
+  return category || null;
 }
 
 const storage = multer.diskStorage({
@@ -77,6 +83,9 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
       res.status(403).json({ error: 'Cliente non trovato o accesso negato' });
       return;
     }
+
+    // Senza file non c'è niente da archiviare, e il documento da sostituire si perderebbe
+    if (files.length === 0) throw new HttpError(400, 'Nessun file ricevuto');
 
     // Utenza e pratica indicate devono appartenere allo stesso cliente
     let supplyPointId: number | null = null;
@@ -169,7 +178,6 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
         const oldPaths: string[] = [];
         for (const old of toReplace) {
           await db.delete(mediaFiles).where(eq(mediaFiles.id, old.id));
-          dropThumbnails(old.id);
           oldPaths.push(old.storedPath);
           replacedNames.push(old.originalName);
         }
@@ -362,8 +370,9 @@ mediaRouter.get('/client/:clientId/bundle.zip', async (req, res, next) => {
         const prefix = CATEGORY_STANDARD_PREFIX[r.category] || r.category;
         const alreadyPrefixed = r.originalName.toUpperCase().startsWith(prefix.toUpperCase());
         let entryName = (alreadyPrefixed ? r.originalName : `${r.category}_${r.originalName}`).replace(/[^a-zA-Z0-9._-]/g, '_');
-        if (usedNames.has(entryName)) entryName = `${r.id}_${entryName}`;
-        usedNames.add(entryName);
+        // Per Windows «Bolletta.pdf» e «BOLLETTA.pdf» sono lo stesso file: estraendo, uno coprirebbe l'altro
+        if (usedNames.has(entryName.toLowerCase())) entryName = `${r.id}_${entryName}`;
+        usedNames.add(entryName.toLowerCase());
         archive.file(fp, { name: entryName });
         added++;
       }
@@ -393,6 +402,7 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
 
     const b = req.body || {};
     const mode = b.mode === 'copy' ? 'copy' : 'overwrite';
+    const category = chosenCategory(b.category) ?? item.category;
     const edited = await applyPdfEdits(new Uint8Array(fs.readFileSync(srcPath)), {
       fields: b.fields,
       annotations: b.annotations,
@@ -415,7 +425,6 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
         sizeBytes: edited.length
       }).where(eq(mediaFiles.id, id));
       setAsideFiles([oldStored]);
-      dropThumbnails(id);
       const updated = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
       res.json({ file: updated[0], mode });
       return;
@@ -430,7 +439,7 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
       clientId: item.clientId,
       supplyPointId: item.supplyPointId,
       contractId: item.contractId,
-      category: b.category || item.category,
+      category,
       originalName: newOrigName,
       storedPath: path.relative(UPLOADS_DIR, absNew),
       mimeType: 'application/pdf',
@@ -456,6 +465,9 @@ mediaRouter.post('/client/:clientId/merge', async (req, res, next) => {
     const b = req.body || {};
     const specs = Array.isArray(b.items) ? b.items as Array<{ mediaId: number; pages?: number[]; rotations?: Record<number, number> }> : [];
     if (specs.length === 0) throw new HttpError(400, 'Seleziona almeno un allegato.');
+    // Prima i controlli, poi il file: con una pratica o un tipo sbagliati resterebbe sul disco senza la sua riga
+    const category = chosenCategory(b.category) ?? 'ALTRO';
+    const contractId = assertContractOfClient(b.contractId || null, clientId);
 
     const allClientMedia = await db.select().from(mediaFiles).where(eq(mediaFiles.clientId, clientId));
     const byId = new Map(allClientMedia.map((m) => [m.id, m]));
@@ -486,12 +498,11 @@ mediaRouter.post('/client/:clientId/merge', async (req, res, next) => {
     const absOut = path.join(clientDir, storedName);
     fs.writeFileSync(absOut, bytes);
     const now = new Date().toISOString();
-    const contractId = b.contractId ? assertContractOfClient(Number(b.contractId), clientId) : null;
     const inserted = await db.insert(mediaFiles).values({
       clientId,
       supplyPointId: null,
       contractId,
-      category: b.category || 'ALTRO',
+      category,
       originalName: safeOut,
       storedPath: path.relative(UPLOADS_DIR, absOut),
       mimeType: 'application/pdf',
@@ -526,7 +537,7 @@ mediaRouter.post('/client/:clientId/attach-modulistica', async (req, res, next) 
       clientId,
       contractId,
       supplyPointId,
-      category: b.category || undefined,
+      category: chosenCategory(b.category) ?? undefined,
       userId: req.user!.id,
       autoPrefill: b.autoPrefill !== false,
       notes: b.notes || null
@@ -553,7 +564,7 @@ mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
       ? 'CTE_FIRMATA'
       : item.category === 'PDA_PRECOMPILATA'
         ? 'PDA_FIRMATA'
-        : (req.body?.category || item.category);
+        : chosenCategory(req.body?.category) ?? item.category;
     const now = new Date().toISOString();
     const keepCopy = req.body?.keepCopy !== false;
 
@@ -669,7 +680,6 @@ mediaRouter.post('/:id/replace-signed', replaceUpload.single('file'), async (req
     }).where(eq(mediaFiles.id, id));
 
     setAsideFiles([oldStored]);
-    dropThumbnails(id);
 
     sqlite.prepare(`INSERT INTO timeline_events (client_id, supply_point_id, contract_id, event_date, event_type, title, document_ref, created_by_user_id, created_at)
       VALUES (?, ?, ?, ?, 'NOTA', ?, ?, ?, ?)`)

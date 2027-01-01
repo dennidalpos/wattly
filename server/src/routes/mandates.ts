@@ -271,16 +271,20 @@ mandatesRouter.post('/agencies', (req, res) => {
   const now = new Date().toISOString();
   const website = websiteFor(b.website, null);
   const portalId = portalFor(user, b.portalId ?? null, null);
-  const id = Number(
-    sqlite
-      .prepare(
-        `INSERT INTO agencies (name, partita_iva, referente, email, telefono, website, portal_id, notes, created_by_user_id, active, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`
-      )
-      .run(name, c.partitaIva ?? null, str(b.referente), c.email ?? null, c.telefono ?? null, website, portalId, str(b.notes), user.id, now, now).lastInsertRowid
-  );
-  setAgencySuppliers(id, b.supplierIds);
-  if (portalId !== null) preserveSupplierOverridesForFirstAgency(portalId, id);
+  // Con un fornitore rifiutato non resta un'agenzia a metà, che al nuovo tentativo risulterebbe già esistente
+  const id = inTransaction(() => {
+    const newId = Number(
+      sqlite
+        .prepare(
+          `INSERT INTO agencies (name, partita_iva, referente, email, telefono, website, portal_id, notes, created_by_user_id, active, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`
+        )
+        .run(name, c.partitaIva ?? null, str(b.referente), c.email ?? null, c.telefono ?? null, website, portalId, str(b.notes), user.id, now, now).lastInsertRowid
+    );
+    setAgencySuppliers(newId, b.supplierIds);
+    if (portalId !== null) preserveSupplierOverridesForFirstAgency(portalId, newId);
+    return newId;
+  });
   res.status(201).json({ agency: agencyRows(user).find((a) => a.id === id) });
 });
 
@@ -297,16 +301,19 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const contact = (k: 'partitaIva' | 'email' | 'telefono', col: string) => (c[k] !== undefined ? c[k]! : (cur[col] as string | null));
   const now = new Date().toISOString();
   const newPortalId = portalFor(user, b.portalId, row.portalId);
-  sqlite
-    .prepare(
-      `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, website = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
-    )
-    .run(name, contact('partitaIva', 'partita_iva'), pick('referente', 'referente'), contact('email', 'email'), contact('telefono', 'telefono'),
-      websiteFor(b.website, cur.website as string | null), newPortalId, pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
-  setAgencySuppliers(row.id, b.supplierIds);
-  if (newPortalId !== null && newPortalId !== row.portalId) preserveSupplierOverridesForFirstAgency(newPortalId, row.id);
-  // Nome del canale aggiornato sulle pratiche già collegate
-  sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE agency_id = ?)").run(name, row.id);
+  const website = websiteFor(b.website, cur.website as string | null);
+  inTransaction(() => {
+    sqlite
+      .prepare(
+        `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, website = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(name, contact('partitaIva', 'partita_iva'), pick('referente', 'referente'), contact('email', 'email'), contact('telefono', 'telefono'),
+        website, newPortalId, pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
+    setAgencySuppliers(row.id, b.supplierIds);
+    if (newPortalId !== null && newPortalId !== row.portalId) preserveSupplierOverridesForFirstAgency(newPortalId, row.id);
+    // Nome del canale aggiornato sulle pratiche già collegate
+    sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE agency_id = ?)").run(name, row.id);
+  });
   res.json({ agency: agencyRows(user).find((a) => a.id === row.id) });
 });
 

@@ -45,9 +45,25 @@ export interface PdfEditsPayload {
   flatten?: boolean;
 }
 
+/**
+ * PDF da modificare o da unire. pdf-lib non decifra: di un file protetto, anche se si apre senza password, l'unione darebbe pagine bianche e il
+ * salvataggio un documento che non si apre più. Si rifiuta dicendolo.
+ */
+async function loadForChange(bytes: Uint8Array, name?: string): Promise<PDFDocument> {
+  const which = name ? `Il PDF «${name}»` : 'Il PDF';
+  let doc: PDFDocument;
+  try {
+    doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  } catch {
+    throw new HttpError(400, `${which} non si legge: può essere danneggiato.`);
+  }
+  if (doc.isEncrypted) throw new HttpError(400, `${which} è protetto e non si può modificare né unire: aprilo, stampalo in un nuovo PDF e usa quello.`);
+  return doc;
+}
+
 /** Applica valori AcroForm e annotazioni libere (testo/spunta/data) a un PDF esistente. */
 export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const doc = await loadForChange(pdfBytes);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
 
@@ -175,9 +191,11 @@ export async function autoPrefillGenericPdf(
   const matchValue = (rawName: string): string | null => {
     const n = rawName.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!n) return null;
-    if (/(ragionesociale|denominazione|intestatario|cliente)/.test(n) && !/(cf|codicefiscale|piva|iban)/.test(n)) {
-      return isPriv ? fullName : String(client.ragione_sociale || fullName);
-    }
+    const wholeName = isPriv ? fullName : String(client.ragione_sociale || fullName);
+    // «telefono_cliente» chiede il telefono, non il nome: «cliente» e «intestatario» valgono il nome solo senza un altro dato accanto
+    const otherDatum = /(cf|codice|numero|piva|partitaiva|iban|cognome|nome|mail|pec|telefono|cellulare|^tel|sdi|indirizzo|^via|residenza|^cap|cap$|comune|citta|prov|data|luogo|doc|pod|pdr)/;
+    if (/ragionesociale|denominazione/.test(n) || (/intestatario|cliente/.test(n) && !otherDatum.test(n))) return wholeName;
+    if (/cognomee?nome|nomee?cognome/.test(n)) return isPriv ? fullName : [client.rapp_cognome, client.rapp_nome].filter(Boolean).join(' ');
     if (/cognome/.test(n)) return String(isPriv ? client.cognome || '' : client.rapp_cognome || '');
     if (/^nome$|nomecliente|nomeintestatario/.test(n)) return String(isPriv ? client.nome || '' : client.rapp_nome || '');
     if (/(partitaiva|piva)/.test(n)) return String(client.partita_iva || '');
@@ -195,8 +213,8 @@ export async function autoPrefillGenericPdf(
     if (/sdi|codicedestinatario/.test(n)) return String(client.sdi || '');
     if (/indirizzofornitura|viafornitura/.test(n)) return spAddr || addr;
     if (/indirizzo|^via$/.test(n)) return fullAddr || addr;
-    if (/cap/.test(n)) return String(client.residenza_cap || '');
-    if (/comune|citta/.test(n)) return String(client.residenza_comune || '');
+    if (/^cap|cap$/.test(n) && !/capitale/.test(n)) return String(client.residenza_cap || '');
+    if (/comune|citta(?!din)/.test(n)) return String(client.residenza_comune || '');
     if (/^prov|provincia/.test(n)) return String(client.residenza_prov || '');
     if (/^data$|datafirma|datacomp/.test(n)) return today.split('-').reverse().join('/');
     return null;
@@ -233,9 +251,9 @@ export async function autoPrefillGenericPdf(
 
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+    doc = await loadForChange(pdfBytes);
   } catch {
-    return { bytes: pdfBytes, filledCount: 0 };
+    return { bytes: pdfBytes, filledCount: 0 }; // protetto o illeggibile: si allega com'è
   }
   let form;
   try {
@@ -328,7 +346,7 @@ export async function mergeMediaToSinglePdf(
     const isPdf = /\.pdf$/i.test(item.originalName) || String(item.mimeType || '').includes('pdf');
     if (isPdf) {
       const srcBytes = fs.readFileSync(item.absPath);
-      const src = await PDFDocument.load(srcBytes, { ignoreEncryption: true });
+      const src = await loadForChange(srcBytes, item.originalName);
       const total = src.getPageCount();
       const wanted = Array.isArray(item.pages) && item.pages.length > 0
         ? item.pages.filter((p) => Number.isInteger(p) && p >= 0 && p < total)

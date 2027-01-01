@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import { sqlite, UPLOADS_DIR } from '../db/connection.js';
+import { inTransaction, sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { assertSupplierVisible } from '../services/modules/module-scope.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
@@ -106,18 +106,17 @@ function beforeUpload(req: Request, _res: Response, next: NextFunction) {
 recordFilesRouter.post('/', beforeUpload, upload.array('files', 15), (req, res) => {
   const { owner, id } = (req as Request & { fileOwner: { owner: Owner; id: number } }).fileOwner;
   const files = (req.files as Express.Multer.File[]) || [];
-  let expiry: string | null;
   try {
-    expiry = dayOrNull(req.body?.expiryDate, 'expiryDate');
+    const expiry = dayOrNull(req.body?.expiryDate, 'expiryDate');
     if (files.length === 0) throw new HttpError(400, 'Nessun file ricevuto');
+    const add = sqlite.prepare(`INSERT INTO record_files (${owner}_id, category, original_name, stored_path, mime_type, size_bytes, expiry_date, uploaded_by_user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)`);
+    const now = new Date().toISOString();
+    const ids = inTransaction(() => files.map((f) => Number(add.run(id, categoryOf(req.body?.category), f.originalname, path.relative(UPLOADS_DIR, f.path), safeFileType(f.originalname).type, f.size, expiry, req.user!.id, now).lastInsertRowid)));
+    res.status(201).json({ ids });
   } catch (e) {
-    for (const f of files) fs.rmSync(f.path, { force: true });
+    for (const f of files) fs.rmSync(f.path, { force: true }); // senza la sua riga un file non si vedrebbe più
     throw e;
   }
-  const add = sqlite.prepare(`INSERT INTO record_files (${owner}_id, category, original_name, stored_path, mime_type, size_bytes, expiry_date, uploaded_by_user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)`);
-  const now = new Date().toISOString();
-  const ids = files.map((f) => Number(add.run(id, categoryOf(req.body?.category), f.originalname, path.relative(UPLOADS_DIR, f.path), safeFileType(f.originalname).type, f.size, expiry, req.user!.id, now).lastInsertRowid));
-  res.status(201).json({ ids });
 });
 
 recordFilesRouter.patch('/:id', (req, res) => {
