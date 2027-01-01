@@ -134,7 +134,7 @@ The installer trial scripts (`installer/prova_*.ps1`) are only for the temporary
 desktop, so that sign-in does not start Wattly during the trial. Do not run them on your own PC. A wait that times out lists the Node processes and
 what started them.
 
-`npm run setup` builds the installer and the ZIP on your own PC (Windows x64, with Inno Setup 6.7 installed) and leaves it in `setup/`, which is not in the repository. It packages the last
+`npm run setup` builds the installer and the ZIP on your own PC (Windows x64, with Inno Setup 7.1 installed) and leaves it in `setup/`, which is not in the repository. It packages the last
 commit from a temporary clean copy, with the versions and SHA256 values of `release.yml`: Node.js and Electron are downloaded once, into `setup/strumenti`. It installs and tries
 nothing: for a release use the workflow. Use it only for your own trials: each build is a new file, without reputation in Windows and antivirus programs. On other PCs install only the
 Setup published on GitHub.

@@ -1,4 +1,4 @@
-﻿; Installatore di Wattly per Windows (Inno Setup 6.7). Lo compilano il workflow .github/workflows/release.yml e installer/setup_locale.mjs:
+﻿; Installatore di Wattly per Windows (Inno Setup 7.1). Lo compilano il workflow .github/workflows/release.yml e installer/setup_locale.mjs:
 ;   iscc /DAppVersion=1.1.0 installer\wattly.iss      (prima: node installer/prepara_pacchetto.mjs)
 ; Il programma va in %LOCALAPPDATA%\Programs\Wattly, senza diritti di amministratore.
 ; I collegamenti aprono electron\Wattly.exe, la finestra. node\node.exe esegue il server e, con avvia_installato.mjs --chiudi, chiude Wattly.

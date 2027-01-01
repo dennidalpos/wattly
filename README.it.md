@@ -485,7 +485,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati, in QHD (2560×1440) e con ogni pagina intera.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:
   all'avvio Wattly riconosce i modelli di una versione precedente e li rigenera da solo.
-- `npm run setup` — crea il Setup di Windows e lo ZIP senza installazione dall'ultimo commit, in `setup/` (fuori da Git). Serve Inno Setup 6.7; i dettagli sono in [CONTRIBUTING.md](CONTRIBUTING.md).
+- `npm run setup` — crea il Setup di Windows e lo ZIP senza installazione dall'ultimo commit, in `setup/` (fuori da Git). Serve Inno Setup 7.1; i dettagli sono in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Per chi modifica il codice
 

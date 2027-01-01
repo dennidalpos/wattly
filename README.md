@@ -456,7 +456,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `npm run schermate`: retakes the README screenshots on the same made-up data, in QHD (2560×1440) with each page fully in view.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form with the header saved in the app. Rarely needed:
   at startup Wattly recognises templates made by an earlier version and rebuilds them by itself.
-- `npm run setup`: builds the Windows installer and the ZIP without installation from the last commit, in `setup/` (not in Git). It needs Inno Setup 6.7; details in [CONTRIBUTING.md](CONTRIBUTING.md).
+- `npm run setup`: builds the Windows installer and the ZIP without installation from the last commit, in `setup/` (not in Git). It needs Inno Setup 7.1; details in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## For developers
 

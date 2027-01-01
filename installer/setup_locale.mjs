@@ -1,5 +1,5 @@
 // Crea il Setup su questo PC, con gli stessi passi e le stesse versioni di .github/workflows/release.yml: Node ed Electron si scaricano una volta
-// sola in setup/strumenti e se ne controlla lo SHA256; Inno Setup 6.7 deve essere già installato (WATTLY_INNO = cartella di ISCC.exe, se è altrove).
+// sola in setup/strumenti e se ne controlla lo SHA256; Inno Setup 7.1 deve essere già installato (WATTLY_INNO = cartella di ISCC.exe, se è altrove).
 // Compila l'ultimo commit in una copia temporanea: dati, moduli privati e modifiche senza commit non entrano. Non installa e non prova niente:
 // la prova su PC puliti la fa il workflow. Insieme crea lo ZIP senza installazione (prepara_zip.mjs). Risultato in setup/<versione>_<commit>_locale. Uso: npm run setup
 import { spawn, spawnSync } from 'node:child_process';
@@ -54,8 +54,8 @@ async function tool(name, url, sha) {
 }
 
 function findInno() {
-  const places = [process.env.WATTLY_INNO, path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 6'),
-    path.join(process.env['ProgramFiles(x86)'] ?? '', 'Inno Setup 6'), path.join(process.env.ProgramFiles ?? '', 'Inno Setup 6')];
+  const places = [process.env.WATTLY_INNO, path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 7'),
+    path.join(process.env['ProgramFiles(x86)'] ?? '', 'Inno Setup 7'), path.join(process.env.ProgramFiles ?? '', 'Inno Setup 7')];
   const found = places.filter(Boolean).map((d) => path.join(d, 'ISCC.exe')).find((f) => fs.existsSync(f));
   if (!found) throw new Error(`Inno Setup non trovato: installarlo da https://jrsoftware.org/isdl.php (versione usata per pubblicare: ${pinned('INNO_VERSION')})`);
   return found;

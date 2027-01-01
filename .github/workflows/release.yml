@@ -17,8 +17,8 @@ env:
   # Node included in the installer (nodejs.org) and Inno Setup: change version and SHA256 together
   NODE_VERSION: 26.15.1
   NODE_SHA256: d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e
-  INNO_VERSION: 6.7.4
-  INNO_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+  INNO_VERSION: 7.1.1
+  INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
   # Electron, the Windows window (github.com/electron/electron): change version and both SHA256 together, here and in ci.yml
   ELECTRON_VERSION: 45.8.3
   ELECTRON_SHA256: ecd177071a451c969516cc945187ea1c9dcd5c95804c852081e8d36a994c7600
@@ -95,7 +95,7 @@ jobs:
           Get-Checked "https://github.com/electron/electron/releases/download/v$env:ELECTRON_VERSION/electron-v$env:ELECTRON_VERSION-win32-x64.zip" "$env:RUNNER_TEMP\electron.zip" $env:ELECTRON_SHA256
           Expand-Archive "$env:RUNNER_TEMP\electron.zip" "$env:RUNNER_TEMP\electron"
           $tag = 'is-' + $env:INNO_VERSION.Replace('.', '_')
-          Get-Checked "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION.exe" "$env:RUNNER_TEMP\inno.exe" $env:INNO_SHA256
+          Get-Checked "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION-x64.exe" "$env:RUNNER_TEMP\inno.exe" $env:INNO_SHA256
           $p = Start-Process "$env:RUNNER_TEMP\inno.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Inno Setup not installed: $($p.ExitCode)" }
       - name: Package
