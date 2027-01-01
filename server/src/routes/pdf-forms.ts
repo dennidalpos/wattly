@@ -4,7 +4,7 @@ import zlib from 'node:zlib';
 import { Router } from 'express';
 import multer from 'multer';
 import { eq } from 'drizzle-orm';
-import { db, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
+import { db, inTransaction, runNow, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { clients, contracts, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, canAccessAll, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
@@ -129,6 +129,23 @@ pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
   }
 });
 
+/** Cliente, forniture, allegato e cronologia insieme, o niente: con un errore si toglie anche il file scritto da `work`. */
+function saveWithFile<T>(work: (writeFile: (clientId: number, name: string, bytes: Uint8Array) => string) => T): T {
+  let written: string | null = null;
+  try {
+    return inTransaction(() => work((clientId, name, bytes) => {
+      const dir = path.join(UPLOADS_DIR, String(clientId));
+      fs.mkdirSync(dir, { recursive: true });
+      written = path.join(dir, name);
+      fs.writeFileSync(written, bytes);
+      return path.relative(UPLOADS_DIR, written);
+    }));
+  } catch (e) {
+    if (written) fs.rmSync(written, { force: true });
+    throw e;
+  }
+}
+
 /** Parti compresse di un PDF caricato: con un limite per tutto il file, perché pochi KB possono diventare gigabyte. */
 const inflater = () => {
   let left = 64 * 1024 * 1024;
@@ -175,8 +192,9 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
     }
     const filledBytes = fillPdfTemplateBytes(new Uint8Array(fs.readFileSync(tplPath)), values, checkboxes, invalidFields, validFields);
 
+    const now = new Date().toISOString();
+    let saveClient: (() => void) | null = null;
     if (client && clientId) {
-      const now = new Date().toISOString();
       const updateClient = buildClientPayloadFromPdf(mode, values, checkboxes, client);
       delete updateClient.clientType; // Preserve existing clientType unless imported fresh
       if (contractId) {
@@ -194,34 +212,33 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       checkClientIdentity(updateClient as Record<string, unknown>, { user: req.user!, clientId, previous: client as unknown as Record<string, unknown> });
       const volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId, confirmed: b.confermaVoltura === true });
       updateClient.updatedAt = now;
-      await db.update(clients).set(updateClient).where(eq(clients.id, clientId));
-      await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes, {
-        luceSpId: b.luceSpId ? Number(b.luceSpId) : null,
-        gasSpId: b.gasSpId ? Number(b.gasSpId) : null,
-        previous: client
-      });
-      await noteVolture(clientId, volture, req.user!.id, now);
+      saveClient = () => {
+        runNow(db.update(clients).set(updateClient).where(eq(clients.id, clientId)));
+        syncSupplyPointsFromPdf(clientId, mode, values, checkboxes, {
+          luceSpId: b.luceSpId ? Number(b.luceSpId) : null,
+          gasSpId: b.gasSpId ? Number(b.gasSpId) : null,
+          previous: client
+        });
+        noteVolture(clientId, volture, req.user!.id, now);
+      };
     }
 
-    if (attachClientId) {
-      const clientDir = path.join(UPLOADS_DIR, String(attachClientId));
-      fs.mkdirSync(clientDir, { recursive: true });
+    if (saveClient || attachClientId) saveWithFile((writeFile) => {
+      saveClient?.();
+      if (!attachClientId) return;
       const fileName = `modulo_${mode}_v3_${Date.now()}.pdf`;
-      const absPath = path.join(clientDir, fileName);
-      fs.writeFileSync(absPath, filledBytes);
-      const now = new Date().toISOString();
-      await db.insert(mediaFiles).values({
+      runNow(db.insert(mediaFiles).values({
         clientId: attachClientId,
         category: 'MODULO_UNIVERSALE_PDF',
         originalName: fileName,
-        storedPath: path.relative(UPLOADS_DIR, absPath),
+        storedPath: writeFile(attachClientId, fileName, filledBytes),
         mimeType: 'application/pdf',
         sizeBytes: filledBytes.length,
         notes: `Generato da compilatore universale v3.0 (${values.fornitore_destinazione || 'Generico'})`,
         uploadedByUserId: req.user!.id,
         createdAt: now
-      });
-      await db.insert(timelineEvents).values({
+      }));
+      runNow(db.insert(timelineEvents).values({
         clientId: attachClientId,
         eventDate: localDayOf(now),
         eventType: 'PDF_GENERATO',
@@ -231,8 +248,8 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
         documentRef: fileName,
         createdByUserId: req.user!.id,
         createdAt: now
-      });
-    }
+      }));
+    });
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="modulo-${mode}-compilato-v3.pdf"`);
@@ -356,8 +373,8 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
 
     const now = new Date().toISOString();
     const targetClientId = body.targetClientId ? Number(body.targetClientId) : null;
-    let clientId: number;
-    let created = false;
+    const created = !targetClientId;
+    let saveClient: () => number;
     let volture: string[] = [];
     let previous: typeof clients.$inferSelect | null = null;
 
@@ -377,63 +394,61 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
       checkClientIdentity(updateData as Record<string, unknown>, { user: req.user!, clientId: targetClientId, previous: existing as unknown as Record<string, unknown> });
       volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId: targetClientId, confirmed: body.confermaVoltura === true });
       updateData.updatedAt = now;
-      await db.update(clients).set(updateData).where(eq(clients.id, targetClientId));
-      clientId = targetClientId;
+      saveClient = () => {
+        runNow(db.update(clients).set(updateData).where(eq(clients.id, targetClientId)));
+        return targetClientId;
+      };
     } else {
       const insertData = buildClientPayloadFromPdf(mode, values, checkboxes, null);
       normalizeClientFields(insertData as Record<string, unknown>);
       checkClientIdentity(insertData as Record<string, unknown>, { user: req.user! });
       volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId: null, confirmed: body.confermaVoltura === true });
-      const inserted = await db
-        .insert(clients)
-        .values({
-          ...insertData,
-          assignedAgentId: resolveAssignee(req.user!, viewerOf(req).id),
-          createdAt: now,
-          updatedAt: now
-        } as typeof clients.$inferInsert)
-        .returning();
-      clientId = inserted[0].id;
-      created = true;
+      const row = {
+        ...insertData,
+        assignedAgentId: resolveAssignee(req.user!, viewerOf(req).id),
+        createdAt: now,
+        updatedAt: now
+      } as typeof clients.$inferInsert;
+      saveClient = () => runNow(db.insert(clients).values(row));
     }
 
-    await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes, { previous });
-    await noteVolture(clientId, volture, req.user!.id, now);
+    const clientId = saveWithFile((writeFile) => {
+      const id = saveClient();
+      syncSupplyPointsFromPdf(id, mode, values, checkboxes, { previous });
+      noteVolture(id, volture, req.user!.id, now);
 
-    let savedMediaName: string | null = null;
-    if (req.file && body.attachPdf !== false) {
-      const clientDir = path.join(UPLOADS_DIR, String(clientId));
-      fs.mkdirSync(clientDir, { recursive: true });
-      const origBase = path.basename(req.file.originalname || `modulo_${mode}_importato.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-      const fileName = `${Date.now()}_${origBase}`;
-      const absPath = path.join(clientDir, fileName);
-      fs.writeFileSync(absPath, req.file.buffer);
-      savedMediaName = req.file.originalname || fileName;
-      await db.insert(mediaFiles).values({
-        clientId,
-        category: 'MODULO_UNIVERSALE_PDF',
-        originalName: savedMediaName,
-        storedPath: path.relative(UPLOADS_DIR, absPath),
-        mimeType: 'application/pdf',
-        sizeBytes: req.file.buffer.length,
-        notes: `Importato da Modulo PDF Universale v3.0 (${values.fornitore_destinazione || 'Offline'})`,
-        uploadedByUserId: req.user!.id,
+      let savedMediaName: string | null = null;
+      if (req.file && body.attachPdf !== false) {
+        const origBase = path.basename(req.file.originalname || `modulo_${mode}_importato.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const fileName = `${Date.now()}_${origBase}`;
+        savedMediaName = req.file.originalname || fileName;
+        runNow(db.insert(mediaFiles).values({
+          clientId: id,
+          category: 'MODULO_UNIVERSALE_PDF',
+          originalName: savedMediaName,
+          storedPath: writeFile(id, fileName, req.file.buffer),
+          mimeType: 'application/pdf',
+          sizeBytes: req.file.buffer.length,
+          notes: `Importato da Modulo PDF Universale v3.0 (${values.fornitore_destinazione || 'Offline'})`,
+          uploadedByUserId: req.user!.id,
+          createdAt: now
+        }));
+      }
+
+      runNow(db.insert(timelineEvents).values({
+        clientId: id,
+        eventDate: localDayOf(now),
+        eventType: 'PDF_IMPORTATO',
+        supplierName: values.fornitore_destinazione || null,
+        offerCte: values.offerta_tariffa || null,
+        title: created
+          ? `Creato cliente da Modulo PDF v3.0 (${MODE_LABEL[mode]})`
+          : `Aggiornato cliente e forniture da Modulo PDF v3.0`,
+        documentRef: savedMediaName,
+        createdByUserId: req.user!.id,
         createdAt: now
-      });
-    }
-
-    await db.insert(timelineEvents).values({
-      clientId,
-      eventDate: localDayOf(now),
-      eventType: 'PDF_IMPORTATO',
-      supplierName: values.fornitore_destinazione || null,
-      offerCte: values.offerta_tariffa || null,
-      title: created
-        ? `Creato cliente da Modulo PDF v3.0 (${MODE_LABEL[mode]})`
-        : `Aggiornato cliente e forniture da Modulo PDF v3.0`,
-      documentRef: savedMediaName,
-      createdByUserId: req.user!.id,
-      createdAt: now
+      }));
+      return id;
     });
 
     const clientRows = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1);

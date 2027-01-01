@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../db/connection.js';
+import { db, rowsNow, runNow } from '../db/connection.js';
 import { clients, supplyPoints, timelineEvents } from '../db/schema.js';
 import { HttpError } from '../middleware/auth.js';
 import { CLIENT_TO_COMPLETE, companyName } from '../../../shared/src/missing-data.js';
@@ -19,9 +19,10 @@ export const pdfSupplyCodes = (values: Record<string, string>) => [
   { code: values.gas_pdr, commodity: 'GAS' as const }
 ];
 
-export async function noteVolture(clientId: number, codes: string[], userId: number, now: string) {
+/** Scrive subito: va chiamata dentro `inTransaction`. */
+export function noteVolture(clientId: number, codes: string[], userId: number, now: string) {
   for (const code of codes) {
-    await db.insert(timelineEvents).values({
+    runNow(db.insert(timelineEvents).values({
       clientId,
       eventDate: localDayOf(now),
       eventType: 'NOTA',
@@ -29,7 +30,7 @@ export async function noteVolture(clientId: number, codes: string[], userId: num
       description: 'Lo stesso codice è presente anche in un\'altra scheda cliente (dalla Scheda raccolta dati).',
       createdByUserId: userId,
       createdAt: now
-    });
+    }));
   }
 }
 
@@ -253,7 +254,8 @@ export function buildClientPayloadFromPdf(
   return payload;
 }
 
-export async function syncSupplyPointsFromPdf(
+/** Forniture della scheda dai valori del modulo. Scrive subito: va chiamata dentro `inTransaction`, con il cliente già salvato. */
+export function syncSupplyPointsFromPdf(
   clientId: number,
   mode: 'privati' | 'condomini' | 'business',
   values: Record<string, string>,
@@ -261,7 +263,7 @@ export async function syncSupplyPointsFromPdf(
   opts?: { luceSpId?: number | null; gasSpId?: number | null; previous?: typeof clients.$inferSelect | null }
 ) {
   const now = new Date().toISOString();
-  const existingSps = await db.select().from(supplyPoints).where(eq(supplyPoints.clientId, clientId));
+  const existingSps = rowsNow(supplyPoints, eq(supplyPoints.clientId, clientId));
 
   // Il modulo ha un solo indirizzo di fornitura, titolo e catasto: di norma valgono per luce e gas
   const form = mode === 'privati'
@@ -310,7 +312,7 @@ export async function syncSupplyPointsFromPdf(
 
   const { same, via, civico, scalaInterno, cap, comune, provincia, ...property } = form;
   const formAddress: AddressParts = { via, civico, cap, comune, provincia };
-  const clientRow = (await db.select().from(clients).where(eq(clients.id, clientId)).limit(1))[0];
+  const clientRow = rowsNow(clients, eq(clients.id, clientId))[0];
   const mainOf = (c: typeof clients.$inferSelect): AddressParts => ({ via: c.residenzaVia, civico: c.residenzaCiv, cap: c.residenzaCap, comune: c.residenzaComune, provincia: c.residenzaProv });
   const effective = (sp: typeof supplyPoints.$inferSelect) => supplyAddressParts({ ...sp, sameAsMain: sp.indirizzoUgualePrincipale }, mainOf(opts?.previous || clientRow));
   const isBlank = !via && !comune;
@@ -344,7 +346,7 @@ export async function syncSupplyPointsFromPdf(
     );
   };
 
-  const upsertSp = async (
+  const upsertSp = (
     commodity: 'LUCE' | 'GAS',
     target: typeof supplyPoints.$inferSelect | undefined,
     data: Record<string, unknown>,
@@ -355,9 +357,9 @@ export async function syncSupplyPointsFromPdf(
     if (target) {
       const merged: Record<string, unknown> = { ...place, updatedAt: now };
       for (const [k, v] of Object.entries(fields)) if (v !== null && v !== undefined && v !== '') merged[k] = v;
-      await db.update(supplyPoints).set(merged).where(eq(supplyPoints.id, target.id));
+      runNow(db.update(supplyPoints).set(merged).where(eq(supplyPoints.id, target.id)));
     } else {
-      await db.insert(supplyPoints).values({ clientId, commodity, ...fields, ...place, createdAt: now, updatedAt: now });
+      runNow(db.insert(supplyPoints).values({ clientId, commodity, ...fields, ...place, createdAt: now, updatedAt: now }));
     }
   };
 
@@ -384,7 +386,7 @@ export async function syncSupplyPointsFromPdf(
       : (checkboxes.luce_mercato_tutela || checkboxes.luce_mercato_stg)
         ? (mode === 'business' ? 'STG' : 'TUTELA')
         : null;
-    await upsertSp('LUCE', luceTarget, {
+    upsertSp('LUCE', luceTarget, {
       code: pod || null,
       fornitoreAttuale: values.luce_fornitore_uscente || null,
       distributore: values.luce_distributore || null,
@@ -445,7 +447,7 @@ export async function syncSupplyPointsFromPdf(
     const gasPlaced = Boolean(hasLuceData && luceTarget && gasTarget && effective(gasTarget).via);
     const gasElsewhere = gasPlaced && !sameAddress(effective(luceTarget!), effective(gasTarget!));
     const unchanged = gasPlaced && sameAddress(formAddress, effective(luceTarget!));
-    await upsertSp('GAS', gasTarget, {
+    upsertSp('GAS', gasTarget, {
       code: pdr || null,
       fornitoreAttuale: values.gas_fornitore_uscente || null,
       distributore: gasDist,

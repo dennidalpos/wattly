@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { adminSession, APP, checker, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
@@ -396,6 +397,54 @@ try {
   check(condParsed.status === 200 && condParsed.body.mode === 'condomini' && condParsed.body.values.cf_azienda === '93012340209', 'condomini: lettura e riconoscimento modulo', condParsed.body.mode);
   check((await A.call('POST', '/api/pdf-forms/import', { mode: 'condomini', values: { ...condPre.body.values, num_unita: '16' }, checkboxes: condPre.body.checkboxes, targetClientId: condId })).status === 200, 'condomini: import su scheda esistente');
   check((await detailOf(condId)).client.numUnitaImmobiliari === 16, 'condomini: aggiornamento numero unità');
+  // Una scrittura che non riesce a metà (qui la ferma un trigger): cliente, forniture, allegato, cronologia e file restano com'erano
+  {
+    const raw = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    raw.exec('PRAGMA busy_timeout = 5000;');
+    const uploads = path.join(DATA, 'uploads');
+    const state = () => JSON.stringify([
+      ...['clients', 'supply_points', 'media_files', 'timeline_events'].map((t) => raw.prepare(`SELECT * FROM ${t} ORDER BY id`).all()),
+      fs.readdirSync(uploads, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.join(f.parentPath, f.name)).sort()
+    ]);
+    const id = dump.privati.import.client.id;
+    const form = { mode: 'privati', values: { ...privati.values, note: 'Nota a metà', luce_consumo_annuo: '3100', gas_consumo_annuo: '950' }, checkboxes: privati.checkboxes };
+    const fresh = { ...form, values: { ...form.values, cognome: 'VERDI', codice_fiscale: computeCF('Verdi', 'Mario', 'M', '1980-01-01', 'F205'), luce_pod: 'IT001E55667788', gas_pdr: '00885566778899' } };
+    const withFile = (payload) => {
+      const f = new FormData();
+      f.append('file', new Blob([condGen.body], { type: 'application/pdf' }), 'scheda.pdf');
+      f.append('payload', JSON.stringify(payload));
+      return f;
+    };
+    const attempts = {
+      'generazione con aggiornamento e allegato': () => A.call('POST', '/api/pdf-forms/generate', { ...form, saveToClientId: id, attachToClient: true }),
+      'import su scheda esistente': () => A.call('POST', '/api/pdf-forms/import', withFile({ ...form, targetClientId: id })),
+      'import di un cliente nuovo': () => A.call('POST', '/api/pdf-forms/import', withFile(fresh))
+    };
+    const stops = {
+      'fornitura gas': "BEFORE UPDATE ON supply_points WHEN NEW.commodity = 'GAS'",
+      'fornitura gas nuova': "BEFORE INSERT ON supply_points WHEN NEW.commodity = 'GAS'",
+      allegato: 'BEFORE INSERT ON media_files',
+      cronologia: 'BEFORE INSERT ON timeline_events'
+    };
+    for (const [what, attempt] of Object.entries(attempts)) {
+      for (const [where, when] of Object.entries(stops)) {
+        // Un cliente nuovo aggiunge la fornitura, una scheda esistente la aggiorna
+        if (where === (attempt === attempts['import di un cliente nuovo'] ? 'fornitura gas' : 'fornitura gas nuova')) continue;
+        const before = state();
+        raw.exec(`CREATE TRIGGER prova_errore ${when} BEGIN SELECT RAISE(ABORT, 'errore di prova'); END`);
+        const r = await attempt();
+        raw.exec('DROP TRIGGER prova_errore');
+        check(r.status === 500 && state() === before, `${what}, errore su ${where}: non resta niente a metà`, r.status);
+      }
+    }
+    const before = state();
+    for (const [what, attempt] of Object.entries(attempts)) {
+      const r = await attempt();
+      check(r.status === 200 || r.status === 201, `${what}: senza errori si salva`, JSON.stringify(r.body).slice(0, 200));
+    }
+    check(state() !== before && (await detailOf(id)).client.notes === 'NOTA A METÀ', 'dopo un errore la scheda si salva di nuovo');
+    raw.close();
+  }
   // Ripristino interrotto: creare la cartella dati farebbe credere persi i dati
   const half = `${DATA}_tmp/ripristino`;
   fs.mkdirSync(path.join(half, 'data_ripristino_pronto'), { recursive: true });

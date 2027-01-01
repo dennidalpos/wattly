@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { getTableColumns, type SQL } from 'drizzle-orm';
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import { APP_ROOT, DATA_DIR } from './paths.js';
 import * as schema from './schema.js';
@@ -57,10 +59,18 @@ const sqlValues = (params: unknown[]) => (params || []).map((p) => {
   return p;
 }) as SQLInputValue[];
 
-/** Esegue subito una scrittura preparata con `db`, che è asincrono: dentro `inTransaction` non si può aspettare. */
-export function runNow(query: { toSQL(): { sql: string; params: unknown[] } }): void {
+/** Esegue subito una scrittura preparata con `db`, che è asincrono: dentro `inTransaction` non si può aspettare. Restituisce l'id della riga aggiunta. */
+export function runNow(query: { toSQL(): { sql: string; params: unknown[] } }): number {
   const { sql, params } = query.toSQL();
-  sqlite.prepare(sql).run(...sqlValues(params));
+  return Number(sqlite.prepare(sql).run(...sqlValues(params)).lastInsertRowid);
+}
+
+/** Righe intere di una tabella lette subito, come `runNow`: stessi campi e tipi di `db.select().from(table)`. */
+export function rowsNow<T extends SQLiteTable>(table: T, where: SQL): T['$inferSelect'][] {
+  const { sql, params } = db.select().from(table).where(where).toSQL();
+  const columns = Object.entries(getTableColumns(table));
+  return (sqlite.prepare(sql).all(...sqlValues(params)) as Record<string, unknown>[]).map((r) =>
+    Object.fromEntries(columns.map(([k, c]) => [k, r[c.name] === null ? null : c.mapFromDriverValue(r[c.name])])) as T['$inferSelect']);
 }
 
 export const db = drizzle(
