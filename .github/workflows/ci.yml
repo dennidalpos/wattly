@@ -10,9 +10,9 @@ permissions:
 
 env:
   # Electron, the Windows window (github.com/electron/electron): change version and both SHA256 together, here and in release.yml
-  ELECTRON_VERSION: 45.8.2
-  ELECTRON_SHA256: 995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3
-  ELECTRON_TYPES_SHA256: a5d2e8ee8538632f00bfccca67c7d2454f2da9804352f6ac690e22c9f1db8151
+  ELECTRON_VERSION: 45.8.3
+  ELECTRON_SHA256: ecd177071a451c969516cc945187ea1c9dcd5c95804c852081e8d36a994c7600
+  ELECTRON_TYPES_SHA256: 393e02503dee59c1f6b27e220c6f03d17bf2baab82cea27c2757e9844ed5e58b
 
 jobs:
   checks:
