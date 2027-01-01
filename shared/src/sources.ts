@@ -5,7 +5,7 @@
  */
 
 /** Giorno dell'ultimo controllo di collegamenti e testi. */
-export const SOURCES_CHECKED_ON = '2026-12-30';
+export const SOURCES_CHECKED_ON = '2027-01-01';
 
 export const SOURCE_SUBJECTS = { clienti: 'Contratti con i clienti', rinnovi: 'Rinnovi e nuove condizioni', agenti: 'Agenti', fornitori: 'Fornitori' } as const;
 
