@@ -54,10 +54,43 @@ function useAboveBars(box: React.RefObject<HTMLDivElement | null>, active: boole
   }, [box, active]);
 }
 
+/** Su telefono, dentro una finestra, le notifiche stanno in alto: se lì c'è il pulsante «Chiudi» della finestra si spostano sotto, così resta libero. */
+function useBelowClose(box: React.RefObject<HTMLDivElement | null>, dialog: HTMLDialogElement | null, active: boolean) {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !dialog || !active) return;
+    const phone = window.matchMedia('(max-width: 639.98px)');
+    const place = () => {
+      let top = 0;
+      if (phone.matches) {
+        const { left, right, height } = el.getBoundingClientRect();
+        for (const b of dialog.querySelectorAll(`button[aria-label="${tr('Chiudi')}"]`)) {
+          const r = b.getBoundingClientRect();
+          // Come sopra: il confronto è con il posto di sempre
+          if (r.width && r.top < EDGE + height && r.bottom > EDGE && r.left < right && r.right > left) top = Math.max(top, r.bottom + GAP);
+        }
+      }
+      const value = top ? `${Math.round(top)}px` : '';
+      if (el.style.top !== value) el.style.top = value;
+    };
+    place();
+    const changes = new MutationObserver(place);
+    changes.observe(dialog, { childList: true, subtree: true });
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      changes.disconnect();
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      el.style.top = '';
+    };
+  }, [box, dialog, active]);
+}
+
 /**
  * Notifiche brevi in basso a destra (lotto v11, U4): sostituiscono i riquadri verdi/rossi in cima alle pagine,
  * lontani dal pulsante premuto. Con una finestra aperta stanno dentro di essa, altrimenti resterebbero coperte,
- * e a sinistra (in alto su telefono), altrimenti coprirebbero i suoi pulsanti Annulla e Salva. Quelle che si chiudono da sole
+ * e a sinistra (in alto su telefono, sotto il suo Chiudi), altrimenti coprirebbero i suoi pulsanti Annulla e Salva. Quelle che si chiudono da sole
  * lasciano passare il clic al pulsante che hanno sotto (es. "Genera e scarica il PDF"). Annunciate ai lettori di schermo (aria-live).
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -67,6 +100,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   // Dentro una finestra la pagina sotto è coperta: le sue barre non contano
   useAboveBars(box, items.length > 0 && !dialog);
+  useBelowClose(box, dialog, items.length > 0);
 
   const close = useCallback((id: number) => setItems((prev) => prev.filter((t) => t.id !== id)), []);
   const push = useCallback((kind: ToastKind, text: string) => {

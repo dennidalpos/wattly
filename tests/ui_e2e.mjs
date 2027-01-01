@@ -1020,6 +1020,28 @@ try {
           check(bad.length === 0, `${what} a ${width} px: campi e pulsanti interi, raggiungibili, senza scorrere di lato`, bad.join('; '));
         }
       }
+      // «Wattly risponde di nuovo.» arriva mentre si usa una finestra: su telefono sta in alto, dove c'è anche il pulsante che la chiude (#448)
+      const q = await controlledPage('admin', { width: 390, height: 780, mobile: true });
+      for (const [what, url, open] of windows) {
+        await q.goto(srv.base + url);
+        await q.click('button', open);
+        await q.until("!!document.querySelector('dialog[open]')", `finestra: ${what}`);
+        await q.settled();
+        await q.eval("window.__fail = /api.health/; window.dispatchEvent(new Event('wattly:server-lost')); true");
+        await q.see('Wattly non risponde');
+        await q.eval('window.__fail = null; true');
+        const over = await q.until(`(() => {
+          const note = document.querySelector('dialog[open] [role=status] button[aria-label="Chiudi notifica"]')?.parentElement;
+          if (!note) return '';
+          const x = [...document.querySelectorAll('dialog[open] button')].find((b) => b.getAttribute('aria-label') === 'Chiudi').getBoundingClientRect();
+          const t = note.getBoundingClientRect();
+          const points = [[x.left + 3, x.top + 3], [x.left + x.width / 2, x.top + x.height / 2], [x.right - 3, x.bottom - 3]];
+          const covered = points.filter(([a, b]) => document.elementFromPoint(a, b)?.closest('[aria-label="Chiudi notifica"]')).length;
+          return [covered, t.top < x.bottom && t.bottom > x.top, t.top >= 0 && t.bottom <= innerHeight].join();
+        })()`, 'notifica nella finestra');
+        check(over === '0,false,true', `${what} a 390 px: la notifica non copre «Chiudi»`, over);
+      }
+      check(q.errors.length === 0, 'notifica nelle finestre: nessun errore JavaScript', q.errors[0]);
       check(p.errors.length === 0, 'finestre su portatile e telefono: nessun errore JavaScript', p.errors[0]);
       await A.call('DELETE', `/api/clients/${id}`);
     }),
