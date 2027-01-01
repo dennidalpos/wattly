@@ -42,6 +42,16 @@ function priceTypeForContract(v: unknown): string {
   return type;
 }
 
+/** CTE scelta dall'elenco: se intanto è stata tolta lo si dice, invece di un errore del database. */
+function cteForContract(v: unknown): number | null {
+  if (!v) return null;
+  const id = Number(v);
+  if (!Number.isInteger(id) || !sqlite.prepare('SELECT 1 FROM modulistica_items WHERE id = ?').get(id)) {
+    throw new HttpError(400, 'La CTE scelta non c\'è più: aggiorna la pagina e scegline un\'altra', { field: 'cteModulisticaId' });
+  }
+  return id;
+}
+
 /** Utenza della pratica: del cliente, e luce con luce, gas con gas (una pratica dual può stare su entrambe). */
 function supplyPointForContract(supplyPointId: unknown, clientId: number, commodity: string): number | null {
   const id = assertSupplyPointOfClient(supplyPointId, clientId);
@@ -291,7 +301,7 @@ contractsRouter.post('/', async (req, res, next) => {
     const plan = mandate && typedCommission === null && (b.commissionPaid === '' || b.commissionPaid == null)
       ? findPlan(mandate.id, { supplierId, commodity: b.commodity || 'LUCE', offerName: b.offerName || null, clientType: client.clientType, signDate })
       : null;
-    const cteModulisticaId = b.cteModulisticaId ? Number(b.cteModulisticaId) : null;
+    const cteModulisticaId = cteForContract(b.cteModulisticaId);
     const inserted = await db
       .insert(contracts)
       .values({
@@ -461,7 +471,7 @@ contractsRouter.put('/:id', async (req, res, next) => {
     // Mandato: se indicato deve essere dell'agente che ha in carico il cliente; '' / null lo scollega
     const mandate = b.mandateId !== undefined ? resolveContractMandate(b.mandateId, client.assignedAgentId) : undefined;
 
-    const nextCteId = b.cteModulisticaId !== undefined ? (b.cteModulisticaId ? Number(b.cteModulisticaId) : null) : existing.cteModulisticaId;
+    const nextCteId = b.cteModulisticaId !== undefined ? cteForContract(b.cteModulisticaId) : existing.cteModulisticaId;
     const pickedNewCte = nextCteId !== null && b.cteModulisticaId !== undefined && Number(b.cteModulisticaId) !== existing.cteModulisticaId;
     await db
       .update(contracts)
@@ -502,7 +512,7 @@ contractsRouter.put('/:id', async (req, res, next) => {
         earlyExecution: b.earlyExecution !== undefined ? yesNo(b.earlyExecution) : existing.earlyExecution,
         summarySheetDate: b.summarySheetDate !== undefined ? (b.summarySheetDate || null) : existing.summarySheetDate,
         contractCopyDate: b.contractCopyDate !== undefined ? (b.contractCopyDate || null) : existing.contractCopyDate,
-        cteModulisticaId: b.cteModulisticaId !== undefined ? (b.cteModulisticaId ? Number(b.cteModulisticaId) : null) : existing.cteModulisticaId,
+        cteModulisticaId: nextCteId,
         hasPenalties: b.hasPenalties !== undefined
           ? (b.hasPenalties === true || b.hasPenalties === '1' ? true : b.hasPenalties === false || b.hasPenalties === '0' ? false : null)
           : existing.hasPenalties,

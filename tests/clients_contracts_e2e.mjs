@@ -80,8 +80,11 @@ try {
   const contract = (x) => A.call('POST', '/api/contracts', { clientId: p.id, supplierName: 'FORNITORE A', ...x });
   check((await contract({ supplyPointId: pdr, commodity: 'LUCE' })).status === 400, 'pratica luce su un PDR: rifiutata');
   check((await contract({ supplyPointId: pdr, commodity: 'DUAL' })).status === 201, 'pratica dual su un PDR: ammessa');
+  const goneCte = await contract({ commodity: 'LUCE', cteModulisticaId: 999999 });
+  check(goneCte.status === 400 && goneCte.body.field === 'cteModulisticaId', 'pratica con una CTE tolta nel frattempo: lo dice', JSON.stringify(goneCte.body));
   let k = (await contract({ supplyPointId: pod, commodity: 'LUCE', activationDate: '2026-01-31', durationMonths: 1 })).body.contract;
   check(k.expiryDate === '2026-02-28', 'scadenza a fine mese', k.expiryDate);
+  check((await A.call('PUT', `/api/contracts/${k.id}`, { cteModulisticaId: 999999 })).status === 400, 'modifica con una CTE tolta nel frattempo: rifiutata');
   // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da completare, elenco ed export la accettano
   let since = localDay();
   const unsigned = (await contract({ supplyPointId: pod, commodity: 'LUCE', offerName: 'Senza firma', signDate: '' })).body.contract;
