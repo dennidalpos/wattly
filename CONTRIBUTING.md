@@ -24,7 +24,7 @@ other than 3000.
   matching folder, not next to the folders.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
 - The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
-  and waits for the element it reads, not just for the page address. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
+  and waits for the element it reads, not just for the page address. Look for the record the check has just changed, never for the first of its kind: another group may have created one. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
   `SOLO_GRUPPI='GroupA|GroupB'` runs only the named groups while debugging; `UI_SHARD=1/2` / `2/2` with distinct `UI_PORTA` (used by `tests/run-all.mjs` on ports `3430` and `3490`) splits the suite deterministically across isolated databases.
@@ -38,6 +38,7 @@ other than 3000.
   `PROVA=troubles` (or the name of another part) runs only that part; `WATTLY_DESKTOP_PORT` moves its ports (3500 to 3510) when another program uses them. The parts run together: only the one that tries `Wattly.exe` has it in its program folder, because the closing command waits up to 15 seconds for that file to be free. The GitHub PC is much slower than yours: before you push a change to the window or to how the server closes, run it a few times
   on two processors only. In PowerShell: `[Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = [IntPtr]3`, then the test from the same window. Two defects of 1.5.0 showed up only that way.
 - The GitHub runners use Windows in English: a check on a text that follows the Windows language (the start window, `scripts/windows/avvia_installato.mjs`) must accept both.
+- Checks must give the same result on any day, also on 1 January: build past dates with `localDay(-n)`, never from fixed months of the current year, which may still be in the future.
 - A red GitHub run can depend on time alone. Read the failed step and compare its duration with the last green runs; if the commit does not touch that part, run the failed job again on the
   same commit, and write down what failed. Do not raise a time limit or repeat a request in the test without knowing the cause.
 - A key pressed right after typing reaches the page before React effects have run: tell the panel about unsaved text in `onChange`, not in an effect, or an immediate Esc closes it without asking.
