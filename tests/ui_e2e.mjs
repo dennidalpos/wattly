@@ -539,14 +539,20 @@ try {
     group('Ricerca e contatori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
-      await p.goto(`${srv.base}/pratiche`);
       const badge = (path) => p.eval(`document.querySelector('.app-topbar [role=navigation] a[href="${path}"] [title]')?.title`);
-      await p.until("document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]').length === 2 && !!document.querySelector('.app-topbar [role=navigation] a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nel menu e nelle linguette');
-      const today = (await A.call('GET', '/api/dashboard/today')).body;
-      const inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
-      const shown = [await badge('/pratiche/scadenze'), await badge('/pratiche')];
+      // Gli altri gruppi intanto creano e cambiano pratiche: il confronto vale solo se i numeri del server sono gli stessi prima e dopo la lettura
+      const counted = async () => { const { contactCount, koCount } = (await A.call('GET', '/api/dashboard/today')).body; return `Forniture da ricontattare: ${contactCount},Pratiche KO: ${koCount}`; };
+      let today = '', inMenu = '', shown = [];
+      for (let i = 0, still = false; i < 15 && !still; i++) {
+        today = await counted();
+        await p.goto(`${srv.base}/pratiche`);
+        await p.until("document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]').length === 2 && !!document.querySelector('.app-topbar [role=navigation] a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nel menu e nelle linguette');
+        inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
+        shown = [await badge('/pratiche/scadenze'), await badge('/pratiche')];
+        still = today === await counted();
+      }
       check(shown.join() === inMenu, 'menu: la voce Pratiche porta i numeri delle sue linguette', `${inMenu} | ${shown.join()}`);
-      check(shown[0] === `Forniture da ricontattare: ${today.contactCount}` && shown[1] === `Pratiche KO: ${today.koCount}`, 'menu: contatori uguali a Oggi', shown.join(', '));
+      check(shown.join() === today, 'menu: contatori uguali a Oggi', `${shown.join()} | ${today}`);
       // Ctrl+K, parole in ordine inverso, Invio sul primo risultato
       const target = clients.find((x) => x.clientType === 'PRIVATE');
       await p.press('k', { ctrl: true });
