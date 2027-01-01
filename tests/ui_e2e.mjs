@@ -1876,8 +1876,10 @@ try {
       await p.until("__t.field('Livello 1')?.value === '4.5'", 'livello scritto nel campo');
       await p.click('button', 'Salva mandato');
       await p.see('Mandato salvato.');
-      const direct = (await A.call('GET', '/api/mandates')).body.mandates.find((m) => m.kind === 'DIRETTO');
-      check(direct.levels[0]?.level === '4,5', 'livello scritto nel mandato', JSON.stringify(direct.levels));
+      // Altri gruppi creano intanto mandati diretti loro: si cerca quello appena cambiato, non il primo
+      const directs = (await A.call('GET', '/api/mandates')).body.mandates.filter((m) => m.kind === 'DIRETTO');
+      const direct = directs.find((m) => m.levels[0]?.level === '4,5');
+      check(Boolean(direct), 'livello scritto nel mandato', JSON.stringify(directs.map((m) => m.levels)));
       // Importo per quel livello, poi copia in un altro mandato dello stesso fornitore
       await p.goto(`${srv.base}/provvigioni/piani`);
       await p.click('button', 'Nuovo importo');
@@ -3255,7 +3257,8 @@ try {
         try {
           await show();
           await go();
-          await p.until("window.__saved.length > 0 || __t.text().includes('non scaricato')", 'file scaricato', 30000);
+          // I PDF vuoti si preparano all'avvio del server: con il PC carico possono volerci più di 30 secondi
+          await p.until("window.__saved.length > 0 || __t.text().includes('non scaricato')", 'file scaricato', 120000);
           const ok = await p.eval("window.__saved.length === 1 && !__t.text().includes('non scaricato')");
           await show();
           await p.eval('window.__saved = []; window.__fail = /download|export|bundle|blank|backup.db/; true');
