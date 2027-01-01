@@ -139,6 +139,12 @@ commit from a temporary clean copy, with the versions and SHA256 values of `rele
 nothing: for a release use the workflow. Use it only for your own trials: each build is a new file, without reputation in Windows and antivirus programs. On other PCs install only the
 Setup published on GitHub.
 
+`installer/crea_setup.ps1` runs the same build and then deletes the previous local builds (`setup/*_locale`): `-ConservaVecchi` keeps them, `-WhatIf` only shows what it would do. It never
+touches `setup/*_pubblicato`, `setup/strumenti` or `setup/reinstallo`. Run it with PowerShell 7 (`pwsh -NoProfile -File installer/crea_setup.ps1`), which allows local scripts.
+The local Setup is named `Wattly-<version>-build.<number>-Setup.exe`: the number is the count of commits up to HEAD, so two builds of the same version are told apart. The published
+release does not pass the build number and keeps `Wattly-<version>-Setup.exe`. The app shows the same number and the short commit next to the version, in *Settings → About*; the build
+is hidden when the sources are not a git checkout.
+
 Do not start PowerShell with `-EncodedCommand` or `-ExecutionPolicy Bypass` from the app: antivirus programs distrust them. Pass the script as plain text with `-Command`, which the
 execution policy does not block, and its values in environment variables (`server/src/services/system/folder-picker.ts`).
 
