@@ -70,10 +70,23 @@ La disinstallazione toglie anche `%LOCALAPPDATA%\Wattly\finestra`: posizione del
 Ogni utente di Windows ha la propria installazione e i propri dati. Per passare da una copia dei sorgenti, chiudere Wattly e copiare il contenuto della sua
 cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli](#moduli).
 
+### Senza installazione (ZIP)
+
+Se sul PC il Setup viene bloccato, nella [stessa pagina](https://github.com/dennidalpos/wattly/releases/latest) c'è `Wattly-<versione>-browser.zip`: lo stesso Wattly, senza installatore e senza la finestra, da usare nel browser.
+L'unico programma che contiene è `node.exe`, firmato da OpenJS Foundation; restano senza firma alcune librerie. Può quindi incontrare meno blocchi, ma non è provato con ogni antivirus.
+
+1. Estrarre tutto lo ZIP dove la cartella può restare, per esempio in *Documenti*, e aprire **Avvia Wattly**. Si apre il browser su `http://localhost:3000`; la finestra nera ridotta a icona è Wattly, e chiudendola si spegne per tutti.
+2. **Chiudi Wattly** lo spegne. **Collegamenti Wattly** crea i collegamenti *Wattly nel browser* sul desktop e nel menu Start e, se si vuole, l'avvio con Windows; li toglie anche.
+3. **Per aggiornare**: *Chiudi Wattly*, eliminare la cartella, estrarre lo ZIP nuovo nello stesso punto e aprire *Avvia Wattly*. Se si sposta la cartella, rifare i collegamenti.
+
+I dati sono gli stessi della versione installata, in `%LOCALAPPDATA%\Wattly\data`: si passa dall'una all'altra senza spostarli, ma è accesa una sola alla volta e devono avere la stessa versione. L'avvio con Windows si attiva in una sola delle due.
+
 ### Se Windows o l'antivirus blocca Wattly
 
+Se il blocco resta, provare la versione [senza installazione](#senza-installazione-zip).
+
 **Prima di tutto controllare il file.** Scaricarlo solo dalla [pagina delle versioni](https://github.com/dennidalpos/wattly/releases/latest), poi confrontare il risultato di
-`Get-FileHash .\Wattly-<versione>-Setup.exe` (PowerShell) con il file `.sha256` accanto. Se non coincidono, eliminarlo e non aprirlo.
+`Get-FileHash .\Wattly-<versione>-Setup.exe` (PowerShell; per lo ZIP, il suo nome) con il file `.sha256` accanto. Se non coincidono, eliminarlo e non aprirlo.
 Per un altro PC copiare quello stesso file, anche con una chiavetta: un Setup ricompilato è un file nuovo, che Windows e gli antivirus non hanno mai visto.
 
 | Avviso | Che cosa fare |
@@ -163,7 +176,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 I dati di una versione precedente si aprono con quella nuova: al primo avvio Wattly adegua da solo la struttura del database e scrive la versione nel registro.
 
 1. In **Impostazioni → Dati → Copie di sicurezza e ripristino** premere *Esegui copia ora* e controllare che finisca senza errori.
-2. Installare la versione nuova: il Setup chiude Wattly da solo (dai sorgenti, chiuderlo prima). Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
+2. Installare la versione nuova: il Setup chiude Wattly da solo (con lo ZIP o dai sorgenti, chiuderlo prima). Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
 3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia dalla pagina, indicando la sua cartella, oppure con lo script qui sopra prima di avviare. I moduli lì tornano spenti: li riaccende l'Amministratore.
 4. Avviare e controllare che clienti e pratiche ci siano tutti.
 
@@ -472,7 +485,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati, in QHD (2560×1440) e con ogni pagina intera.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:
   all'avvio Wattly riconosce i modelli di una versione precedente e li rigenera da solo.
-- `npm run setup` — crea il Setup di Windows dall'ultimo commit, in `setup/` (fuori da Git). Serve Inno Setup 6.7; i dettagli sono in [CONTRIBUTING.md](CONTRIBUTING.md).
+- `npm run setup` — crea il Setup di Windows e lo ZIP senza installazione dall'ultimo commit, in `setup/` (fuori da Git). Serve Inno Setup 6.7; i dettagli sono in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Per chi modifica il codice
 

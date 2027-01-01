@@ -1,7 +1,7 @@
 // Crea il Setup su questo PC, con gli stessi passi e le stesse versioni di .github/workflows/release.yml: Node ed Electron si scaricano una volta
 // sola in setup/strumenti e se ne controlla lo SHA256; Inno Setup 6.7 deve essere già installato (WATTLY_INNO = cartella di ISCC.exe, se è altrove).
 // Compila l'ultimo commit in una copia temporanea: dati, moduli privati e modifiche senza commit non entrano. Non installa e non prova niente:
-// la prova su PC puliti la fa il workflow. Risultato in setup/<versione>_<commit>_locale. Uso: npm run setup
+// la prova su PC puliti la fa il workflow. Insieme crea lo ZIP senza installazione (prepara_zip.mjs). Risultato in setup/<versione>_<commit>_locale. Uso: npm run setup
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -103,14 +103,20 @@ async function main() {
     await run(node, ['installer/prepara_pacchetto.mjs', NODE, ELECTRON], COPY, env);
     const content = await run(node, ['installer/controlla_pacchetto.mjs', 'installer/out/app', 'installer/out/contents.txt'], COPY, env);
     console.log(content.trim());
-    say('Creo il Setup (è il passo più lungo)...');
-    await run(iscc, ['/Qp', `/DAppVersion=${version}`, 'installer\\wattly.iss'], COPY, env);
+    say('Creo il Setup (è il passo più lungo) e lo ZIP...');
+    const [, zipped] = await Promise.all([
+      run(iscc, ['/Qp', `/DAppVersion=${version}`, 'installer\\wattly.iss'], COPY, env),
+      run(node, ['installer/prepara_zip.mjs'], COPY, env)
+        .then(async (made) => made + await run(node, ['installer/controlla_pacchetto.mjs', 'installer/out/zip/Wattly', 'installer/out/contents-zip.txt', '--zip'], COPY, env))
+    ]);
+    console.log(zipped.trim());
 
     const name = `Wattly-${version}-Setup.exe`;
     const OUT = path.join(APP, 'setup', `${version}_${commit}_locale`);
     fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
-    for (const f of [name, 'contents.txt']) fs.copyFileSync(path.join(COPY, 'installer', 'out', f), path.join(OUT, f));
+    const zip = `Wattly-${version}-browser.zip`;
+    for (const f of [name, 'contents.txt', zip, `${zip}.sha256`, 'contents-zip.txt']) fs.copyFileSync(path.join(COPY, 'installer', 'out', f), path.join(OUT, f));
     const sha = sha256(path.join(OUT, name));
     fs.writeFileSync(path.join(OUT, `${name}.sha256`), `${sha}  ${name}\n`);
     say(`Pronto: ${path.join(OUT, name)}`);

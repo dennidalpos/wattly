@@ -84,10 +84,23 @@ Uninstalling also removes `%LOCALAPPDATA%\Wattly\finestra`: the window's positio
 Each Windows user has a separate installation and data. To move from a source copy, close Wattly and copy the contents of its `data` folder
 to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [modules](#modules).
 
+### Without installation (ZIP)
+
+If the Setup is blocked on a PC, the [same page](https://github.com/dennidalpos/wattly/releases/latest) has `Wattly-<version>-browser.zip`: the same Wattly, without the installer and its window, to use in the browser.
+The only program in it is `node.exe`, signed by the OpenJS Foundation; some libraries are not signed. It may meet fewer blocks, but it has not been tried with every antivirus.
+
+1. Extract the whole ZIP into a folder that can stay there, for example in *Documents*, and open **Avvia Wattly** (start). The browser opens at `http://localhost:3000`; the minimized black window is Wattly, and closing it stops Wattly for everyone.
+2. **Chiudi Wattly** stops it. **Collegamenti Wattly** creates the *Wattly nel browser* shortcuts on the desktop and in the Start menu and, if you want, the start with Windows; it also removes them.
+3. **To update**: *Chiudi Wattly*, delete the folder, extract the new ZIP in the same place and open *Avvia Wattly*. If you move the folder, create the shortcuts again.
+
+The data are those of the installed version, in `%LOCALAPPDATA%\Wattly\data`: you can move from one to the other without copying them, but only one runs at a time and both must have the same version. Turn on the start with Windows in only one of them.
+
 ### If Windows or an antivirus blocks Wattly
 
+If it is still blocked, try the version [without installation](#without-installation-zip).
+
 **Check the file first.** Download it only from the [releases page](https://github.com/dennidalpos/wattly/releases/latest), then compare the result of
-`Get-FileHash .\Wattly-<version>-Setup.exe` (PowerShell) with the `.sha256` file next to it. If they differ, delete the file and do not open it.
+`Get-FileHash .\Wattly-<version>-Setup.exe` (PowerShell; for the ZIP, its name) with the `.sha256` file next to it. If they differ, delete the file and do not open it.
 For another PC copy that same file, even on a USB stick: a Setup built again is a new file that Windows and antivirus programs have never seen.
 
 | Notice | What to do |
@@ -443,7 +456,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `npm run schermate`: retakes the README screenshots on the same made-up data, in QHD (2560×1440) with each page fully in view.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form with the header saved in the app. Rarely needed:
   at startup Wattly recognises templates made by an earlier version and rebuilds them by itself.
-- `npm run setup`: builds the Windows installer from the last commit, in `setup/` (not in Git). It needs Inno Setup 6.7; details in [CONTRIBUTING.md](CONTRIBUTING.md).
+- `npm run setup`: builds the Windows installer and the ZIP without installation from the last commit, in `setup/` (not in Git). It needs Inno Setup 6.7; details in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## For developers
 

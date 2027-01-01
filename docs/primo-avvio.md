@@ -9,7 +9,7 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 ## 1. Avviare
 
 1. Installare Wattly o scaricare i sorgenti e aprire `avvia_app.bat`, come spiegato nel [README](../README.it.md#avvio-pc-server-dufficio).
-2. Sullo stesso PC, nella finestra di Wattly (versione installata) o su `http://localhost:3000` nel browser, scegliere la password dell'amministratore (utente `admin`): si entra subito. Dagli altri PC non si può.
+2. Sullo stesso PC, nella finestra di Wattly (versione installata) o su `http://localhost:3000` nel browser (ZIP o sorgenti), scegliere la password dell'amministratore (utente `admin`): si entra subito. Dagli altri PC non si può.
 3. Creare il primo agente, o scegliere *Lavoro da solo*. Il resto si può fare dopo.
 
 ## 2. Amministratore: preparare Wattly

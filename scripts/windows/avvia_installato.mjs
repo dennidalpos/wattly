@@ -1,4 +1,5 @@
-// Avvio della versione installata con Setup.exe senza la finestra di Wattly (desktop/main.mjs): server in una finestra nera e pagina nel browser.
+// Avvio senza la finestra di Wattly (desktop/main.mjs): server in una finestra nera e pagina nel browser. È quello della versione in ZIP
+// (installer/zip, collegamenti.mjs), e funziona anche con il programma installato con Setup.exe.
 // L'installatore usa `--chiudi`, con qualunque dei due avvii Wattly sia acceso.
 // I dati stanno in %LOCALAPPDATA%\Wattly\data, separati dal programma. Da sorgente si usa invece avvia_app.bat, con data/.
 //   node avvia_installato.mjs                  avvia il server in questa finestra (scripts/tieni-acceso.mjs) e apre il browser; se è già acceso, solo il browser

@@ -1,0 +1,29 @@
+WATTLY SENZA INSTALLAZIONE
+==========================
+
+Serve Windows 10 o 11 a 64 bit. Wattly si usa dal browser; tutto il resto, anche Node.js, è in questa cartella.
+
+1. Estrarre tutto lo ZIP dove la cartella può restare, per esempio in Documenti. Non aprire i file da dentro lo ZIP.
+2. Aprire "Avvia Wattly": compare una finestra nera ridotta a icona e si apre il browser su http://localhost:3000.
+   La finestra nera è Wattly: chiudendola si spegne per tutti.
+   La prima volta Windows può chiedere di consentire Node.js sulla rete privata: serve ai PC dei colleghi.
+3. Per spegnere aprire "Chiudi Wattly".
+4. "Collegamenti Wattly" crea, se si vuole, i collegamenti sul desktop e nel menu Start e l'avvio con Windows. Li toglie anche.
+   Se si sposta la cartella, rifarli.
+
+DATI
+I dati stanno in %LOCALAPPDATA%\Wattly\data, gli stessi di Wattly installato con il Setup. Cancellando questa cartella restano al loro posto.
+
+AGGIORNARE
+Aprire "Chiudi Wattly", eliminare questa cartella, estrarre lo ZIP nuovo nello stesso punto e aprire "Avvia Wattly".
+
+ELIMINARE
+Aprire "Chiudi Wattly", poi "Collegamenti Wattly" e scegliere di toglierli, infine eliminare la cartella.
+
+
+WATTLY WITHOUT INSTALLATION
+===========================
+
+Extract the whole ZIP into a folder that can stay there, then open "Avvia Wattly" (start): Wattly opens in the browser. The minimized black
+window is Wattly: closing it stops it for everyone. "Chiudi Wattly" stops it. "Collegamenti Wattly" creates or removes the shortcuts and the start with Windows.
+Your data are in %LOCALAPPDATA%\Wattly\data, shared with the installed version. To update: stop Wattly, delete this folder, extract the new ZIP in the same place.

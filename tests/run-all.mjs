@@ -51,6 +51,7 @@ const steps = [
   { name: 'Primi passi salvati sul server', args: ['tests/first_steps_e2e.mjs'], expect: 'PRIMI PASSI E2E: TUTTO OK' },
   { name: 'Avvio dai sorgenti', args: ['tests/source_start_e2e.mjs'], expect: 'AVVIO SORGENTI E2E: TUTTO OK' },
   { name: 'Avvio e chiusura della versione installata', args: ['tests/installed_start_e2e.mjs'], expect: 'AVVIO INSTALLATO E2E: TUTTO OK' },
+  { name: 'Versione in ZIP: collegamenti e avvii', args: ['tests/zip_links_e2e.mjs'], expect: 'COLLEGAMENTI ZIP E2E: TUTTO OK' },
   { name: 'Riavvio visto dalla pagina', args: ['tests/restart_page_e2e.mjs'], expect: 'PAGINA RIAVVIO E2E: TUTTO OK' },
   { name: 'Ripristino da una copia', args: ['tests/restore_e2e.mjs'], expect: 'RIPRISTINO E2E: TUTTO OK' },
   { name: 'Ripristino chiesto dalla pagina: interfaccia', args: ['tests/restore_page_e2e.mjs'], expect: 'PAGINA RIPRISTINO E2E: TUTTO OK' },
