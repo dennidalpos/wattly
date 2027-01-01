@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -5,6 +6,18 @@ import react from '@vitejs/plugin-react';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const readJson = (p: string) => JSON.parse(fs.readFileSync(p, 'utf8'));
+
+/** Numero di build (commit raggiunti da HEAD) e commit breve: vuoti se la cartella non è un checkout git. */
+function buildInfo() {
+  try {
+    const cwd = here('..');
+    const git = (args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    return { build: git(['rev-list', '--count', 'HEAD']), commit: git(['rev-parse', '--short', 'HEAD']) };
+  } catch {
+    return { build: '', commit: '' };
+  }
+}
+const BUILD = buildInfo();
 
 /**
  * Librerie usate da interfaccia e server, per Impostazioni → Informazioni e crediti: versione installata
@@ -41,6 +54,8 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __WATTLY_VERSION__: JSON.stringify(readJson(here('../package.json')).version),
+    __WATTLY_BUILD__: JSON.stringify(BUILD.build),
+    __WATTLY_COMMIT__: JSON.stringify(BUILD.commit),
     __WATTLY_CREDITS__: JSON.stringify(credits())
   },
   resolve: {

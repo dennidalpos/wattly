@@ -93,7 +93,7 @@ export function CreditsPage() {
           <CardHeader level={3} title="Wattly" />
           <div className="p-4 text-xs space-y-1.5">
             <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, forniture, pratiche, scadenze, provvigioni, moduli.')}</p>
-            <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
+            <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong>{__WATTLY_BUILD__ && <span className="text-muted font-mono">{tr(' · build {{n}} · {{commit}}', { n: __WATTLY_BUILD__, commit: __WATTLY_COMMIT__ })}</span>}</p>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
             <div className="pt-1"><RestartButton /></div>
           </div>
