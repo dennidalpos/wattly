@@ -11,8 +11,11 @@ import { toPriceType } from '../contracts/price-type.js';
 import { getComuniList } from '../../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../../shared/src/validators.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
+import { toNumber } from '../../../../shared/src/amount.js';
 import { portalGroup, withoutUnpaid, withoutWaiting } from '../../../../shared/src/portal-rows.js';
 import type { ExportSheet } from '../system/table-export.js';
+
+export { toAmount } from '../../../../shared/src/amount.js';
 
 interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
@@ -305,24 +308,10 @@ export function toIsoDate(v: string): string | null {
   return null;
 }
 
-/** Numero con i decimali all'italiana o con il punto: "2.700", "2.700,5", "2700,5", "2700.5", "-45,50". null se non è un numero. */
-function toNumber(v: string): number | null {
-  let s = v;
-  if (/,\d{3}\.\d+$/.test(s)) s = s.replace(/,/g, '');
-  else if (s.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
-  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
-}
-
 /** Consumo, anche con l'unità ("2.700 kWh/anno"). null se non è un numero maggiore di zero. */
 export function toConsumption(v: string): number | null {
   const n = toNumber(v.replace(/\s|kwh|smc|mc|m3|\/?ann[oi]|annui/gi, ''));
   return n !== null && n > 0 ? n : null;
-}
-
-/** Importo al centesimo, anche con il simbolo dell'euro e negativo (storni). null se non si legge o se è un altro numero (telefono, codice). */
-export function toAmount(v: string): number | null {
-  const n = toNumber(v.replace(/\s|€|eur(o|\b)/gi, ''));
-  return n === null || Math.abs(n) >= 1e9 ? null : Math.round(n * 100) / 100;
 }
 
 /** Province il cui nome non è anche quello di un comune. */

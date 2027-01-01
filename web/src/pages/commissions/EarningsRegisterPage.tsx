@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Paperclip, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { api, baseHeaders, can } from '../../api/client';
+import { toAmount } from '@shared/amount';
+import { api, apiDownloadBlob, can } from '../../api/client';
 import { HubHeader } from '../../components/layout/TabHub';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { SourceLink } from '../../components/records/SourceLink';
 import { FilePreview } from '../../components/files/FilePreview';
 import {
@@ -23,6 +25,8 @@ import {
   StatRow,
   Textarea,
   useDataTable,
+  useFormSnapshot,
+  usePanelClose,
   useToast,
   type DataColumn
 } from '../../components/ui';
@@ -241,9 +245,9 @@ function numText(v: number | null | undefined): string {
   return String(Math.round(v * 100) / 100);
 }
 
+/** Solo per il netto proposto mentre si scrive: un importo che non si legge lo rifiuta il server, che riceve il testo com'è. */
 function parseNum(s: string): number {
-  const n = Number(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
+  return toAmount(s) ?? 0;
 }
 
 function calcNet(d: EntryDraft): string {
@@ -553,6 +557,7 @@ function MissingChecklistSection({ items }: { items: MissingItem[] }) {
 export function EarningsRegisterPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const canManageUsers = can(user, 'users.manage');
   const [year, setYear] = useState<number>(() => new Date().getFullYear());
   const [selectedUserId, setSelectedUserId] = useState<string>('');
@@ -570,6 +575,24 @@ export function EarningsRegisterPage() {
   const [stmtOpen, setStmtOpen] = useState(false);
   const [stmtDraft, setStmtDraft] = useState<StatementDraft>({ mandateId: '', quarter: '1', statementAmount: '', statementDate: '', paymentDueDate: '', notes: '' });
   const [stmtError, setStmtError] = useState('');
+
+  // L'allegato si salva da solo appena caricato: non è una modifica da salvare
+  const entrySnap = useFormSnapshot('earnings-entry', { ...draft, attachmentName: null }, { enabled: panelOpen });
+  const stmtSnap = useFormSnapshot('earnings-statement', stmtDraft, { enabled: stmtOpen });
+  const closeEntry = usePanelClose(entrySnap.dirty, () => setPanelOpen(false));
+  const closeStatement = usePanelClose(stmtSnap.dirty, () => setStmtOpen(false));
+  const openEntry = (d: EntryDraft) => {
+    setDraft(d);
+    entrySnap.markSaved({ ...d, attachmentName: null });
+    setFormError('');
+    setPanelOpen(true);
+  };
+  const openStatement = (d: StatementDraft) => {
+    setStmtDraft(d);
+    stmtSnap.markSaved(d);
+    setStmtError('');
+    setStmtOpen(true);
+  };
 
   const query = useMemo(() => {
     const params = new URLSearchParams({ year: String(year) });
@@ -593,33 +616,21 @@ export function EarningsRegisterPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const openNew = () => {
-    setDraft(emptyDraft());
-    setFormError('');
-    setPanelOpen(true);
-  };
+  const openNew = () => openEntry(emptyDraft());
+  const openEdit = (e: EarningsEntry) => openEntry(draftFromEntry(e));
+  const openFromProposal = (p: EarningsProposal) => openEntry(draftFromProposal(p));
 
-  const openEdit = useCallback((e: EarningsEntry) => {
-    setDraft(draftFromEntry(e));
-    setFormError('');
-    setPanelOpen(true);
-  }, []);
-
-  const openFromProposal = (p: EarningsProposal) => {
-    setDraft(draftFromProposal(p));
-    setFormError('');
-    setPanelOpen(true);
-  };
-
-  const handleDeleteEntry = useCallback(async (id: number) => {
+  const handleDeleteEntry = async (e: EarningsEntry) => {
+    const what = [e.principalName, e.docNumber, fmtEuro(e.netAmount)].filter(Boolean).join(' · ');
+    if (!(await confirm({ title: tr('Eliminare questo compenso?'), message: e.attachmentName ? tr('{{what}}\nViene eliminato anche il suo allegato.', { what }) : what, confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
-      await api(`/api/earnings/${id}`, { method: 'DELETE' });
+      await api(`/api/earnings/${e.id}`, { method: 'DELETE' });
       toast.success(tr('Voce eliminata'));
       await load();
     } catch (err) {
       toast.error((err as Error).message);
     }
-  }, [load, toast]);
+  };
 
   const handleSaveEntry = async () => {
     setSaving(true);
@@ -634,13 +645,13 @@ export function EarningsRegisterPage() {
         docDate: draft.docDate || null,
         periodFrom: draft.periodFrom || null,
         periodTo: draft.periodTo || null,
-        taxableAmount: parseNum(draft.taxableAmount),
-        vatAmount: parseNum(draft.vatAmount),
-        withholdingAmount: parseNum(draft.withholdingAmount),
-        enasarcoAmount: parseNum(draft.enasarcoAmount),
-        otherDeductions: parseNum(draft.otherDeductions),
-        reversalsAmount: parseNum(draft.reversalsAmount),
-        netAmount: parseNum(draft.netAmount),
+        taxableAmount: draft.taxableAmount,
+        vatAmount: draft.vatAmount,
+        withholdingAmount: draft.withholdingAmount,
+        enasarcoAmount: draft.enasarcoAmount,
+        otherDeductions: draft.otherDeductions,
+        reversalsAmount: draft.reversalsAmount,
+        netAmount: draft.netAmount,
         collectionDate: draft.collectionDate || null,
         status: draft.status,
         sourceKey: draft.sourceKey || null,
@@ -667,14 +678,8 @@ export function EarningsRegisterPage() {
     const fd = new FormData();
     fd.append('file', file);
     try {
-      const res = await fetch(`/api/earnings/${draft.id}/attachment`, {
-        method: 'POST',
-        body: fd,
-        credentials: 'same-origin'
-      });
-      const body = await res.json().catch(() => ({})) as { error?: string; attachment?: { name: string } };
-      if (!res.ok) throw new Error(body.error || tr('Errore nel caricamento dell\'allegato'));
-      setDraft((d) => ({ ...d, attachmentName: body.attachment?.name || file.name }));
+      const { attachment } = await api<{ attachment: { name: string } }>(`/api/earnings/${draft.id}/attachment`, { method: 'POST', body: fd });
+      setDraft((d) => ({ ...d, attachmentName: attachment.name }));
       toast.success(tr('Allegato caricato'));
       await load();
     } catch (err) {
@@ -684,6 +689,7 @@ export function EarningsRegisterPage() {
 
   const handleRemoveAttachment = async () => {
     if (!draft.id) return;
+    if (!(await confirm({ title: tr('Eliminare l\'allegato?'), message: draft.attachmentName || '', confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/earnings/${draft.id}/attachment`, { method: 'DELETE' });
       setDraft((d) => ({ ...d, attachmentName: null }));
@@ -696,25 +702,14 @@ export function EarningsRegisterPage() {
 
   const handleExportXlsx = async () => {
     try {
-      const res = await fetch(`/api/earnings/export/xlsx?${query}`, { credentials: 'same-origin', headers: baseHeaders(true) });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { error?: string };
-        throw new Error(body.error || tr('Errore nell\'esportazione Excel'));
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `compensi_${year}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await apiDownloadBlob(`/api/earnings/export/xlsx?${query}`, {}, `compensi_${year}.xlsx`);
     } catch (err) {
       toast.error((err as Error).message);
     }
   };
 
   const openEditStatement = (row: StatementRow) => {
-    setStmtDraft({
+    openStatement({
       id: row.statement?.id,
       mandateId: String(row.mandateId),
       quarter: String(row.quarter),
@@ -723,15 +718,11 @@ export function EarningsRegisterPage() {
       paymentDueDate: row.statement?.paymentDueDate || row.paymentDueDefault,
       notes: row.statement?.notes || ''
     });
-    setStmtError('');
-    setStmtOpen(true);
   };
 
   const openNewStatement = () => {
     const firstMandate = statements?.mandates[0]?.id ? String(statements.mandates[0].id) : '';
-    setStmtDraft({ mandateId: firstMandate, quarter: '1', statementAmount: '', statementDate: '', paymentDueDate: '', notes: '' });
-    setStmtError('');
-    setStmtOpen(true);
+    openStatement({ mandateId: firstMandate, quarter: '1', statementAmount: '', statementDate: '', paymentDueDate: '', notes: '' });
   };
 
   const handleSaveStatement = async () => {
@@ -745,7 +736,7 @@ export function EarningsRegisterPage() {
           mandateId: Number(stmtDraft.mandateId),
           year,
           quarter: Number(stmtDraft.quarter),
-          statementAmount: parseNum(stmtDraft.statementAmount),
+          statementAmount: stmtDraft.statementAmount,
           statementDate: stmtDraft.statementDate || null,
           paymentDueDate: stmtDraft.paymentDueDate || null,
           notes: stmtDraft.notes.trim() || null
@@ -762,6 +753,7 @@ export function EarningsRegisterPage() {
   };
 
   const handleDeleteStatement = async (id: number) => {
+    if (!(await confirm({ title: tr('Eliminare questo estratto conto?'), message: tr('L\'importo scritto si perde. Le pratiche e i compensi restano.'), confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/earnings/statements/${id}`, { method: 'DELETE' });
       toast.success(tr('Estratto conto eliminato'));
@@ -957,7 +949,7 @@ export function EarningsRegisterPage() {
               <IconButton label={tr('Modifica')} onClick={() => openEdit(e)}>
                 <Pencil className="w-3.5 h-3.5" />
               </IconButton>
-              <IconButton label={tr('Elimina')} onClick={() => void handleDeleteEntry(e.id)}>
+              <IconButton label={tr('Elimina')} onClick={() => void handleDeleteEntry(e)}>
                 <Trash2 className="w-3.5 h-3.5 text-rose-700" />
               </IconButton>
             </div>
@@ -992,10 +984,10 @@ export function EarningsRegisterPage() {
       <SidePanel
         open={panelOpen}
         title={draft.id ? tr('Modifica compenso') : tr('Nuovo compenso')}
-        onClose={() => setPanelOpen(false)}
+        onClose={closeEntry}
         footer={
           <>
-            <Button onClick={() => setPanelOpen(false)}>{tr('Annulla')}</Button>
+            <Button onClick={closeEntry}>{tr('Annulla')}</Button>
             <Button variant="primary" disabled={saving} onClick={() => void handleSaveEntry()}>
               {saving ? tr('Salvataggio…') : tr('Salva')}
             </Button>
@@ -1128,10 +1120,10 @@ export function EarningsRegisterPage() {
       <SidePanel
         open={stmtOpen}
         title={tr('Estratto conto trimestrale')}
-        onClose={() => setStmtOpen(false)}
+        onClose={closeStatement}
         footer={
           <>
-            <Button onClick={() => setStmtOpen(false)}>{tr('Annulla')}</Button>
+            <Button onClick={closeStatement}>{tr('Annulla')}</Button>
             <Button variant="primary" disabled={saving} onClick={() => void handleSaveStatement()}>
               {saving ? tr('Salvataggio…') : tr('Salva')}
             </Button>

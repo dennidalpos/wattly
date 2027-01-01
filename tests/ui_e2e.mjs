@@ -536,6 +536,60 @@ try {
       check(p.errors.length === 0, 'moduli: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Registro compensi', async () => {
+      const entry = async () => (await A.call('GET', '/api/earnings?year=2026')).body.entries.find((e) => e.principalName === 'MANDANTE DI PROVA');
+      const closed = (what) => p.until("!document.querySelector('dialog[open]')", what);
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      await p.goto(`${srv.base}/provvigioni/compensi`);
+      await p.click('button', 'Nuovo compenso');
+      await p.fill('Mandante / Preponente', 'MANDANTE DI PROVA');
+      await p.eval("(() => { const e = __t.field('Data incasso'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2026-05-10'); e.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      await p.fill('Imponibile (€)', 'mille');
+      await p.click('button', 'Salva');
+      await p.see('Importo non valido: mille');
+      check(!(await entry()), 'compenso con un importo illeggibile: non si salva');
+      await p.fill('Imponibile (€)', '1.250,50');
+      await p.fill('IVA (€)', '1.000');
+      check(await p.eval("__t.field('Netto (€)').value === '2250.5'"), 'compenso: il netto proposto legge le migliaia', await p.eval("__t.field('Netto (€)').value"));
+      await p.click('button', 'Salva');
+      await closed('compenso salvato');
+      const made = await entry();
+      check(made?.taxableAmount === 1250.5 && made.vatAmount === 1000 && made.netAmount === 2250.5, 'compenso: importi salvati come scritti', JSON.stringify(made));
+
+      await p.goto(`${srv.base}/provvigioni/compensi`);
+      await p.choose('Anno fiscale', '2026');
+      await p.see('MANDANTE DI PROVA');
+      await p.click('css', 'button[aria-label="Modifica"]');
+      // L'allegato dice con quali dati è stata aperta la pagina, come ogni altro salvataggio, e da solo non è una modifica da salvare
+      await p.eval("(() => { const real = window.fetch; window.fetch = (u, o) => { if (String(u).includes('/attachment')) window.__sent = new Headers(o.headers).get('X-Wattly-Data') ?? 'manca'; return real(u, o); }; })()");
+      const file = path.join(DATA, 'allegato_compenso.pdf');
+      fs.writeFileSync(file, '%PDF-1.4 prova');
+      await p.upload('dialog[open] input[type=file]', [file]);
+      await p.see('Allegato caricato');
+      check(await p.eval("window.__sent === '0'"), 'allegato del compenso: dice con quali dati è stata aperta la pagina', await p.eval('window.__sent'));
+      await p.press('Escape');
+      await closed('pannello chiuso senza domande');
+      await p.click('css', 'button[aria-label="Modifica"]');
+      await p.fill('Note', 'Da non salvare');
+      await p.press('Escape');
+      await p.see('Chiudendo il pannello le modifiche vanno perse.');
+      await p.click('button', 'Chiudi senza salvare');
+      await closed('pannello modificato chiuso');
+
+      await p.click('css', 'button[aria-label="Elimina"]');
+      await p.see('Eliminare questo compenso?');
+      await p.press('Escape');
+      await closed('eliminazione annullata');
+      check(Boolean(await entry()), 'compenso: senza conferma non si elimina');
+      await p.click('css', 'button[aria-label="Elimina"]');
+      await p.see('Eliminare questo compenso?');
+      await p.click('css', 'dialog[role=alertdialog] button:last-of-type');
+      await p.see('Voce eliminata');
+      check(!(await entry()), 'compenso: eliminato dopo la conferma');
+      check(p.errors.length === 0, 'registro compensi: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Ricerca e contatori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);

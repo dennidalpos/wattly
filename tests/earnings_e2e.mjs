@@ -113,6 +113,16 @@ try {
   const updated = await anna.call('PUT', `/api/earnings/${entryId}`, { notes: 'Nota aggiornata' });
   check(updated.status === 200 && updated.body.entry.notes === 'NOTA AGGIORNATA', 'PUT /api/earnings aggiornato');
 
+  // Importi scritti a mano: all'italiana, mai letti come zero o come decimali
+  const typed = await anna.call('PUT', `/api/earnings/${entryId}`, { otherDeductions: '1.250', reversalsAmount: '1.250,50' });
+  check(typed.status === 200 && typed.body.entry.otherDeductions === 1250 && typed.body.entry.reversalsAmount === 1250.5, 'importi «1.250» e «1.250,50» letti come migliaia', JSON.stringify(typed.body));
+  const wrong = await anna.call('PUT', `/api/earnings/${entryId}`, { taxableAmount: '150 circa' });
+  check(wrong.status === 400 && wrong.body.field === 'taxableAmount', 'importo illeggibile rifiutato', JSON.stringify(wrong.body));
+  const back = await anna.call('PUT', `/api/earnings/${entryId}`, { otherDeductions: '', reversalsAmount: 0 });
+  check(back.body.entry.otherDeductions === 0 && back.body.entry.reversalsAmount === 0 && back.body.entry.taxableAmount === 150.15, 'importo vuoto = zero, gli altri restano', JSON.stringify(back.body));
+  const noAmount = await anna.call('PUT', '/api/earnings/statements', { mandateId, year: 2026, quarter: 2, statementAmount: ' ' });
+  check(noAmount.status === 400 && noAmount.body.field === 'statementAmount', 'estratto conto senza importo rifiutato', JSON.stringify(noAmount.body));
+
   // Uncollected entry excluded from 2026 totals
   const unpaid = await anna.call('POST', '/api/earnings', {
     mandateId,

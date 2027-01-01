@@ -18,6 +18,7 @@ import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { dayOrNull } from '../documents/form-dates.js';
 import { commissionRows } from './commissions.js';
+import { toAmount } from '../../../../shared/src/amount.js';
 
 const EARNINGS_DOC_TYPES = ['FATTURA', 'NOTA_CREDITO', 'RICEVUTA', 'CEDOLINO', 'STORNO', 'ALTRO'] as const;
 export type EarningsDocType = (typeof EARNINGS_DOC_TYPES)[number];
@@ -220,9 +221,10 @@ function monthEnd(year: number, month: number): string {
 }
 
 function parseFiniteAmount(raw: unknown, field: string, fallback = 0): number {
-  if (raw === undefined || raw === null || raw === '') return fallback;
-  const n = typeof raw === 'number' ? raw : Number(String(raw).replace(',', '.'));
-  if (!Number.isFinite(n)) throw new HttpError(400, `Importo non valido: ${String(raw)}`, { field });
+  if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) return fallback;
+  // Il testo arriva come l'ha scritto l'agente: «1.250,50» e «1.250» sono all'italiana
+  const n = typeof raw === 'number' ? raw : toAmount(String(raw));
+  if (n === null || !Number.isFinite(n)) throw new HttpError(400, `Importo non valido: ${String(raw)}`, { field });
   return round2(n);
 }
 
