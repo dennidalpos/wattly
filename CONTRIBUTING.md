@@ -24,7 +24,7 @@ other than 3000.
   matching folder, not next to the folders.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
 - The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
-  and waits for the element it reads, not just for the page address. Look for the record the check has just changed, never for the first of its kind: another group may have created one. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
+  and waits for the element it reads, not just for the page address. Look for the record the check has just changed, never for the first of its kind: another group may have created one. Wait for the result, such as the number of requests made, not for something that passes, such as a progress bar: with made-up services it can be over before the check looks. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
   `SOLO_GRUPPI='GroupA|GroupB'` runs only the named groups while debugging; `UI_SHARD=1/2` / `2/2` with distinct `UI_PORTA` (used by `tests/run-all.mjs` on ports `3430` and `3490`) splits the suite deterministically across isolated databases.
