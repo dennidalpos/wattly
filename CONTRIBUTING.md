@@ -23,7 +23,9 @@ other than 3000.
 - Server services and interface components are grouped by area (`server/src/services/<area>`, `web/src/components/<area>`, listed in the README under *Folders*): put a new file in the
   matching folder, not next to the folders.
 - New interface texts are written in Italian and go through `tr()`.
-- The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
+- A document docked beside a page narrows it without narrowing the window: pages that can have one choose their columns from their own width (`@container`, `@min-[…rem]:`), not from the screen (`md:`, `lg:`). Check them at 1366 px with a document open.
+- The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change
+  (to compare two counters, read the server before and after the page and compare only when the two readings are equal),
   and waits for the element it reads, not just for the page address. Look for the record the check has just changed, never for the first of its kind: another group may have created one. Wait for the result, such as the number of requests made, not for something that passes, such as a progress bar: with made-up services it can be over before the check looks. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
@@ -32,7 +34,7 @@ other than 3000.
 - Do not take screenshots or start other test browsers during `npm run verifica`: its last step counts the temporary folders left behind and would report yours
   (a browser folder still held open is tried again for 15 seconds). Never run the same test twice at once, not even from two copies of the project: its ports are fixed.
   If browser waits time out,
-  run it again with a lower `VERIFICA_PARALLELE`. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
+  run it again with a lower `VERIFICA_PARALLELE`: the default is at most 4, and a higher value can saturate the processor and make waits time out. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
 - `desktop/` is the Windows window of the installed version (Electron). Sources run without it. `tests/desktop_e2e.mjs` needs Electron: extract the official
   `electron-v…-win32-x64.zip` in a folder outside the project and put its path in `WATTLY_ELECTRON`; without it the check is skipped and says so. The Setup includes this window from 1.5.0.
   `PROVA=troubles` (or the name of another part) runs only that part; `WATTLY_DESKTOP_PORT` moves its ports (3500 to 3510) when another program uses them. The parts run together: only the one that tries `Wattly.exe` has it in its program folder, because the closing command waits up to 15 seconds for that file to be free. The GitHub PC is much slower than yours: before you push a change to the window or to how the server closes, run it a few times
@@ -120,6 +122,7 @@ version with made-up data, and, only on a `v*` tag, publishes it with its SHA256
 and their lockfiles (`npm version <version> --no-git-tag-version` in the root, `server` and `web`), write `docs/releases/v<version>.md` and push `main`.
 Start the workflow by hand on that commit as a trial; when it and *Checks* are green, push the `v<version>` tag on the same commit. If a new version adds or
 removes rows of existing tables on purpose, list those tables in `installer/prova_aggiornamento.ps1`.
+The notes file becomes the text of the release as it is: no title and no *draft* line, and *Before you update* starts from the last version **published**, not from the last number used.
 At every public version check again the links and texts in `shared/src/sources.ts`, then update `SOURCES_CHECKED_ON`.
 
 The installer trial scripts (`installer/prova_*.ps1`) are only for the temporary GitHub runners: they install and remove the app and stop the Windows
@@ -134,7 +137,7 @@ Setup published on GitHub.
 Do not start PowerShell with `-EncodedCommand` or `-ExecutionPolicy Bypass` from the app: antivirus programs distrust them. Pass the script as plain text with `-Command`, which the
 execution policy does not block, and its values in environment variables (`server/src/services/system/folder-picker.ts`).
 
-The release also publishes a GitHub attestation of where the installer was built: `gh attestation verify Wattly-<version>-Setup.exe --repo dennidalpos/wattly`. It does not remove
+The release also publishes a GitHub attestation of where the installer was built: `gh attestation verify Wattly-<version>-Setup.exe --repo dennidalpos/wattly`. Run it on the published file after every release. It does not remove
 Windows or antivirus notices.
 
 `installer/prepara_pacchetto.mjs` takes two folders: Node.js for Windows, then Electron for Windows. The Electron version and its SHA256 values are pinned in
