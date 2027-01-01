@@ -402,11 +402,16 @@ try {
     await p.goto(`${srv.base}/pratiche/moduli?modulo=scheda&clientId=${client.id}`);
     const saved = async () => { const x = (await A.call('GET', `/api/clients/${client.id}`)).body.client; return `${x.modalitaContatto} ${x.rinunciaRipensamento}`; };
     const asked = "__t.text().includes('Il modulo e la scheda del cliente scelto non dicono la stessa cosa')";
+    const done = 'PDF scaricato e scheda cliente aggiornata.';
     const generate = async (what) => {
+      await p.until(`!__t.text().includes(${JSON.stringify(done)})`, 'messaggio di prima sparito');
+      // Il messaggio resta 4,5 s: lo si cerca già dal clic, perché `settled` può aspettare più a lungo
+      const seen = p.see(done, 60000);
+      seen.catch(() => undefined);
       await p.click('button', 'Genera e scarica il PDF');
       await p.settled();
       for (let i = 0; i < 3 && await p.eval("!!document.querySelector('dialog[open]')"); i++) { await p.eval("[...document.querySelectorAll('dialog[open] button')].at(-1).click(); true"); await p.settled(); }
-      await p.see('PDF scaricato e scheda cliente aggiornata.', 45000);
+      await seen;
       return `${what} ${await saved()}`;
     };
     const tick = (label) => p.eval(`(() => { const i = [...document.querySelectorAll('main label')].find((l) => l.textContent.trim() === ${JSON.stringify(label)}).querySelector('input[type=checkbox]'); i.click(); return true; })()`);
