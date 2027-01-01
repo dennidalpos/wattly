@@ -87,6 +87,20 @@ test('autoPrefillGenericPdf compila euristica CTE con dati cliente e POD', async
   assert.equal(form.getTextField('pod').getText(), 'IT001E12345678');
 });
 
+test('mergeMediaToSinglePdf: un PDF a cui si tolgono tutte le pagine resta fuori', async () => {
+  const sheet = async (name: string, pages: number) => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < pages; i++) doc.addPage([300, 400]);
+    const absPath = path.join(dir, name);
+    fs.writeFileSync(absPath, await doc.save());
+    return { absPath, mimeType: 'application/pdf', originalName: name };
+  };
+  const [kept, excluded] = [await sheet('tenuto.pdf', 1), await sheet('escluso.pdf', 3)];
+  assert.equal((await mergeMediaToSinglePdf([kept, { ...excluded, pages: [] }])).pageCount, 1);
+  assert.equal((await mergeMediaToSinglePdf([kept, excluded])).pageCount, 4, 'senza elenco: tutte le pagine');
+  await assert.rejects(mergeMediaToSinglePdf([{ ...excluded, pages: [] }]), /Nessuna pagina selezionata/);
+});
+
 test('mergeMediaToSinglePdf unisce PDF + PNG riordinando e rimuovendo pagine', async () => {
   const tmpPdfA = path.join(dir, 'a.pdf');
   const tmpPdfB = path.join(dir, 'b.pdf');

@@ -348,7 +348,8 @@ export async function mergeMediaToSinglePdf(
       const srcBytes = fs.readFileSync(item.absPath);
       const src = await loadForChange(srcBytes, item.originalName);
       const total = src.getPageCount();
-      const wanted = Array.isArray(item.pages) && item.pages.length > 0
+      // Elenco vuoto: pagine tolte tutte, il file resta fuori. Solo senza elenco si prende intero
+      const wanted = Array.isArray(item.pages)
         ? item.pages.filter((p) => Number.isInteger(p) && p >= 0 && p < total)
         : Array.from({ length: total }, (_, i) => i);
       if (wanted.length === 0) continue;
