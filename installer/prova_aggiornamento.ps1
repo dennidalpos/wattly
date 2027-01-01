@@ -59,11 +59,11 @@ function Add-Record([string]$url, $body, [string]$label) {
   Check ($script:status -eq 201) $label
   $r
 }
-# Un privato e un'azienda con fornitura e pratica: tutto inventato. EE = estero: dalla 1.4.0 una provincia che non esiste non si salva
+# Un privato e un'azienda con fornitura e pratica: tutto inventato, tranne CAP, comune e provincia: una versione pubblicata rifiuta quelli che non esistono
 function Add-TrialData {
   $private = (Add-Record '/api/clients' @{ clientType = 'PRIVATE'; cognome = 'PROVA'; nome = 'AGGIORNAMENTO'; email = 'privato@example.com'; notes = 'Dati inventati' } 'cliente privato inventato creato').client
   $company = (Add-Record '/api/clients' @{ clientType = 'BUSINESS'; ragioneSociale = 'AZIENDA DI PROVA'; emailAmm = 'azienda@example.com' } 'azienda inventata creata').client
-  $supply = (Add-Record '/api/supply-points' @{ clientId = $company.id; commodity = 'LUCE'; via = 'VIA INVENTATA'; civico = '1'; cap = '00000'; comune = 'COMUNE INVENTATO'; provincia = 'EE'; indirizzoUgualePrincipale = $false; consumoAnnuo = '2700' } 'fornitura inventata creata').supplyPoint
+  $supply = (Add-Record '/api/supply-points' @{ clientId = $company.id; commodity = 'LUCE'; via = 'VIA INVENTATA'; civico = '1'; cap = '46100'; comune = 'MANTOVA'; provincia = 'MN'; indirizzoUgualePrincipale = $false; consumoAnnuo = '2700' } 'fornitura inventata creata').supplyPoint
   Add-Record '/api/contracts' @{ clientId = $company.id; supplyPointId = $supply.id; supplierName = 'FORNITORE DI PROVA'; commodity = 'LUCE'; offerName = 'OFFERTA DI PROVA'; signDate = '2026-01-10'; activationDate = '2026-02-01'; durationMonths = 12 } 'pratica inventata creata' | Out-Null
   $private.id, $company.id
 }
