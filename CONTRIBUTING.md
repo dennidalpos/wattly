@@ -128,7 +128,14 @@ what started them.
 
 `npm run setup` builds the installer on your own PC (Windows x64, with Inno Setup 6.7 installed) and leaves it in `setup/`, which is not in the repository. It packages the last
 commit from a temporary clean copy, with the versions and SHA256 values of `release.yml`: Node.js and Electron are downloaded once, into `setup/strumenti`. It installs and tries
-nothing: for a release use the workflow.
+nothing: for a release use the workflow. Use it only for your own trials: each build is a new file, without reputation in Windows and antivirus programs. On other PCs install only the
+Setup published on GitHub.
+
+Do not start PowerShell with `-EncodedCommand` or `-ExecutionPolicy Bypass` from the app: antivirus programs distrust them. Pass the script as plain text with `-Command`, which the
+execution policy does not block, and its values in environment variables (`server/src/services/system/folder-picker.ts`).
+
+The release also publishes a GitHub attestation of where the installer was built: `gh attestation verify Wattly-<version>-Setup.exe --repo dennidalpos/wattly`. It does not remove
+Windows or antivirus notices.
 
 `installer/prepara_pacchetto.mjs` takes two folders: Node.js for Windows, then Electron for Windows. The Electron version and its SHA256 values are pinned in
 both `ci.yml` and `release.yml`: change them together. A new Electron version may also need changes to the file list in `installer/controlla_pacchetto.mjs`

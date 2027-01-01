@@ -57,9 +57,8 @@ open source usate, con versione e licenza; l'amministratore vi trova **Riavvia W
 
 1. Scaricare `Wattly-<versione>-Setup.exe` dall'[ultima versione pubblicata](https://github.com/dennidalpos/wattly/releases/latest) ed eseguirlo.
    Servono Windows 10 o 11 a 64 bit e nessun diritto di amministratore; tutto ciò che serve, anche Node.js, è incluso.
-2. L'installatore non ha un certificato a pagamento, quindi Windows può mostrare «PC protetto da Windows» con **autore sconosciuto**: scegliere
-   **Ulteriori informazioni → Esegui comunque**. Scaricarlo solo da questa pagina; per controllare il file, confrontare il risultato di
-   `Get-FileHash .\Wattly-<versione>-Setup.exe` (PowerShell) con il file `.sha256` accanto.
+2. L'installatore non è firmato, quindi Windows può mostrare «PC protetto da Windows» con **autore sconosciuto**, e un antivirus può fermarlo:
+   vedere [Se Windows o l'antivirus blocca Wattly](#se-windows-o-lantivirus-blocca-wattly).
 3. Wattly si apre nella [sua finestra](#la-finestra-di-wattly); dai PC dei colleghi si usa il browser, su `http://<IP-DEL-SERVER>:3000`.
    La prima volta Windows chiede di consentire Node.js sulla rete privata: confermare.
 4. Nel menu Start ci sono *Wattly*, *Chiudi Wattly* e *Dati di Wattly*. Per far partire Wattly da solo all'accesso a Windows, spuntare la casella
@@ -70,6 +69,21 @@ che prima chiude Wattly in modo ordinato. Dopo, ricaricare le pagine rimaste ape
 La disinstallazione toglie anche `%LOCALAPPDATA%\Wattly\finestra`: posizione della finestra, accesso e memoria delle pagine viste, come quella di un browser.
 Ogni utente di Windows ha la propria installazione e i propri dati. Per passare da una copia dei sorgenti, chiudere Wattly e copiare il contenuto della sua
 cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli](#moduli).
+
+### Se Windows o l'antivirus blocca Wattly
+
+**Prima di tutto controllare il file.** Scaricarlo solo dalla [pagina delle versioni](https://github.com/dennidalpos/wattly/releases/latest), poi confrontare il risultato di
+`Get-FileHash .\Wattly-<versione>-Setup.exe` (PowerShell) con il file `.sha256` accanto. Se non coincidono, eliminarlo e non aprirlo.
+Per un altro PC copiare quello stesso file, anche con una chiavetta: un Setup ricompilato è un file nuovo, che Windows e gli antivirus non hanno mai visto.
+
+| Avviso | Che cosa fare |
+|---|---|
+| **PC protetto da Windows** (SmartScreen) | *Ulteriori informazioni → Esegui comunque* |
+| **Controllo intelligente delle app** (Smart App Control) ha bloccato l'app | Non si può fare un'eccezione per una sola app: usare un altro PC come server. Da questo si lavora con il browser, senza installare nulla |
+| **Microsoft Defender** mette il file in quarantena | *Sicurezza di Windows → Protezione da virus e minacce → Cronologia protezione*: ripristinare il file solo se lo SHA256 coincide |
+| **Avast, Bitdefender** o un altro antivirus | Ripristinare il file dalla quarantena e aggiungere un'eccezione solo per il Setup e per `%LOCALAPPDATA%\Programs\Wattly` |
+
+Fare un'eccezione solo se lo SHA256 coincide, e mai per tutto il disco o la cartella utente. **Non spegnere l'antivirus.**
 
 ### La finestra di Wattly
 

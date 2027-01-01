@@ -71,9 +71,8 @@ versions and licenses.
 
 1. Download `Wattly-<version>-Setup.exe` from the [latest release](https://github.com/dennidalpos/wattly/releases/latest) and run it. It needs
    64-bit Windows 10 or 11 and no administrator rights; everything it needs, Node.js too, is included.
-2. The installer has no paid certificate, so Windows may show "Windows protected your PC" with an **unknown publisher**: choose
-   **More info → Run anyway**. Download it only from this page; to check the file, compare the result of
-   `Get-FileHash .\Wattly-<version>-Setup.exe` (PowerShell) with the `.sha256` file next to it.
+2. The installer is not signed, so Windows may show "Windows protected your PC" with an **unknown publisher**, and an antivirus may stop it:
+   see [If Windows or an antivirus blocks Wattly](#if-windows-or-an-antivirus-blocks-wattly).
 3. Wattly opens in [its own window](#the-wattly-window); from other PCs use a browser at `http://<SERVER-IP>:3000`.
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
 4. The Start menu has *Wattly*, *Close Wattly* and *Wattly data*. To start Wattly by itself when you
@@ -84,6 +83,21 @@ it closes Wattly properly first. Afterwards, reload the pages left open in the b
 Uninstalling also removes `%LOCALAPPDATA%\Wattly\finestra`: the window's position, sign-in and cache of the pages seen, like a browser's.
 Each Windows user has a separate installation and data. To move from a source copy, close Wattly and copy the contents of its `data` folder
 to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [modules](#modules).
+
+### If Windows or an antivirus blocks Wattly
+
+**Check the file first.** Download it only from the [releases page](https://github.com/dennidalpos/wattly/releases/latest), then compare the result of
+`Get-FileHash .\Wattly-<version>-Setup.exe` (PowerShell) with the `.sha256` file next to it. If they differ, delete the file and do not open it.
+For another PC copy that same file, even on a USB stick: a Setup built again is a new file that Windows and antivirus programs have never seen.
+
+| Notice | What to do |
+|---|---|
+| **Windows protected your PC** (SmartScreen) | *More info → Run anyway* |
+| **Smart App Control** blocked the app | It allows no exception for a single app: use another PC as the server. From this one work in the browser, with nothing to install |
+| **Microsoft Defender** quarantines the file | *Windows Security → Virus & threat protection → Protection history*: restore the file only if the SHA256 matches |
+| **Avast, Bitdefender** or another antivirus | Restore the file from quarantine and add an exception only for the Setup and for `%LOCALAPPDATA%\Programs\Wattly` |
+
+Add an exception only if the SHA256 matches, and never for the whole disk or user folder. **Do not turn the antivirus off.**
 
 ### The Wattly window
 

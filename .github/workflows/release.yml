@@ -193,6 +193,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,6 +203,10 @@ jobs:
         with:
           name: installer
           path: dist-installer
+      - name: Where the installer was built (gh attestation verify)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist-installer/*.exe
       - name: Public release with the installer and its SHA256
         env:
           GH_TOKEN: ${{ github.token }}
