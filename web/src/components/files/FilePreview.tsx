@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Camera,
@@ -248,6 +248,14 @@ export function FilePreview({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onPrev, onNext, isImage, imageReady, docked, onClose]);
+
+  // Affiancata, la pagina si restringe: «Salva» e i campi di destra non restano coperti
+  useLayoutEffect(() => {
+    if (!docked) return;
+    const root = document.documentElement.style;
+    root.setProperty('--dock-w', `calc(${dockWidth}px + 0.5rem)`);
+    return () => { root.removeProperty('--dock-w'); };
+  }, [docked, dockWidth]);
 
   const handle = (edge: 'right' | 'bottom' | 'corner') => ({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {

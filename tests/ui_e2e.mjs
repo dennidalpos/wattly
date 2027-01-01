@@ -881,18 +881,22 @@ try {
       const chips = await p.eval("[...document.querySelectorAll('aside button[title^=\"Copia \"]')].map((b) => b.textContent).filter((t) => /^(POD|IBAN):/.test(t)).sort().join()");
       const copied = await p.eval('window.__copied');
       check(chips === 'IBAN:IT60X0542811101000000123456,POD:IT001E12345678' && copied === 'IT001E12345678', 'Leggi testo: testo mostrato e dati da copiare con un clic', `${chips} | ${copied}`);
-      // Affiancata: sotto si scrive e si salva senza chiudere l'anteprima.
-      // Si salva con Invio: a 1920 px il pulsante «Salva» in fondo alla scheda resta coperto dal pannello affiancato
+      // Affiancata: accanto si scrive e si salva senza chiudere l'anteprima, perché la pagina le lascia il posto
+      const wide = await p.eval("document.querySelector('main').getBoundingClientRect().right");
       await p.click('button', 'Affianca');
       await p.until("!document.querySelector('dialog[open]') && !!document.querySelector('[role=complementary][aria-label^=\"Anteprima affiancata\"]')", 'anteprima affiancata');
       await p.click('field', 'Rilasciato da');
       check(await p.eval("document.activeElement === __t.field('Rilasciato da')"), 'Affianca: il campo sotto si raggiunge con il mouse');
       await p.cmd('Input.insertText', { text: 'comune di prova' });
-      await p.press('Enter');
+      const [record, panel] = await p.eval("['main', '[role=complementary]'].map((s) => document.querySelector(s).getBoundingClientRect()).map((b, i) => Math.round(i ? b.left : b.right))");
+      check(record <= panel, 'Affianca: il riquadro non copre la scheda', `${record} ${panel}`);
+      await p.click('css', 'main form button[type=submit]');
       await p.click('button', 'Salva comunque');
       let written = '';
       for (const end = Date.now() + 10000; Date.now() < end && !written; await new Promise((r) => setTimeout(r, 100))) written = (await A.call('GET', `/api/clients/${id}`)).body.client.docEmessoDa || '';
       check(written.toLowerCase() === 'comune di prova' && await p.eval("!!document.querySelector('[role=complementary] aside textarea')"), 'Affianca: la scheda si salva con l\'anteprima aperta', written);
+      await p.click('button', 'Centra');
+      await p.until(`document.querySelector('main').getBoundingClientRect().right === ${wide}`, 'pagina larga come prima');
       // Telefono: il testo letto sta sotto il documento
       await p.size(390, 780, 1, true);
       await p.goto(`${srv.base}/clienti/${id}`);

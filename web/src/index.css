@@ -130,6 +130,8 @@ html[data-text-case='MINUSCOLO'] .campi-scritti :is(input, textarea):not(.come-s
 :root { --topbar-h: 102px; }
 html { scroll-padding-top: calc(var(--topbar-h, 102px) + 0.5rem); }
 .top-under-bar { top: var(--topbar-h, 102px); }
+/* Anteprima affiancata (FilePreview scrive --dock-w): la pagina le lascia il posto, ma non scende sotto 24rem. */
+.dock-room { padding-right: min(var(--dock-w, 0px), max(0px, 100% - 24rem)); }
 .scroll-mt-bar { scroll-margin-top: calc(var(--topbar-h, 102px) + 1rem); }
 
 /* Mappa: il colore dice il tipo di cliente (come nei moduli), il riempimento la precisione: pieno = civico, chiaro = via, vuoto = comune.

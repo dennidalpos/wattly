@@ -224,7 +224,11 @@ function Moved({ to }: { to: string }) {
 /** Area del contenuto, larga quanto scelto in Preferenze. */
 function MainArea({ children }: { children: React.ReactNode }) {
   const { width } = useUiPrefs();
-  return <main className={`flex-1 p-4 md:px-6 md:py-5 w-full mx-auto ${WIDTH_CLASS[width]}`}>{children}</main>;
+  return (
+    <div className="flex-1 flex flex-col dock-room">
+      <main className={`flex-1 p-4 md:px-6 md:py-5 w-full mx-auto ${WIDTH_CLASS[width]}`}>{children}</main>
+    </div>
+  );
 }
 
 /** Applica tema e aspetto scelti in Preferenze e apre la pagina iniziale scelta, una volta per sessione. Se non c'è più, o non è per questo utente, resta Oggi. */
