@@ -9,7 +9,6 @@ import { after, before, beforeEach, test } from 'node:test';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { PortalSyncJob } from '../src/plugins/types.js';
-import { messageToEnglish } from '../../shared/src/messages-en.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_passaggio_'));
 process.env.APP_DATA_DIR = dir;
@@ -96,7 +95,6 @@ test('portale di chi cede in aggiornamento: 409 con il nome del portale e niente
   const refused = await handOver(true);
   assert.equal(refused.status, 409);
   assert.match(String(refused.body.error), /«Portale Prova» si sta aggiornando per CEDE PROVA: riprova/);
-  assert.match(messageToEnglish(String(refused.body.error)), /^The portal “Portale Prova” is being updated for CEDE PROVA: try again/);
   assert.equal(everything(), untouched);
   running.clear();
   const moved = await handOver(true);

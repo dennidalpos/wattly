@@ -9,7 +9,6 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import { PDFDocument } from 'pdf-lib';
 import { localDay } from '../../shared/src/local-day.js';
-import { messageToEnglish } from '../../shared/src/messages-en.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_superati_'));
 process.env.APP_DATA_DIR = dir;
@@ -149,7 +148,6 @@ test('PDA: superata non si compila e dice perché e che cosa fare; torna da sola
       assert.equal(r.status, superseded ? 409 : 200, `${what}: ${JSON.stringify(r.body).slice(0, 200)}`);
       if (!superseded) continue;
       assert.match(r.body.error, new RegExp(`^PDA «Alfa Prova – ${id}» non disponibile\\. .*torna disponibile`), what);
-      assert.doesNotMatch(messageToEnglish(r.body.error), /fornitore|disponibile/, `${what}: inglese`);
       assert.equal(files(), before, `${what}: nessun allegato`);
     }
   };

@@ -5,7 +5,7 @@
 // Messaggi con il server, sul canale tra processi di Node (`ipc`, server/src/services/system/launcher.ts):
 //   al server    { wattly: 'launcher', restartCode }  chi lo ha avviato sa riaccenderlo: per farlo si esce con questo codice
 //                { wattly: 'close', hurry }           chiusura ordinata; con `hurry` in circa 2 secondi (finestra chiusa con la X)
-//                { wattly: 'restart', english }       riavvio, con gli stessi rifiuti della pagina
+//                { wattly: 'restart' }                riavvio, con gli stessi rifiuti della pagina
 //                { wattly: 'heard' }                  da qui non parte più niente: può lasciare la porta
 //   dal server   { wattly: 'listening', certificate } risponde alle richieste; `certificate` = impronta SHA-256 di quello usato, solo in HTTPS
 //                { wattly: 'closing', restarting }   comincia a chiudersi e tra poco non accetta più richieste; `restarting` se poi va riacceso
@@ -110,7 +110,7 @@ export async function keepServerOn({ entry, data, onListening = () => {}, onClos
 
   /** Un server che sta ripartendo non va fatto ripartire: chiederlo a quello nuovo, che non risponde ancora, lo spegnerebbe. */
   const restart = () => {
-    if (on && !closing) asked ??= new Promise((resolve) => { answer = (refusal) => { asked = null; resolve(refusal); }; tell({ wattly: 'restart', english: !italian }); });
+    if (on && !closing) asked ??= new Promise((resolve) => { answer = (refusal) => { asked = null; resolve(refusal); }; tell({ wattly: 'restart' }); });
     return asked ?? Promise.resolve(null);
   };
 

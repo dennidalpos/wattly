@@ -12,7 +12,6 @@ const ABOUT: Record<string, { what: string; url: string }> = {
   react: { what: tr('Interfaccia a componenti'), url: 'https://react.dev' },
   'react-dom': { what: tr('React per il browser'), url: 'https://react.dev' },
   'react-router-dom': { what: tr('Pagine e indirizzi'), url: 'https://reactrouter.com' },
-  i18next: { what: tr('Traduzioni italiano / inglese'), url: 'https://www.i18next.com' },
   leaflet: { what: tr('Mappa degli indirizzi'), url: 'https://leafletjs.com' },
   'lucide-react': { what: tr('Icone'), url: 'https://lucide.dev' },
   tailwindcss: { what: tr('Stili e colori'), url: 'https://tailwindcss.com' },

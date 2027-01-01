@@ -211,7 +211,7 @@ export async function openBrowser() {
       },
       /** Pagina caricata (oltre la schermata di avvio), risposte arrivate, nessuna riga animata e contenuto fermo, anche se il server è lento. */
       async settled() {
-        await page.until("document.readyState === 'complete' && window.__t && document.querySelector('#root')?.children.length > 0 && !document.querySelector('.animate-pulse') && !/^(Avvio|Starting)…$/.test(document.querySelector('#root').innerText.trim())", 'pagina caricata', 30000);
+        await page.until("document.readyState === 'complete' && window.__t && document.querySelector('#root')?.children.length > 0 && !document.querySelector('.animate-pulse') && !/^Avvio…$/.test(document.querySelector('#root').innerText.trim())", 'pagina caricata', 30000);
         let before = '';
         for (const end = Date.now() + 15000; Date.now() < end;) {
           const now = await page.eval("location.href + document.body.innerHTML.length + !!document.querySelector('.animate-pulse')");
@@ -281,12 +281,10 @@ export async function openBrowser() {
         const { data } = await cmd('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(file, Buffer.from(data, 'base64'));
       },
-      /** Accesso dalla pagina iniziale, nella lingua indicata. */
-      async signIn(base, user, password, lang = 'it') {
+      /** Accesso dalla pagina iniziale. */
+      async signIn(base, user, password) {
         await page.goto(base);
-        await page.eval(`localStorage.setItem('wattly.lang', '${lang}'); localStorage.setItem('wattly.lang.pending', '1')`);
-        await page.reload();
-        await page.fill(lang === 'en' ? 'Username or email' : 'Utente o email', user);
+        await page.fill('Utente o email', user);
         await page.fill('Password', password);
         await page.press('Enter');
         await page.until("!!document.querySelector('.app-sidebar nav')", 'accesso riuscito');

@@ -5,11 +5,9 @@ import { koLink, useMenuCounts } from '../../context/MenuCounts';
 import { usePortal } from '../../context/PortalContext';
 import { AgentViewMenu } from '../../context/AgentViewContext';
 import { ScopeMenu } from '../../context/ScopeContext';
-import { saveLanguage } from '../../context/PreferencesContext';
 import { useSlotHasContent, useTopBar } from '../../context/TopBarContext';
 import { useSupportCapture } from '../support/SupportCaptureContext';
 import { tr } from '../../i18n';
-import { LanguageSelect } from './LanguageSelect';
 import { JobsMenu } from './JobsMenu';
 import { Menu, menuItemClass, useGuardedLink } from '../ui';
 
@@ -123,7 +121,6 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
                 {support.shotCount > 0 && <strong className="tabular-nums">{support.shotCount}</strong>}
               </span>
             </button>
-            <LanguageSelect onPick={saveLanguage} className="px-3 py-1.5 text-slate-700" />
             <button type="button" onClick={onLogout} className={`${menuItemClass} mt-1`}><LogOut className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Esci')}</button>
           </Menu>
         </div>

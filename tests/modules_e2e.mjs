@@ -353,8 +353,6 @@ async function broken() {
     const no = await turn(A, 'troppo-nuovo', true);
     check(no.status === 409 && !find(await modulesOf(A), 'troppo-nuovo').enabled, 'una cartella non valida non si accende', JSON.stringify(no.body.error));
     for (const id of Object.keys(LOADED)) await turn(A, id, true);
-    const english = await A.call('GET', '/api/modules', undefined, { 'X-Wattly-Lang': 'en' });
-    check(find(english.body, 'senza-codice').reason === 'The file index.js is missing', 'motivi anche in inglese');
 
     // Il primo chiude il programma: l'avvio dopo lo lascia spento
     await srv.stop();

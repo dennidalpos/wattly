@@ -1,4 +1,4 @@
-import { lang, tr } from '../i18n';
+import { tr } from '../i18n';
 export interface UserInfo {
   id: number;
   email: string | null;
@@ -121,7 +121,6 @@ let dataAgent = '';
 export function setDataAgent(agent: string): void { dataAgent = agent; }
 /** Intestazioni di ogni richiesta: chi usa `request` da sé le mette tutte, altrimenti salverebbe anche su dati ripristinati nel frattempo. */
 export const baseHeaders = (isFormData = false): Record<string, string> => ({
-  'X-Wattly-Lang': lang,
   ...(dataId ? { 'X-Wattly-Data': dataId } : {}),
   ...(dataScope ? { 'X-Wattly-Scope': dataScope } : {}),
   ...(dataAgent ? { 'X-Wattly-Agent': dataAgent } : {}),

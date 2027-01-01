@@ -294,8 +294,6 @@ export default { portal: { adapter: 'filament-report', testLogin: async () => ({
     await pause(700);
     refused = await A.call('POST', '/api/system/restart');
     check(refused.status === 409 && refused.body.error.includes('importazione'), 'importazione in corso: rifiutato', JSON.stringify(refused.body));
-    const english = await A.call('POST', '/api/system/restart', undefined, { 'X-Wattly-Lang': 'en' });
-    check(english.status === 409 && english.body.error.startsWith('An import'), 'il motivo arriva anche in inglese', JSON.stringify(english.body));
 
     // Da una pagina di un altro programma dello stesso PC: il cookie arriva lo stesso, e il browser dice da dove parte
     const from = async (headers, url = '/api/system/restart') => (await A.call('POST', url, undefined, headers)).status;

@@ -8,7 +8,6 @@ import { after, before, test } from 'node:test';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { localDay } from '../../shared/src/local-day.js';
-import { messageToEnglish } from '../../shared/src/messages-en.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_nascosto_'));
 process.env.APP_DATA_DIR = dir;
@@ -42,12 +41,11 @@ async function off(work: () => Promise<void>): Promise<void> {
   const on = activeModules.splice(0);
   try { await work(); } finally { activeModules.push(...on); }
 }
-/** Rifiutata, con il nome del modulo, dove si accende e un testo inglese. */
+/** Rifiutata, con il nome del modulo, dove si accende. */
 function refused(r: { status: number; body: { error?: string } }, what: string): void {
   assert.equal(r.status, 409, `${what}: ${JSON.stringify(r.body)}`);
   assert.match(r.body.error ?? '', /«Modulo Prova»/, what);
   assert.match(r.body.error ?? '', /Impostazioni → Moduli/, what);
-  assert.notEqual(messageToEnglish(r.body.error!), r.body.error, `${what}: manca l'inglese`);
 }
 
 before(async () => {

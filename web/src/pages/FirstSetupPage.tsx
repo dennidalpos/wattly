@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { KeyRound } from 'lucide-react';
 import { api, ApiError, fieldErrorOf, type FieldError, type UserInfo } from '../api/client';
 import { LoginFrame } from '../components/layout/LoginFrame';
-import { LanguageSelect, pickLangBeforeLogin } from '../components/layout/LanguageSelect';
 import { useAuth } from '../context/AuthContext';
 import { Button, Field, Input, Notice } from '../components/ui';
 import { tr } from '../i18n';
@@ -53,7 +52,6 @@ export function FirstSetupPage({ allowed }: { allowed: boolean }) {
           </Field>
           {err && !err.field && <Notice tone="error">{err.text}</Notice>}
           <Button type="submit" disabled={busy} variant="primary" className="w-full"><KeyRound className="w-3.5 h-3.5" /> {busy ? tr('Salvataggio…') : tr('Salva ed entra')}</Button>
-          <LanguageSelect onPick={pickLangBeforeLogin} className="text-muted" />
         </form>
       ) : (
         <div className="p-6 space-y-4">
@@ -65,7 +63,6 @@ export function FirstSetupPage({ allowed }: { allowed: boolean }) {
           {/* Con HOST su un solo indirizzo il server non risponde a localhost */}
           {window.location.origin !== here && <p className="text-xs text-muted">{tr('Se lì non si apre, usa')} <span className="font-mono text-slate-900 select-all [overflow-wrap:anywhere]">{window.location.origin}</span></p>}
           <Button onClick={() => window.location.reload()} className="w-full">{tr('Ricarica la pagina')}</Button>
-          <LanguageSelect onPick={pickLangBeforeLogin} className="text-muted" />
         </div>
       )}
     </LoginFrame>

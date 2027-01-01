@@ -33,7 +33,6 @@ import { portalRouter } from './routes/portal.js';
 import { settingsRouter } from './routes/settings.js';
 import { preferencesRouter } from './routes/preferences.js';
 import { auditLog, ensureAuditTable, errorHandler, refuseOtherSites, securityHeaders } from './middleware/security.js';
-import { responseLanguage } from './middleware/language.js';
 import { sameData } from './middleware/same-data.js';
 import { auditRouter } from './routes/audit.js';
 import { realignContractOwners } from './services/clients/portfolio.js';
@@ -158,7 +157,6 @@ async function bootstrap() {
   // Interfaccia e API sono servite dallo stesso indirizzo: nessun CORS (le richieste da altri siti non leggono le risposte)
   app.disable('x-powered-by');
   app.use(securityHeaders);
-  app.use(responseLanguage);
   app.use('/api', sameData);
   app.use(cookieParser());
   app.use(express.json({ limit: '10mb' }));

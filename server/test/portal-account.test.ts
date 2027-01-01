@@ -8,7 +8,6 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import { messageToEnglish } from '../../shared/src/messages-en.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_account_'));
 process.env.APP_DATA_DIR = dir;
@@ -63,7 +62,6 @@ test('indirizzo da inserire: accesso e aggiornamento si fermano e dicono dove si
     assert.equal(r.status, 409);
     const { error } = (await r.json()) as { error: string };
     assert.match(error, /da inserire.*Impostazioni → Moduli/);
-    assert.match(messageToEnglish(error), /still has to be entered.*Settings → Modules/);
   }
   assert.equal(tried, 0, 'la password non esce');
   sqlite.exec('DELETE FROM portal_accounts');

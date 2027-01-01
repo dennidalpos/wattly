@@ -374,7 +374,7 @@ async function everyDay() {
   await until('server nuovo', async () => { const h = await w.health(); return h && h.instance !== old; });
   check(await written(app), `riavvio dall'icona: server nuovo in ${seconds(from, Date.now())}, la pagina resta com'è con il testo non salvato`);
 
-  // La pagina che si ricarica da sola (riavvio, ripristino, lingua)
+  // La pagina che si ricarica da sola (riavvio, ripristino)
   await app.page('setTimeout(() => location.reload(), 0); 1');
   q = await app.question('Modifiche non salvate', 'Unsaved changes');
   await app.answer(1);

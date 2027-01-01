@@ -1,6 +1,6 @@
 // Interfaccia provata in un browser vero (Edge o Chrome senza finestra): tutte le pagine si aprono senza errori,
 // moduli salvati con Invio e con un clic, errori sotto il campo, menu, ricerca, filtri, allegati, contrasto dei colori
-// nei tre temi, telefono, inglese, permessi.
+// nei tre temi, telefono, permessi.
 // Serve l'interfaccia compilata (npm run build). Cartella dati temporanea, dati inventati.
 // Uso (dalla cartella del progetto): node tests/ui_e2e.mjs
 import fs from 'node:fs';
@@ -3476,8 +3476,6 @@ try {
         const p = await browser.newPage({ width: 390, height: 780 }), late = await browser.newPage();
         for (const x of [p, late]) {
           await x.goto(fresh.base);
-          await x.eval("localStorage.setItem('wattly.lang', 'it')");
-          await x.reload();
           await x.see('Scegli la password dell\'amministratore');
         }
         check(await p.eval(`${FITS} && __t.field('Nome utente').value === 'admin' && __t.field('Nome utente').readOnly && !__t.button('Accedi')`) && await late.eval(FITS), 'prima password: al posto dell\'accesso, con il nome utente, a 390 e 1280 px');
@@ -4781,18 +4779,18 @@ try {
         })()`);
         check(page.all && page.seen && page.wide <= 1, `riferimenti: voce in vista e testi ufficiali in un'altra scheda a ${w} px`, JSON.stringify(page));
       }
-      // Inglese scelto dal menu utente
+      // La lingua inglese scelta con una versione di prima non conta più: l'interfaccia resta in italiano, senza selettore
+      await p.eval("localStorage.setItem('wattly.lang', 'en')");
+      await p.reload();
       await p.click('button', 'Utente: ASPETTO PROVA');
-      await p.until("!!document.querySelector('.app-topbar select')", 'menu utente aperto');
-      await p.eval("__t.choose(document.querySelector('.app-topbar select'), 'en')");
-      await p.until("document.documentElement.lang === 'en' && !!__t.link('Clients')", 'interfaccia in inglese');
-      check(true, 'lingua cambiata dal menu');
+      await p.see('Esci');
+      check(await p.eval("document.documentElement.lang === 'it' && !!__t.link('Clienti') && !document.querySelector('.app-topbar select')"), 'vecchia scelta dell\'inglese ignorata: italiano e nessun selettore di lingua');
       // Uscita: la pagina di accesso prende il colore principale dell'ultimo utente
       await p.goto(`${srv.base}/impostazioni/profilo#preferenze`);
-      await p.click('button', 'Violet');
+      await p.click('button', 'Viola');
       await p.until("document.documentElement.dataset.accent === 'violet'", 'colore principale viola');
-      await p.click('button', 'User: ASPETTO PROVA');
-      await p.click('button', 'Sign out');
+      await p.click('button', 'Utente: ASPETTO PROVA');
+      await p.click('button', 'Esci');
       await p.until("!!document.querySelector('canvas') && document.documentElement.dataset.theme === 'dark'", 'pagina di accesso dopo l\'uscita');
       check(await p.eval("document.documentElement.dataset.accent === 'violet'"), 'uscita: la pagina di accesso tiene il colore principale scelto');
       check(p.errors.length === 0, 'aspetto: nessun errore JavaScript', p.errors[0]);

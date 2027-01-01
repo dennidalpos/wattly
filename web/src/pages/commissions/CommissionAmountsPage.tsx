@@ -11,7 +11,7 @@ import { AgencyBreakdown } from './AgencyBreakdown';
 import { useCommissions } from './data';
 import { SourceSplit } from './SourceSplit';
 
-/** "2026-11" → "nov 2026", nella lingua scelta. */
+/** "2026-11" → "nov 2026". */
 const fmtMese = (m: string) => {
   const [y, mm] = m.split('-').map(Number);
   return y && mm ? new Date(y, mm - 1, 1).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : m;

@@ -7,9 +7,8 @@ on an office PC and is used over the local network (LAN). Each agent signs in wi
 portfolio. If the installation has a connector for the principal's portal, agents can link their portal account to receive
 contract statuses, commissions, commission plans and up-to-date forms automatically.
 
-The interface and messages are in **Italian and English**. The language follows the browser and can be changed from the
-user menu at the top right or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
-they are meant for the Italian market.
+The app's interface and messages are in **Italian** only, as are the Excel/CSV exports and PDF forms, because they are meant for the
+Italian market. The start window and the installer follow the Windows language (Italian or English).
 
 The agency name and expiry notices are set in **Settings → Company**; the portal of a [module](#modules) and its update times in **Settings → Modules**. Several
 agencies can be managed: the PDAs (supplier contract forms) show the agency name and agent code of the contract's mandate, or of the agent's mandate
@@ -21,17 +20,17 @@ Made-up data.
 
 | Today | Contracts and expiries |
 |---|---|
-| ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
+| ![Today page: expiries, KO contracts and identity documents](docs/images/today-it.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-it.png) |
 | **Clients** | **Next step for each client** |
-| ![Client list with expiries, contacts and the Import and Export all buttons](docs/images/clients-en.png) | ![Client record: tabs showing what is missing, and its contracts](docs/images/client-en.png) |
+| ![Client list with expiries, contacts and the Import and Export all buttons](docs/images/clients-it.png) | ![Client record: tabs showing what is missing, and its contracts](docs/images/client-it.png) |
 | **Commissions** | **Commission plans** |
-| ![Commissions: totals and figures by agency, mandate and supplier](docs/images/commissions-en.png) | ![Plans: agreed amounts by supplier, offer and client type](docs/images/plans-en.png) |
+| ![Commissions: totals and figures by agency, mandate and supplier](docs/images/commissions-it.png) | ![Plans: agreed amounts by supplier, offer and client type](docs/images/plans-it.png) |
 | **Documents and CTE, with the History** | **A supplier, with documents and rules** |
-| ![History: expired CTEs, with the reason they are no longer used](docs/images/offers-en.png) | ![Suppliers: list and page of the chosen supplier, with contacts, documents and rules](docs/images/suppliers-en.png) |
+| ![History: expired CTEs, with the reason they are no longer used](docs/images/offers-it.png) | ![Suppliers: list and page of the chosen supplier, with contacts, documents and rules](docs/images/suppliers-it.png) |
 | **Agencies with their figures** | **The space of one agency** |
-| ![Agencies: overall total and the figures of each agency and of direct suppliers](docs/images/mandates-en.png) | ![An agency's space: figures, details and mandates](docs/images/affiliation-en.png) |
+| ![Agencies: overall total and the figures of each agency and of direct suppliers](docs/images/mandates-it.png) | ![An agency's space: figures, details and mandates](docs/images/affiliation-it.png) |
 | **Preferences** | **On a phone** |
-| ![Preferences: theme, accent color, text size, density, width and sign-in screen](docs/images/preferences-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
+| ![Preferences: theme, accent color, text size, density, width and sign-in screen](docs/images/preferences-it.png) | <img src="docs/images/phone-it.png" alt="Client record on a phone" width="260"> |
 
 ## Preferences and customization
 
@@ -471,9 +470,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Lint**: Oxlint with type-aware rules (`.oxlintrc.json`), plus TypeScript errors for unused code. An intended exception is written on its line with the reason
   (`// eslint-disable-line rule -- why`); a promise left alone on purpose is marked with `void`.
 - **Data loading**: a page that cannot load its data shows `LoadError` with the retry button, never an endless wait or the previous results.
-- **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to
-  `web/src/i18n/en.json`. Server messages stay in Italian in the code and are translated in `shared/src/messages-en.ts`.
-  `server/test/i18n.test.ts` reports interface texts without a translation.
+- **Texts**: interface texts and server messages are written in Italian. In the interface use `tr('…', { name })` (`web/src/i18n`),
+  which fills the `{{name}}` placeholders.
 - **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
   `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. Menu, tabs, titles, search, routes and start page all come from one list, `web/src/lib/site-map.tsx`: add a new page there and to `PAGES` in `tests/helpers.mjs`; `server/test/site-map.test.ts` checks that every link leads to an address in the list. The title is the menu entry and its pages are tabs (`TabHub`), the same on a PC and on a phone. The count and buttons of a page go next to the title with `HubHeader`. Fixed messages are a `Notice`, the filters of a list a `FilterBar`, rare or deleting actions are entries of a `Menu` (`MenuItem`). Box headers have no icons. A text link outside a sentence has `tap-link`: at least 24 px to click without a taller row. Explanations go in

@@ -1,6 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
-import { LanguageSelect } from '../../components/layout/LanguageSelect';
+import { usePreferenceKeys } from '../../context/PreferencesContext';
 import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
@@ -10,7 +9,7 @@ import { useSiteMap } from '../../lib/site-map';
 import { tr } from '../../i18n';
 
 /**
- * Preferenze dell'utente: aspetto (tema, colore, testo, densità, larghezza), elenchi e filtri, lingua.
+ * Preferenze dell'utente: aspetto (tema, colore, testo, densità, larghezza), elenchi e filtri.
  * Valgono solo per chi le sceglie e si salvano subito.
  */
 export function PreferencesPage() {
@@ -110,13 +109,6 @@ export function PreferencesPage() {
               {tr('Ripristina colonne e ordinamenti ({{n}})', { n: layoutCount })}
             </Button>
           </div>
-        </div>
-      </section>
-
-      <section className={cardClass}>
-        <CardHeader level={3} title={tr('Lingua')} info={tr('Cambiarla ricarica la pagina.')} />
-        <div className="p-4">
-          <LanguageSelect onPick={saveLanguage} className="text-slate-800" />
         </div>
       </section>
     </div>

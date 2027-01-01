@@ -309,8 +309,6 @@ try {
   const had = rows();
   sql((db) => db.prepare('DELETE FROM agencies WHERE id = ?').run(north));
   check(same(had, [null, north]) && same(rows(), [null]), 'un abbinamento per affiliazione, eliminato con l\'agenzia', JSON.stringify([had, rows()]));
-  const en = await uno.s.call('POST', '/api/io/import/status/columns', form(csv, { affiliation: 'a:999' }), { 'X-Wattly-Lang': 'en' });
-  check(en.body.error === 'Agency or direct mandate not available: choose one from the list', 'messaggi in inglese', en.body.error);
 
   // Storni: cifra a parte nei tre posti, da modifica a mano, da file e da chi scrive nel database da sé come i moduli
   const { user: third } = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tre', password: 'AgenteProva2027', fullName: 'AGENTE TRE' })).body;

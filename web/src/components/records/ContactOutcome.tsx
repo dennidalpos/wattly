@@ -8,7 +8,7 @@ const LABELS: Record<ContactOutcome, string> = {
   NON_RISPONDE: tr('Non risponde'), DA_RICHIAMARE: tr('Da richiamare'), INTERESSATO: tr('Interessato'), NON_INTERESSATO: tr('Non interessato')
 };
 export const OUTCOMES = CONTACT_OUTCOMES.map((code) => ({ code, label: LABELS[code] }));
-/** Testo dell'esito nella lingua scelta; vuoto se non è stato indicato. */
+/** Testo dell'esito; vuoto se non è stato indicato. */
 export const outcomeLabel = (code?: string | null): string => LABELS[code as ContactOutcome] ?? '';
 
 const TONE: Record<ContactOutcome, string> = {

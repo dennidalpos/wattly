@@ -1,4 +1,4 @@
-// Testi scritti nei sorgenti, per le prove che li leggono senza eseguirli (traduzioni, collegamenti).
+// Testi scritti nei sorgenti, per le prove che li leggono senza eseguirli (collegamenti).
 /** Segno al posto di una parte variabile `${…}` */
 export const HOLE = '\u0000';
 

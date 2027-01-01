@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from './AuthContext';
-import { applyLang, hasPendingLang, isLang, lang, LANG_PREF_KEY, type Lang } from '../i18n';
 
 /**
  * Preferenze personali persistenti (salvate sul server per utente, con copia locale per avvio istantaneo).
@@ -18,14 +17,6 @@ interface PrefsCtx {
 }
 
 const PreferencesContext = createContext<PrefsCtx>({ ready: false, synced: false, get: () => undefined, set: () => {}, remove: () => {}, keys: [] });
-
-/** Salva la lingua tra le preferenze dell'utente, poi la applica (ricarica la pagina). */
-export async function saveLanguage(next: Lang): Promise<void> {
-  try {
-    await api(`/api/preferences/${LANG_PREF_KEY}`, { method: 'PUT', body: JSON.stringify({ value: next }) });
-  } catch { /* offline: la scelta vale comunque in questo browser */ }
-  applyLang(next);
-}
 
 const localKey = (userId: number) => `prefs:u${userId}`;
 
@@ -74,9 +65,6 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     api<{ preferences: Record<string, unknown> }>('/api/preferences')
       .then((r) => {
         if (cancelled) return;
-        const saved = r.preferences[LANG_PREF_KEY];
-        if (hasPendingLang()) void saveLanguage(lang);
-        else if (isLang(saved) && saved !== lang) { applyLang(saved); return; }
         setPrefs(r.preferences);
         setSynced(true);
         writeLocal(userId, r.preferences);

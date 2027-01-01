@@ -11,8 +11,7 @@ import { useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../../lib/affiliations';
 import { EXAMPLE } from '../../lib/examples';
 import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../../components/ui';
-import { messageToEnglish } from '@shared/messages-en';
-import { lang, tr } from '../../i18n';
+import { tr } from '../../i18n';
 
 interface PdaTemplateMeta {
   id: string;
@@ -72,7 +71,7 @@ const PDA_EXAMPLE: Record<string, string> = {
 function readWarnings(res: Response): string[] {
   try {
     const h = res.headers.get('X-Pda-Warnings');
-    return h ? (JSON.parse(decodeURIComponent(h)) as string[]).map((w) => (lang === 'en' ? messageToEnglish(w) : w)) : [];
+    return h ? JSON.parse(decodeURIComponent(h)) as string[] : [];
   } catch {
     return [];
   }

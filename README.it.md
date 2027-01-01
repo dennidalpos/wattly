@@ -7,9 +7,8 @@ essere usato in rete locale (LAN). Ogni agente accede con il proprio utente, ved
 e, se l'installazione ha un connettore per il portale del mandante, vi collega il proprio account per ricevere in
 automatico stato delle pratiche, provvigioni, piani provvigionali e modulistica/CTE aggiornata.
 
-L'interfaccia e i messaggi sono in **italiano e inglese**: la lingua segue il browser e si cambia dal menu utente in alto a destra o
-dalla pagina di accesso; la scelta resta salvata per ogni utente. Export Excel/CSV e moduli PDF restano in italiano,
-perché riguardano il mercato italiano.
+L'interfaccia e i messaggi sono in **italiano**, come gli export Excel/CSV e i moduli PDF, perché riguardano il mercato
+italiano. La finestra di avvio e l'installazione seguono la lingua di Windows (italiano o inglese).
 
 Nome dell'agenzia e soglie di avviso si configurano in **Impostazioni → Azienda**; il portale di un [modulo](#moduli) e i suoi orari di aggiornamento in
 **Impostazioni → Moduli**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
@@ -550,9 +549,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   (`// eslint-disable-line regola -- motivo`); una promessa non attesa di proposito si segna con `void`.
 - **Caricamento dei dati**: se una pagina non riesce a caricarli mostra `LoadError` con «Riprova», mai un'attesa senza fine o i risultati di prima.
   Un elenco che si ricarica mentre si scrive ignora la risposta di una ricerca precedente: `useLatest` (`web/src/lib/useLatest.ts`) o una variabile `stale` nello `useEffect`.
-- **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in
-  `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
-  Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.
+- **Testi**: i testi dell'interfaccia e i messaggi del server si scrivono in italiano. Nell'interfaccia si usa
+  `tr('…', { nome })` (`web/src/i18n`), che riempie i segnaposto `{{nome}}`.
 - **Codici salvati e appunti**: stati, operazioni e mandati si mostrano con `statusLabel`, `operationLabel` e `channelLabel`
   (`web/src/components/records/StatusBadge.tsx`), mai con il codice. Per copiare un testo usare `copyText` (`web/src/lib/clipboard.ts`):
   in `http://` sulla rete locale il browser non offre gli appunti.

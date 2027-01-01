@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Lock, User } from 'lucide-react';
 import { LoginFrame } from '../components/layout/LoginFrame';
 import { LAST_LOGIN_KEY, useAuth } from '../context/AuthContext';
-import { LanguageSelect, pickLangBeforeLogin } from '../components/layout/LanguageSelect';
 import { tr } from '../i18n';
 import { Notice, Button, Input } from '../components/ui';
 
@@ -76,7 +75,6 @@ export function LoginPage() {
         <p className="text-xs text-muted leading-relaxed">
           {tr('Le credenziali le fornisce l\'amministratore.')}
         </p>
-        <LanguageSelect onPick={pickLangBeforeLogin} className="text-muted" />
       </form>
     </LoginFrame>
   );

@@ -14,13 +14,10 @@ import { DistributorSelect } from '../../components/records/DistributorSelect';
 import { ComuneAutocomplete, type ComuneHit } from '../../components/address/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
 import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
-import { messageToEnglish } from '@shared/messages-en';
 import { EXAMPLE } from '../../lib/examples';
 import { useDownload } from '../../components/files/useDownload';
-import { lang, tr } from '../../i18n';
+import { tr } from '../../i18n';
 
-/** Messaggi dei controlli condivisi nella lingua scelta. */
-const msg = (text: string) => (lang === 'en' ? messageToEnglish(text) : text);
 
 interface ParsedMatch {
   id: number;
@@ -599,7 +596,7 @@ export function PdfUniversalPage() {
       {validation.issues.length > 0 && (
         <Notice tone="error" role="status" className="space-y-1" title={validation.issues.length === 1 ? tr('Attenzione: un campo con formato non valido') : tr('Attenzione: {{n}} campi con formato non valido', { n: validation.issues.length })}>
           <ul className="list-disc pl-5 space-y-0.5">
-            {validation.issues.map((iss) => <li key={iss.field}><strong>{msg(iss.label)}:</strong> {msg(iss.message)}</li>)}
+            {validation.issues.map((iss) => <li key={iss.field}><strong>{iss.label}:</strong> {iss.message}</li>)}
           </ul>
         </Notice>
       )}

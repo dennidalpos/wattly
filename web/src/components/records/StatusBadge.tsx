@@ -17,14 +17,14 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
 /** Tutti gli stati di una pratica, nell'ordine in cui avanza. */
 export const CONTRACT_STATUSES = ['BOZZA', 'FIRMATO', 'IN_LAVORAZIONE', 'QUALITY_CALL_OTP', 'ATTIVO', 'DA_FATTURARE', 'PAGATO', 'KO', 'SCADUTO', 'SUPERATO', 'CHIUSO'];
 
-/** Testo dello stato di una pratica nella lingua scelta. */
+/** Testo dello stato di una pratica. */
 export const statusLabel = (status?: string | null): string => STATUS_MAP[(status || '').toUpperCase()]?.label || status || 'N/D';
 
 const OPERATION_MAP: Record<string, string> = {
   SWITCH: tr('Cambio fornitore (switch)'), VOLTURA: tr('Voltura'), SUBENTRO: tr('Subentro'), PRIMA_ATTIVAZIONE: tr('Prima attivazione'), RINNOVO: tr('Rinnovo'),
   STORICO_BOLLETTA: tr('Storico da bolletta')
 };
-/** Testo del tipo di operazione nella lingua scelta; un codice sconosciuto resta com'è. */
+/** Testo del tipo di operazione; un codice sconosciuto resta com'è. */
 export const operationLabel = (code?: string | null): string => OPERATION_MAP[(code || '').toUpperCase()] || code || '—';
 
 /** Tipi di prezzo di un'offerta, nell'ordine in cui si scelgono. */

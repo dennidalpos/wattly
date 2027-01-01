@@ -101,7 +101,7 @@ export function documentsToAsk(client: Row, media: Row[], supplyPoints: Row[], t
   ].filter((x): x is string => Boolean(x));
 }
 
-/** Testo pronto da rileggere e modificare. Sempre in italiano, anche con l'interfaccia in inglese: lo legge il cliente. */
+/** Testo pronto da rileggere e modificare. In italiano: lo legge il cliente. */
 export function clientMessage(kind: MessageKind, d: { client: Row; contracts: Row[]; supplyPoints: Row[]; media: Row[]; agent?: string; org?: string; today: string }): { subject: string; text: string } {
   const { client } = d;
   const raw = client.clientType === 'PRIVATE' && client.nome ? `${client.nome} ${client.cognome || ''}` : (client.clientType !== 'PRIVATE' && String(client.ragioneSociale || '').trim()) || client.displayName;

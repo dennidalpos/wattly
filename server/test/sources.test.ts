@@ -45,11 +45,6 @@ test('ogni chiave usata nell\'interfaccia esiste', () => {
   assert.deepEqual(used.filter((k) => !(k in SOURCES)), []);
 });
 
-test('frasi e argomenti hanno l\'inglese', () => {
-  const en = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n', 'en.json'), 'utf8')) as Record<string, string>;
-  assert.deepEqual([...Object.values(SOURCE_SUBJECTS), ...entries.map(([, s]) => s.rule)].filter((t) => !en[t]), []);
-});
-
 test('tra il vecchio e il nuovo atto vale quello della data', () => {
   const [old, next] = SOURCES['ritenuta-provvigioni'].links;
   assert.deepEqual([textStatus(old, '2026-12-31'), textStatus(next, '2026-12-31')], ['in vigore', 'non ancora in vigore']);

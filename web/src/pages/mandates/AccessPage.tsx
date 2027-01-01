@@ -13,8 +13,7 @@ import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, CollapsibleNotice, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { MandateDataProvider, useMandateData } from './data';
 import { isWebAddress } from '@shared/validators';
-import { messageToEnglish } from '@shared/messages-en';
-import { lang, tr } from '../../i18n';
+import { tr } from '../../i18n';
 
 /** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento, senza nome utente apre le credenziali. */
 function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => void }) {
@@ -199,7 +198,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             {p.account.hasSavedPassword && (
               <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{autoLabel}</Checkbox>
             )}
-            {p.account.lastError && <Notice tone="warning">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</Notice>}
+            {p.account.lastError && <Notice tone="warning">{p.account.lastError}</Notice>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setEditing(true)} disabled={!ready} size="sm">{tr('Cambia credenziali')}</Button>
               <Button onClick={disconnect} variant="dangerOutline" size="sm"><Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}</Button>

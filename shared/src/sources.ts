@@ -21,7 +21,7 @@ export interface Source {
   subject: keyof typeof SOURCE_SUBJECTS;
   /** Etichetta breve e parlante mostrata nei link al posto del generico «Fonte». */
   shortLabel: string;
-  /** Una frase in italiano semplice; l'inglese è in web/src/i18n/en.json. */
+  /** Una frase in italiano semplice. */
   rule: string;
   links: SourceText[];
   /** «da confermare»: il documento non è recente o non basta da solo. */

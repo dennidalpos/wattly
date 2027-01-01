@@ -5,7 +5,6 @@
  * Wattly, quindi non si riavvia (server avviato a mano con `node`, `npm run dev`).
  */
 import crypto from 'node:crypto';
-import { messageToEnglish } from '../../../../shared/src/messages-en.js';
 
 /** Questo processo del server: cambia a ogni avvio e non dice altro. */
 export const INSTANCE = crypto.randomUUID();
@@ -27,13 +26,12 @@ let heard = () => {};
 
 export function listenToLauncher(how: Closing): void {
   closing = how;
-  process.on('message', (m: { wattly?: string; restartCode?: number; hurry?: boolean; english?: boolean } | null) => {
+  process.on('message', (m: { wattly?: string; restartCode?: number; hurry?: boolean } | null) => {
     if (m?.wattly === 'close') { if (m.hurry) how.closeNow(); else how.close(); }
     if (m?.wattly === 'heard') heard();
     if (m?.wattly === 'restart') {
       try { how.refuseRestart(); } catch (e) {
-        const text = (e as Error).message;
-        void tellLauncher({ wattly: 'refused', text: m.english ? messageToEnglish(text) : text });
+        void tellLauncher({ wattly: 'refused', text: (e as Error).message });
         return;
       }
       console.log('[Wattly] Riavvio chiesto dall\'icona accanto all\'orologio');

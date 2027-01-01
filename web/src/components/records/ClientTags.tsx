@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Tag, X } from 'lucide-react';
 import { addTags, formatTags, parseTags, removeTag, tagsError } from '@shared/client-tags';
-import { messageToEnglish } from '@shared/messages-en';
 import { api } from '../../api/client';
-import { lang, tr } from '../../i18n';
+import { tr } from '../../i18n';
 import { Button, Field, Input, useToast } from '../ui';
-
-const said = (message: string) => (lang === 'en' ? messageToEnglish(message) : message);
 
 /** Etichette già usate sui clienti che si vedono. Senza risposta restano solo quelle scritte a mano. */
 function useUsedTags(): [string[], () => void] {
@@ -41,7 +38,7 @@ export function TagInput({ value, onChange }: { value: unknown; onChange: (v: st
     if (next.length === tags.length) { setDraft(''); return; }
     // Ciò che non si può aggiungere resta scritto, da correggere
     const error = tagsError(next);
-    if (error) { toast.error(said(error)); setDraft(text); return; }
+    if (error) { toast.error(error); setDraft(text); return; }
     setDraft('');
     onChange(formatTags(next));
   };
