@@ -920,6 +920,56 @@ try {
       await A.call('DELETE', `/api/clients/${id}`);
     }),
 
+    group('Finestre su portatile e telefono', async () => {
+      const id = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'FINESTRE', nome: 'PROVA' })).body.client.id;
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      // Di ogni campo e pulsante, portato in vista come fa chi scorre: dentro lo schermo, non coperto e largo abbastanza da leggerci
+      const faults = `(() => {
+        const box = [...document.querySelectorAll('dialog[open]')].pop();
+        const bad = [];
+        const say = (e, why) => bad.push((e.getAttribute('aria-label') || e.labels?.[0]?.textContent || e.textContent || e.tagName).trim().slice(0, 40) + ': ' + why);
+        for (const e of [document.documentElement, box, ...box.querySelectorAll('*')]) {
+          if (e.scrollWidth > e.clientWidth + 1 && (e === document.documentElement || /auto|scroll/.test(getComputedStyle(e).overflowX))) say(e, 'scorre di lato di ' + (e.scrollWidth - e.clientWidth) + ' px');
+        }
+        const parts = [...box.querySelectorAll('input, select, textarea, button, a[href], label:has(input[type=file])')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length && !e.closest('.sr-only'));
+        for (const e of parts) {
+          e.scrollIntoView({ block: 'center' });
+          const r = e.getBoundingClientRect();
+          if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) say(e, 'fuori dallo schermo ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+          for (const x of [r.left + 4, r.left + r.width / 2, r.right - 4]) {
+            const top = document.elementFromPoint(x, r.top + r.height / 2);
+            if (top !== e && !e.contains(top) && !top?.contains(e)) { say(e, 'coperto da ' + (top?.textContent || top?.tagName || 'niente').trim().slice(0, 30)); break; }
+          }
+          if (e.matches('input:not([type=checkbox], [type=radio]), select, textarea') && r.width < 120) say(e, 'largo ' + Math.round(r.width) + ' px');
+          if (e.matches('button, label') && e.scrollWidth > e.clientWidth + 1) say(e, 'testo tagliato');
+          // Un'etichetta più alta di quella accanto spinge giù il suo campo: due campi della stessa riga restano allineati
+          const pair = e.closest('.grid')?.querySelectorAll('input, select');
+          if (pair?.length === 2 && pair[0] === e && pair[1].getBoundingClientRect().left > r.right && Math.abs(pair[1].getBoundingClientRect().top - r.top) > 2) say(e, 'non allineato con il campo accanto');
+        }
+        return parts.length < 4 ? ['solo ' + parts.length + ' comandi'] : bad;
+      })()`;
+      const windows = [
+        ['carica documento del cliente', `/clienti/${id}`, 'Carica'],
+        ['carica documento o CTE', '/offerte', 'Carica documento o CTE'],
+        ['registra compenso', '/provvigioni/compensi', 'Nuovo compenso'],
+        ['crea fornitura', `/clienti/${id}/utenze`, 'Aggiungi fornitura']
+      ];
+      for (const [width, height, mobile] of [[1366, 768, false], [390, 780, true]]) {
+        await p.size(width, height, 1, mobile);
+        for (const [what, url, open] of windows) {
+          await p.goto(srv.base + url);
+          await p.click('button', open);
+          await p.until("!!document.querySelector('dialog[open]')", `finestra: ${what}`);
+          await p.settled();
+          const bad = await p.eval(faults);
+          check(bad.length === 0, `${what} a ${width} px: campi e pulsanti interi, raggiungibili, senza scorrere di lato`, bad.join('; '));
+        }
+      }
+      check(p.errors.length === 0, 'finestre su portatile e telefono: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/clients/${id}`);
+    }),
+
     group('Fornitori: rapporto ed elenco ufficiale', async () => {
       const { user } = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'rapporto', password: 'AgenteProva2027', fullName: 'RAPPORTO PROVA', roleId: await roleId(A, 'admin') })).body;
       await session(srv.base, 'UiTest/1.0').login('rapporto', 'AgenteProva2027', PASSWORD);
@@ -4107,6 +4157,23 @@ try {
           })()`);
           check(whole && wide, `PDA a ${width} px: l'affiliazione della pratica si legge per intero`, JSON.stringify([whole, wide]));
         }
+        // Portatile con un documento affiancato (FilePreview scrive --dock-w): i riquadri si dispongono uno sotto l'altro e nei campi si legge ancora
+        await p.size(1366, 768);
+        const inPda = `(() => {
+          const right = document.querySelector('main').getBoundingClientRect().right;
+          const fields = [...document.querySelectorAll('main input:not([type=checkbox], [type=radio]), main select')].filter((e) => e.checkVisibility());
+          const bad = fields.map((e) => {
+            e.scrollIntoView({ block: 'center' });
+            const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.right - 4, r.top + r.height / 2);
+            const why = r.width < 300 ? Math.round(r.width) + ' px' : r.right > right || (top !== e && !e.contains(top) && !top?.contains(e)) ? 'coperto' : '';
+            return why && (e.labels?.[0]?.textContent || e.getAttribute('aria-label')) + ': ' + why;
+          }).filter(Boolean);
+          return fields.length < 20 ? ['solo ' + fields.length + ' campi'] : bad;
+        })()`;
+        await p.eval("document.documentElement.style.setProperty('--dock-w', '628px'); true");
+        const tight = await p.eval(inPda);
+        await p.eval("document.documentElement.style.removeProperty('--dock-w'); true");
+        check(tight.length === 0, 'Compila PDA a 1366 px con un documento affiancato: campi larghi e non coperti', tight.join('; '));
         // Anche questa richiesta dice con quali dati è stata aperta la pagina: dopo un ripristino il cliente può essere un altro
         await p.eval(`(() => { const real = window.fetch; window.fetch = async (url, o) => {
           if (!String(url).includes('/api/pda/fill')) return real(url, o);
