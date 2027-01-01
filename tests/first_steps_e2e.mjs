@@ -82,7 +82,7 @@ try {
   check(f.agentCompleted && open(f.agent) === 'mandato', 'mandato scaduto, da un altro PC: restano completati', JSON.stringify(f.agent));
   check(!(await steps(two)).agentCompleted, 'l\'altro agente ha ancora i suoi');
 
-  // Senza deroga (#341): il passo «I miei dati» resta da fare finché il profilo farebbe rifiutare la prima pratica
+  // Senza deroga (#341): il passo «I miei dati» resta da fare finché mancano i dati d'identità, che farebbero rifiutare la prima pratica
   const third = ok(await A.call('POST', '/api/users', { username: 'agente3', fullName: 'agente3', password: 'Provvisoria1' }), 'agente3').user;
   const three = session(srv.base, 'PrimiPassi/1.0');
   await three.login('agente3', 'Provvisoria1', 'AgenteProva2027');
@@ -94,7 +94,10 @@ try {
   check((await three.call('POST', '/api/contracts', { clientId: own.id, supplierId: supplier.id, supplierName: supplier.name, commodity: 'LUCE' })).status === 403, 'la pratica sarebbe rifiutata');
   ok(await three.call('PATCH', '/api/users/me', { agentFigure: 'PROCACCIATORE' }), 'inquadramento scelto');
   d = await data();
-  check(d.state === 'daFare' && d.missing.join() === 'datiInquadramento', 'mancano i dati della figura scelta', JSON.stringify(d));
+  check(d.state === 'fatto', 'dati d\'identità completi: il passo è fatto anche senza gli altri dati della figura', JSON.stringify(d));
+  ok(await three.call('PATCH', '/api/users/me', { codiceFiscale: '', vatNumber: '12345678903' }), 'solo partita IVA');
+  d = await data();
+  check(d.state === 'daFare' && d.missing.join() === 'datiInquadramento', 'solo partita IVA: il codice fiscale manca ancora', JSON.stringify(d));
   ok(await A.call('PATCH', `/api/users/${third.id}`, { profileUnlocked: true }), 'deroga');
   d = await data();
   check(d.state === 'fatto', 'con la deroga il passo è fatto', JSON.stringify(d));

@@ -1,10 +1,12 @@
 /**
  * Regole operative e avvisi legati al profilo fiscale e al regime dell'agente (#229).
- * - Solo il profilo incompleto (dopo la tolleranza e senza sblocco dell'amministratore) blocca nuove pratiche e PDA.
+ * - Solo i dati d'identità mancanti (dopo la tolleranza e senza sblocco dell'amministratore) bloccano nuove pratiche e PDA.
+ * - Gli altri dati mancanti del profilo danno un avviso.
  * - Gli avvisi di legge (soglie, tesserino, continuità procacciatore, forfettario) non bloccano mai.
  * - Un dipendente o interno non riceve avvisi di legge.
  */
 import {
+  isBlockingProfileField,
   missingProfileFields,
   parseWorkMethods,
   profileFieldLabel,
@@ -28,6 +30,8 @@ export interface AgentWarning {
 export interface AgentStatus {
   complete: boolean;
   missing: Array<{ field: string; label: string }>;
+  /** Quelli di `missing` che bloccano nuove pratiche e PDA, se non c'è tolleranza o deroga. */
+  blocking: Array<{ field: string; label: string }>;
   graceUntil: string | null;
   inGrace: boolean;
   unlocked: boolean;
@@ -157,6 +161,7 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
     return {
       complete: true,
       missing: [],
+      blocking: [],
       graceUntil: null,
       inGrace: false,
       unlocked: false,
@@ -209,18 +214,19 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
 
   const missingKeys = missingProfileFields(profile);
   const missing = missingKeys.map((field) => ({ field, label: profileFieldLabel(field) }));
+  const blocking = missing.filter((m) => isBlockingProfileField(m.field));
   const complete = missing.length === 0;
   const graceUntil = row.profileGraceUntil ? String(row.profileGraceUntil) : null;
   const inGrace = Boolean(graceUntil && today <= graceUntil);
   const unlocked = Boolean(Number(row.profileUnlocked));
   const isEmployee = profile.agentFigure === 'DIPENDENTE';
   const worksOnClients = Boolean(Number(row.ownClients)) || row.role === 'agent';
-  const blockedForNewWork = !complete && !inGrace && !unlocked && worksOnClients;
+  const blockedForNewWork = blocking.length > 0 && !inGrace && !unlocked && worksOnClients;
   const warnings: AgentWarning[] = [];
 
-  if (!complete && inGrace && !unlocked && worksOnClients) {
+  if (blocking.length > 0 && inGrace && !unlocked && worksOnClients) {
     const daysLeft = Math.max(0, daysBetween(today, graceUntil!));
-    const firstField = missing[0]?.field;
+    const firstField = blocking[0].field;
     warnings.push({
       code: 'PROFILE_GRACE',
       severity: 'warning',
@@ -229,6 +235,18 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
         : `Profilo incompleto: restano ${daysLeft} giorni per completarlo prima del blocco di nuove pratiche e PDA.`,
       field: firstField,
       link: profileLinkFor(firstField)
+    });
+  }
+
+  // L'elenco dei dati lo scrive la pagina, da `missing` e `blocking`
+  const other = missing.find((m) => !isBlockingProfileField(m.field));
+  if (other && worksOnClients) {
+    warnings.push({
+      code: 'PROFILE_INCOMPLETE',
+      severity: 'warning',
+      message: 'Profilo da completare. Questi dati non bloccano nuove pratiche e PDA.',
+      field: other.field,
+      link: profileLinkFor(other.field)
     });
   }
 
@@ -356,6 +374,7 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
   return {
     complete,
     missing,
+    blocking,
     graceUntil,
     inGrace,
     unlocked,
@@ -365,15 +384,15 @@ export function evaluateAgentStatus(userId: number, today = localDay()): AgentSt
   };
 }
 
-/** Blocca la creazione di nuove pratiche o PDA se l'agente opera su un proprio cliente con profilo incompleto. */
+/** Blocca la creazione di nuove pratiche o PDA se l'agente opera su un proprio cliente senza i dati d'identità nel profilo. */
 export function assertAgentCanCreateWork(actor: AuthUser, assignedAgentId: number): void {
   if (actor.id !== assignedAgentId) return;
   const status = evaluateAgentStatus(actor.id);
   if (!status.blockedForNewWork) return;
-  const firstField = status.missing[0]?.field ?? 'agentFigure';
+  const firstField = status.blocking[0]?.field ?? 'agentFigure';
   throw new HttpError(403, 'Completa il tuo profilo agente prima di creare nuove pratiche o PDA.', {
     code: 'AGENT_PROFILE_INCOMPLETE',
-    missing: status.missing,
+    missing: status.blocking,
     firstField,
     link: profileLinkFor(firstField)
   });

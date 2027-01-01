@@ -28,7 +28,7 @@ function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean
     FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine} ${RECENT}`);
   const status = evaluateAgentStatus(userId);
   return agentSteps({
-    blockedBy: status.blockedForNewWork ? status.missing.map((m) => m.field) : [],
+    blockedBy: status.blockedForNewWork ? status.blocking.map((m) => m.field) : [],
     // Senza le note, che sono dell'amministratore
     profile: rows('SELECT nome, cognome, ragione_sociale, codice_fiscale, vat_number, cellulare, email FROM users WHERE id = ?', userId)[0] ?? {},
     needsMandate,

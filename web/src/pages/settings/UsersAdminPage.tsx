@@ -165,7 +165,7 @@ function UserPanel({ user, roles, isAdmin, onClose, onSaved }: { user: UserRow |
           </Checkbox>
           {isAdmin && (
             <Checkbox checked={f.profileUnlocked} onChange={(e) => setF({ ...f, profileUnlocked: e.target.checked })} className="items-start sm:col-span-2">
-              {tr('Può creare pratiche anche con profilo incompleto')}
+              {tr('Può creare pratiche anche senza i dati d\'identità nel profilo')}
             </Checkbox>
           )}
         </fieldset>

@@ -48,7 +48,7 @@ At first sign-in the agent chooses a password, then finds these steps.
 
 The agent code can be added later: Wattly reminds you, but the step stays done.
 
-New agents complete their tax profile and way of working in *Settings → Profile* before creating new contracts or PDAs (Wattly checks only the format of the fields and does not replace your accountant). Existing users upgrading from an earlier version get 30 days to complete it; edits to existing contracts and the data collection form stay available, and the Administrator can grant an override.
+New agents fill in role type, first name, last name, tax code and, for companies, the company name in *Settings → Profile* before creating new contracts or PDAs; the rest of the tax profile and the way of working can follow, and a warning lists what is missing (Wattly checks only the format of the fields and does not replace your accountant). Existing users upgrading from an earlier version get 30 days for the blocking details; edits to existing contracts and the data collection form stay available, and the Administrator can grant an override.
 
 ## Addresses
 

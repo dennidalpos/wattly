@@ -90,6 +90,19 @@ try {
   const unlockedCt = await G.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', status: 'BOZZA' });
   check(unlockedCt.status === 201, 'con deroga admin: creazione pratica consentita', unlockedCt.status);
 
+  // Con i dati d'identità si lavora anche senza il resto (#426)
+  const solo = (await A.call('POST', '/api/users', { username: 'identita', password: 'Provvisoria1', nome: 'Mario', cognome: 'Rossi', codiceFiscale: 'RSSMRA80A01F205X', agentFigure: 'AGENTE', roleId: agentRoleId })).body.user;
+  const I = session(srv.base, UA);
+  await I.login('identita', 'Provvisoria1', 'IdentitaRules2028');
+  const stSolo = (await I.call('GET', '/api/users/me/status')).body;
+  check(stSolo.complete === false && stSolo.blocking.length === 0 && stSolo.blockedForNewWork === false && stSolo.missing.some((m) => m.field === 'sciaDate') && stSolo.warnings.some((w) => w.code === 'PROFILE_INCOMPLETE'), 'solo dati d\'identità: non blocca e avvisa', JSON.stringify(stSolo));
+  const soloCl = (await I.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Cliente', nome: 'Due' })).body.client;
+  check((await I.call('POST', '/api/contracts', { clientId: soloCl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE', status: 'BOZZA' })).status === 201, 'solo dati d\'identità: pratica creata');
+  check((await I.call('POST', '/api/pda/fill', { clientId: soloCl.id, templateId: 'inesistente' })).body.code !== 'AGENT_PROFILE_INCOMPLETE', 'solo dati d\'identità: PDA non bloccata dal profilo');
+  await A.call('PATCH', `/api/users/${solo.id}`, { codiceFiscale: '' });
+  const noCf = await I.call('POST', '/api/contracts', { clientId: soloCl.id, supplierName: 'ALFA ENERGIA', commodity: 'LUCE' });
+  check(noCf.status === 403 && noCf.body.missing.map((m) => m.field).join() === 'codiceFiscale' && noCf.body.firstField === 'codiceFiscale', 'senza codice fiscale: bloccata, con il solo dato che manca', JSON.stringify(noCf.body));
+
   // 3. Non-admin (users.manage) non può impostare o modificare profileUnlocked -> 403
   const mgrRole = (await A.call('POST', '/api/roles', { name: 'Gestore deroga', permissions: ['users.manage'] })).body.role;
   await A.call('POST', '/api/users', { username: 'mgr_u', password: 'Provvisoria1', nome: 'Anna', cognome: 'Gestore', roleId: mgrRole.id });

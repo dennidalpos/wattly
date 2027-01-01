@@ -178,6 +178,40 @@ describe('stato blocco profilo e deroga', () => {
   });
 });
 
+describe('dati che bloccano e dati che avvisano (#426)', () => {
+  const identity = { nome: 'Mario', cognome: 'Rossi', codice_fiscale: 'RSSMRA80A01F205X' };
+  const fields = (list: Array<{ field: string }>) => list.map((m) => m.field);
+
+  test('con i soli dati d\'identità si lavora, e un avviso ricorda il resto', () => {
+    for (const figure of ['AGENTE', 'PROCACCIATORE', 'INCARICATO', 'DIPENDENTE']) {
+      const st = evaluateAgentStatus(insertUser(`id_${figure}`, { ...identity, agent_figure: figure }), TODAY);
+      assert.equal(st.complete, false, figure);
+      assert.deepEqual(st.blocking, [], figure);
+      assert.equal(st.blockedForNewWork, false, figure);
+      assert.deepEqual(st.warnings.map((w) => w.code), ['PROFILE_INCOMPLETE'], figure);
+    }
+  });
+
+  test('ogni dato d\'identità mancante blocca; la ragione sociale solo per le società', () => {
+    for (const [col, field] of [['nome', 'nome'], ['cognome', 'cognome'], ['codice_fiscale', 'codiceFiscale']]) {
+      const st = evaluateAgentStatus(insertUser(`no_${col}`, { ...completeCommonFields(), agent_figure: 'DIPENDENTE', [col]: null }), TODAY);
+      assert.deepEqual(fields(st.blocking), [field]);
+      assert.equal(st.blockedForNewWork, true, field);
+      assert.deepEqual(st.warnings, [], field);
+    }
+    const company = insertUser('soc_u', { ...identity, agent_figure: 'AGENTE', subject_type: 'SOCIETA' });
+    const st = evaluateAgentStatus(company, TODAY);
+    assert.deepEqual(fields(st.blocking), ['ragioneSociale']);
+    assert.equal(st.blockedForNewWork, true);
+    assert.ok(st.warnings.some((w) => w.code === 'PROFILE_INCOMPLETE'));
+  });
+
+  test('tolleranza: il conto dei giorni vale solo per i dati che bloccano', () => {
+    const st = evaluateAgentStatus(insertUser('grace_id', { ...identity, agent_figure: 'AGENTE', profile_grace_until: '2026-12-25' }), TODAY);
+    assert.deepEqual(st.warnings.map((w) => w.code), ['PROFILE_INCOMPLETE']);
+  });
+});
+
 describe('avvisi di legge e soglie', () => {
   test('dipendente: zero avvisi di legge anche con importi elevati o tesserino scaduto', () => {
     const uid = insertUser('emp_u', {

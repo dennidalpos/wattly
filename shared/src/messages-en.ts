@@ -932,6 +932,7 @@ const MESSAGES: Record<string, string> = {
   'Pratica aggiornata da file': 'Contract updated from a file',
   'Aggiornata da {0} dal file "{1}" (riga {2})': 'Updated by {0} from the file "{1}" (row {2})',
   'Completa il tuo profilo agente prima di creare nuove pratiche o PDA.': 'Complete your agent profile before creating new contracts or PDAs.',
+  'Profilo da completare. Questi dati non bloccano nuove pratiche e PDA.': 'Profile to complete. These details do not block new contracts and PDAs.',
   'Il profilo è impostato come agente monomandatario: non è possibile avere più di un mandato attivo o sospeso.': 'The profile is set as a single-mandate agent: it is not possible to have more than one active or suspended mandate.',
   'Solo un Amministratore può sbloccare o bloccare la deroga profilo incompleto': 'Only an Administrator can unlock or lock the incomplete profile override',
   'Profilo incompleto: resta 1 giorno per completarlo prima del blocco di nuove pratiche e PDA.': 'Incomplete profile: 1 day left to complete it before new contracts and PDAs are blocked.',

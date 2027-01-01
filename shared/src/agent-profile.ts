@@ -210,6 +210,11 @@ export function missingProfileFields(p: AgentProfileData): string[] {
   });
 }
 
+/** Dati d'identità: solo questi, se mancano, bloccano nuove pratiche e PDA (#426). Gli altri danno un avviso. */
+const BLOCKING_FIELDS: ReadonlySet<string> = new Set(['agentFigure', 'nome', 'cognome', 'codiceFiscale', 'ragioneSociale']);
+
+export const isBlockingProfileField = (field: string): boolean => BLOCKING_FIELDS.has(field);
+
 /** Eventuali incoerenze tra codice fiscale e dati anagrafici (solo avviso, mai blocco). */
 export function profileCfMismatches(p: AgentProfileData): CfMismatch[] {
   return cfMismatches(p.codiceFiscale, {

@@ -23,6 +23,7 @@ export interface AgentWarning {
 export interface AgentStatus {
   complete: boolean;
   missing: Array<{ field: string; label: string }>;
+  blocking: Array<{ field: string; label: string }>;
   graceUntil: string | null;
   inGrace: boolean;
   unlocked: boolean;
@@ -73,7 +74,8 @@ export function AgentWarningsBanner({
     setDismissed(next);
   };
 
-  const firstField = status.missing[0]?.field;
+  const firstField = status.blocking[0]?.field;
+  const missingText = (fields: AgentStatus['missing']) => tr('Campi mancanti ({{n}}): {{list}}.', { n: fields.length, list: fields.map((m) => tr(m.label)).join(', ') });
   const profileLink = firstField ? `/impostazioni/profilo?campo=${firstField}#account` : '/impostazioni/profilo#account';
 
   return (
@@ -81,14 +83,7 @@ export function AgentWarningsBanner({
       {showBlock && (
         <Notice tone="error" role="alert" title={tr('Profilo incompleto: creazione di nuove pratiche e PDA bloccata')}>
           <div className="mt-1 space-y-1">
-            {status.missing.length > 0 && (
-              <p>
-                {tr('Campi mancanti ({{n}}): {{list}}.', {
-                  n: status.missing.length,
-                  list: status.missing.map((m) => tr(m.label)).join(', ')
-                })}
-              </p>
-            )}
+            {status.blocking.length > 0 && <p>{missingText(status.blocking)}</p>}
             <Link to={profileLink} state={fromHere()} className="inline-block font-semibold underline tap-link">
               {tr('Completa il profilo')}
             </Link>
@@ -99,12 +94,12 @@ export function AgentWarningsBanner({
         <Notice key={w.code} tone={w.severity === 'warning' ? 'warning' : 'info'} role="status">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span>{w.message}</span>
+              <span>{w.message}{w.code === 'PROFILE_INCOMPLETE' && ` ${missingText(status.missing.filter((m) => !status.blocking.some((b) => b.field === m.field)))}`}</span>
               {(w.link || w.sourceKey) && (
                 <span className="ml-2 inline-flex flex-wrap items-center gap-2">
                   {w.link && (
                     <Link to={w.link} state={fromHere()} className="font-semibold text-brand tap-link hover:underline">
-                      {w.code === 'PROFILE_GRACE' ? tr('Completa il profilo') : tr('Apri profilo')}
+                      {w.code.startsWith('PROFILE_') ? tr('Completa il profilo') : tr('Apri profilo')}
                     </Link>
                   )}
                   {w.sourceKey && <SourceLink entry={w.sourceKey} />}

@@ -55,7 +55,7 @@ export function profileGaps(p: Row, blockedBy: string[] = []): StepGap[] {
     ['codiceFiscaleOPiva', (has(cf) && (/^\d{11}$/.test(cf) ? validatePIVA(cf).ok : validateCF(cf).ok)) || (has(piva) && validatePIVA(piva).ok)],
     ['cellulare', has(p.cellulare) && validatePhone(String(p.cellulare))],
     ['email', has(p.email) && validateEmail(String(p.email))],
-    // Scelto l'inquadramento, ogni figura chiede altri dati: senza, la prima pratica viene rifiutata
+    // Dati d'identità che le voci sopra non vedono, per esempio il codice fiscale di chi ha scritto solo la P.IVA: senza, la prima pratica viene rifiutata
     ['datiInquadramento', blockedBy.length === 0 || blockedBy.includes('agentFigure')]
   ] as Array<[StepGap, boolean]>).filter(([, ok]) => !ok).map(([k]) => k);
 }

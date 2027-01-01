@@ -32,7 +32,7 @@ test('dati personali: codici sbagliati non bastano, la partita IVA vale quanto i
 
 test('inquadramento: chiesto quando blocca le pratiche, poi si chiedono i dati della figura scelta', () => {
   assert.deepEqual(states({ blockedBy: ['agentFigure'] }).dati, ['inquadramento']);
-  assert.deepEqual(states({ blockedBy: ['iban', 'sciaDate'] }).dati, ['datiInquadramento']);
+  assert.deepEqual(states({ blockedBy: ['codiceFiscale'] }).dati, ['datiInquadramento']);
   assert.deepEqual(states({ blockedBy: [] }).dati, [], 'tolleranza o deroga: il passo non si riapre');
 });
 
