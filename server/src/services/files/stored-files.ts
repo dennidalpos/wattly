@@ -47,3 +47,11 @@ export function realFileInside(base: string, stored: string | null): { at: strin
 export function sendStoredFile(res: Response, next: NextFunction, file: string, type: string, disposition: string): void {
   res.sendFile(file, { dotfiles: 'allow', headers: { 'Content-Type': type, 'Content-Disposition': disposition } }, (err) => { if (err && !res.headersSent) next(err); });
 }
+
+/** Scrive la riga di un file appena salvato; se non riesce toglie il file, che senza riga non si vedrebbe mai. */
+export async function rowOrDrop<T>(file: string, write: () => PromiseLike<T>): Promise<T> {
+  try { return await write(); } catch (e) {
+    fs.rmSync(file, { force: true });
+    throw e;
+  }
+}

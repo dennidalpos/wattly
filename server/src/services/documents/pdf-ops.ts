@@ -23,9 +23,10 @@ import {
 import { db, MODULISTICA_DIR, sqlite, UPLOADS_DIR } from '../../db/connection.js';
 import { mediaFiles, timelineEvents } from '../../db/schema.js';
 import { HttpError } from '../../middleware/auth.js';
-import { fileInside, safeBase } from '../files/stored-files.js';
+import { fileInside, rowOrDrop, safeBase } from '../files/stored-files.js';
 import { heicPreview } from '../files/heic-preview.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
+import { quarter, rotatePointPct, unrotatePointPct } from '../../../../shared/src/pdf-rotation.js';
 import { supplyAddressParts } from '../clients/address.js';
 import { sanitizeForFont } from '../../pda/pda-engine.js';
 
@@ -36,6 +37,7 @@ export interface PdfAnnotation {
   yPct: number; // 0..1 dal bordo superiore
   wPct?: number; // larghezza riquadro (usata per 'cover')
   hPct?: number; // altezza riquadro (usata per 'cover')
+  rotation?: number; // di quanto era girata la vista quando è stata messa: larghezza e testo sono nel verso di quella
   text: string;
   fontSize?: number;
   kind?: 'text' | 'check' | 'date' | 'cover';
@@ -117,9 +119,19 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
     if (!page) continue;
     const text = writable(String(ann.text ?? '').trim(), font);
     if (!text && ann.kind !== 'check' && ann.kind !== 'cover') continue;
-    const { width, height } = page.getSize();
-    const xPct = Math.max(0, Math.min(0.98, Number(ann.xPct) || 0));
-    const yPct = Math.max(0, Math.min(0.98, Number(ann.yPct) || 0));
+    // Si scrive nel verso in cui si vedeva: quello della pagina (le scansioni possono averne uno) più quello della vista
+    const turned = Math.round((Number(ann.rotation) || 0) / 90) * 90;
+    const turn = quarter(page.getRotation().angle + turned);
+    const sheet = page.getSize();
+    const [width, height] = turn % 180 === 0 ? [sheet.width, sheet.height] : [sheet.height, sheet.width];
+    const seen = rotatePointPct(Number(ann.xPct) || 0, Number(ann.yPct) || 0, turned);
+    const xPct = Math.max(0, Math.min(0.98, seen.xPct));
+    const yPct = Math.max(0, Math.min(0.98, seen.yPct));
+    /** Dal punto come si vede a quello del foglio, in punti e dal basso. */
+    const at = (px: number, py: number) => {
+      const p = unrotatePointPct(px / width, 1 - py / height, turn);
+      return { x: p.xPct * sheet.width, y: (1 - p.yPct) * sheet.height, rotate: degrees(turn) };
+    };
     const size = Math.max(6, Math.min(36, Number(ann.fontSize) || (ann.kind === 'check' ? 14 : 10)));
     const x = xPct * width;
     if (ann.kind === 'cover') {
@@ -128,16 +140,14 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
       const topY = height - yPct * height;
       const rectY = Math.max(0, topY - boxH);
       page.drawRectangle({
-        x,
-        y: rectY,
+        ...at(x, rectY),
         width: boxW,
         height: boxH,
         color: rgb(1, 1, 1)
       });
       if (text) {
         page.drawText(text, {
-          x: x + 2,
-          y: Math.max(2, rectY + (boxH - size) / 2 + 1),
+          ...at(x + 2, Math.max(2, rectY + (boxH - size) / 2 + 1)),
           size,
           font,
           color: rgb(0.07, 0.09, 0.12)
@@ -148,8 +158,7 @@ export async function applyPdfEdits(pdfBytes: Uint8Array, edits: PdfEditsPayload
     const y = height - yPct * height - size;
     const drawText = ann.kind === 'check' ? 'X' : text;
     page.drawText(drawText, {
-      x,
-      y: Math.max(4, y),
+      ...at(x, Math.max(4, y)),
       size,
       font: ann.kind === 'check' ? boldFont : font,
       color: ann.color === 'blue' ? rgb(0.08, 0.25, 0.65) : rgb(0.07, 0.09, 0.12)
@@ -499,7 +508,7 @@ export async function copyModulisticaToClientMedia(opts: {
     filledCount > 0 ? `${filledCount} campi precompilati` : null
   ].filter(Boolean).join(' · ');
 
-  const inserted = await db.insert(mediaFiles).values({
+  const inserted = await rowOrDrop(absDest, () => db.insert(mediaFiles).values({
     clientId: opts.clientId,
     supplyPointId: opts.supplyPointId ?? null,
     contractId: opts.contractId ?? null,
@@ -511,7 +520,7 @@ export async function copyModulisticaToClientMedia(opts: {
     notes: noteText || null,
     uploadedByUserId: opts.userId,
     createdAt: now
-  }).returning({ id: mediaFiles.id });
+  }).returning({ id: mediaFiles.id }));
 
   await db.insert(timelineEvents).values({
     clientId: opts.clientId,

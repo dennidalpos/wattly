@@ -12,7 +12,7 @@ import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { heicPreview } from '../services/files/heic-preview.js';
 import { setAsideFiles } from '../services/files/removed-files.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
-import { resolveStoredFile, safeBase, sendStoredFile } from '../services/files/stored-files.js';
+import { resolveStoredFile, rowOrDrop, safeBase, sendStoredFile } from '../services/files/stored-files.js';
 import { applyPdfEdits, copyModulisticaToClientMedia, mergeMediaToSinglePdf } from '../services/documents/pdf-ops.js';
 import { ocrSinglePage } from '../services/documents/win-ocr.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
@@ -420,10 +420,10 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
       const absNew = path.join(clientDir, storedName);
       fs.writeFileSync(absNew, edited);
       const oldStored = item.storedPath;
-      await db.update(mediaFiles).set({
+      await rowOrDrop(absNew, () => db.update(mediaFiles).set({
         storedPath: path.relative(UPLOADS_DIR, absNew),
         sizeBytes: edited.length
-      }).where(eq(mediaFiles.id, id));
+      }).where(eq(mediaFiles.id, id)));
       setAsideFiles([oldStored]);
       const updated = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
       res.json({ file: updated[0], mode });
@@ -435,7 +435,7 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
     const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(newOrigName)}.pdf`;
     const absNew = path.join(clientDir, storedName);
     fs.writeFileSync(absNew, edited);
-    const inserted = await db.insert(mediaFiles).values({
+    const inserted = await rowOrDrop(absNew, () => db.insert(mediaFiles).values({
       clientId: item.clientId,
       supplyPointId: item.supplyPointId,
       contractId: item.contractId,
@@ -449,7 +449,7 @@ mediaRouter.post('/:id/save-edits', async (req, res, next) => {
       notes: item.notes ? `${item.notes} (modificato)` : 'Copia modificata in anteprima',
       uploadedByUserId: req.user!.id,
       createdAt: now
-    }).returning();
+    }).returning());
     res.status(201).json({ file: inserted[0], mode });
   } catch (err) {
     next(err);
@@ -500,7 +500,7 @@ mediaRouter.post('/client/:clientId/merge', async (req, res, next) => {
     const absOut = path.join(clientDir, storedName);
     fs.writeFileSync(absOut, bytes);
     const now = new Date().toISOString();
-    const inserted = await db.insert(mediaFiles).values({
+    const inserted = await rowOrDrop(absOut, () => db.insert(mediaFiles).values({
       clientId,
       supplyPointId: null,
       contractId,
@@ -512,7 +512,7 @@ mediaRouter.post('/client/:clientId/merge', async (req, res, next) => {
       notes: `PDF unico (${mergeInputs.length} file, ${pageCount} pagine)`,
       uploadedByUserId: req.user!.id,
       createdAt: now
-    }).returning();
+    }).returning());
 
     res.status(201).json({ file: inserted[0], pageCount });
   } catch (err) {
@@ -582,7 +582,7 @@ mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
       const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(signedName)}${ext}`;
       const absDest = path.join(clientDir, storedName);
       fs.copyFileSync(srcPath, absDest);
-      const inserted = await db.insert(mediaFiles).values({
+      const inserted = await rowOrDrop(absDest, () => db.insert(mediaFiles).values({
         clientId: item.clientId,
         supplyPointId: item.supplyPointId,
         contractId: item.contractId,
@@ -596,7 +596,7 @@ mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
         notes: 'Versione marcata come firmata (copia precompilata conservata in storico)',
         uploadedByUserId: req.user!.id,
         createdAt: now
-      }).returning();
+      }).returning());
       await db.insert(timelineEvents).values({
         clientId: item.clientId,
         supplyPointId: item.supplyPointId,
@@ -672,7 +672,7 @@ mediaRouter.post('/:id/replace-signed', replaceUpload.single('file'), async (req
       ? (String(req.body.notes).trim() || null)
       : `Documento firmato importato (sostituito ${old.originalName})`;
 
-    await db.update(mediaFiles).set({
+    await rowOrDrop(absNew, () => db.update(mediaFiles).set({
       category: targetCategory,
       originalName: finalName,
       storedPath: path.relative(UPLOADS_DIR, absNew),
@@ -683,7 +683,7 @@ mediaRouter.post('/:id/replace-signed', replaceUpload.single('file'), async (req
       notes: noteText,
       uploadedByUserId: req.user!.id,
       createdAt: now
-    }).where(eq(mediaFiles.id, id));
+    }).where(eq(mediaFiles.id, id)));
 
     setAsideFiles([oldStored]);
 

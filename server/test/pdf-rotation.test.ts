@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { rotatePointPct, unrotatePointPct, unrotateShiftPct } from '../../web/src/lib/pdf-rotation.js';
+import { rotatePointPct, unrotatePointPct, unrotateShiftPct } from '../../shared/src/pdf-rotation.js';
 
 test('annotazione trascinata su una pagina ruotata: segue il puntatore', () => {
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);

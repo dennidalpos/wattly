@@ -20,7 +20,7 @@ import {
   ZoomOut
 } from 'lucide-react';
 import { localDay } from '@shared/local-day';
-import { rotatePointPct, unrotatePointPct, unrotateShiftPct } from '../../lib/pdf-rotation';
+import { quarter, rotatePointPct, unrotatePointPct, unrotateShiftPct } from '@shared/pdf-rotation';
 import { Button, IconButton } from '../ui';
 import type { OcrWordBox } from './ImageView';
 import { tr } from '../../i18n';
@@ -37,6 +37,8 @@ export interface PdfAnnotationItem {
   text: string;
   kind: 'text' | 'check' | 'date' | 'cover';
   fontSize?: number;
+  /** Di quanto era girata la vista quando è stata messa: il PDF la scrive in quel verso */
+  rotation?: number;
 }
 
 export interface PdfEditsPayload {
@@ -129,7 +131,7 @@ function PdfPageCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pageBoxRef = useRef<HTMLDivElement>(null);
   const dragAnnRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
-  const resizeAnnRef = useRef<{ id: string; startX: number; origW: number } | null>(null);
+  const resizeAnnRef = useRef<{ id: string; startX: number; startY: number; origW: number } | null>(null);
   const [textSpans, setTextSpans] = useState<TextItemSpan[]>([]);
 
   const scale = zoom / 100;
@@ -331,8 +333,11 @@ function PdfPageCanvas({
         const pt = rotatePointPct(ann.xPct, ann.yPct, rotation);
         const fontSize = ann.fontSize || (ann.kind === 'check' ? 14 : 10);
         const isCover = ann.kind === 'cover';
-        const coverW = Math.max(50, Math.round((ann.wPct || 0.22) * cssW));
-        const coverH = Math.max(Math.round((fontSize + 8) * scale), Math.round((ann.hPct || 0.028) * cssH));
+        // Misure e testo stanno nel verso in cui era la vista quando è stata messa: se ora è un altro il riquadro gira con la pagina
+        const turn = quarter(rotation - (ann.rotation || 0));
+        const [viewW, viewH] = turn % 180 === 0 ? [cssW, cssH] : [cssH, cssW];
+        const coverW = Math.max(50, Math.round((ann.wPct || 0.22) * viewW));
+        const coverH = Math.max(Math.round((fontSize + 8) * scale), Math.round((ann.hPct || 0.028) * viewH));
 
         return (
           <div
@@ -344,6 +349,7 @@ function PdfPageCanvas({
               top: `${pt.yPct * 100}%`,
               fontSize: Math.max(9, Math.round(fontSize * scale)),
               ...(isCover ? { width: coverW, minHeight: coverH } : {}),
+              ...(turn ? { transform: `rotate(${turn}deg)`, transformOrigin: '0 0' } : {}),
               zIndex: 12
             }}
             className={`group flex items-center gap-0.5 rounded px-1 py-0.5 shadow-sm ${
@@ -426,14 +432,17 @@ function PdfPageCanvas({
                   e.preventDefault();
                   e.stopPropagation();
                   e.currentTarget.setPointerCapture(e.pointerId);
-                  resizeAnnRef.current = { id: ann.id, startX: e.clientX, origW: ann.wPct || 0.22 };
+                  resizeAnnRef.current = { id: ann.id, startX: e.clientX, startY: e.clientY, origW: ann.wPct || 0.22 };
                 }}
                 onPointerMove={(e) => {
                   const r = resizeAnnRef.current;
                   const box = pageBoxRef.current;
                   if (!r || r.id !== ann.id || !box) return;
-                  const nextW = r.origW + (e.clientX - r.startX) / Math.max(1, box.clientWidth);
-                  onUpdateAnnotation(ann.id, { wPct: Math.max(0.06, Math.min(0.95 - ann.xPct, nextW)) });
+                  // Si allarga lungo il riquadro, che può essere girato rispetto alla vista
+                  const [dx, dy] = [e.clientX - r.startX, e.clientY - r.startY];
+                  const along = turn === 90 ? dy : turn === 180 ? -dx : turn === 270 ? -dy : dx;
+                  const left = rotatePointPct(ann.xPct, ann.yPct, ann.rotation || 0).xPct;
+                  onUpdateAnnotation(ann.id, { wPct: Math.max(0.06, Math.min(0.95 - left, r.origW + along / Math.max(1, turn % 180 === 0 ? box.clientWidth : box.clientHeight))) });
                 }}
                 onPointerUp={() => { resizeAnnRef.current = null; }}
                 onLostPointerCapture={() => { resizeAnnRef.current = null; }}
@@ -722,6 +731,7 @@ export function PdfInteractiveViewer({
         pageIndex,
         xPct,
         yPct,
+        ...(rotation ? { rotation } : {}),
         ...(kind === 'cover' ? { wPct: 0.22, hPct: 0.028 } : {}),
         text,
         kind,

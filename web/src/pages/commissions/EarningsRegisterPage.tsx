@@ -146,6 +146,7 @@ interface ExplainingContract {
   crmContractCode: string | null;
   status: string;
   expectedAmount: number;
+  koAmount: number;
   paidAmount: number;
   reversedAmount: number;
   signDate: string | null;
@@ -511,7 +512,7 @@ function StatementsSection({
                                 </td>
                                 <td className="py-1.5 pr-2">{ec.supplierName || '—'}</td>
                                 <td className="py-1.5 pr-2">{ec.status}</td>
-                                <td className="py-1.5 pr-2">{ec.reason}</td>
+                                <td className="py-1.5 pr-2">{ec.reason}{ec.koAmount > 0 && tr(' ({{amount}} non contati)', { amount: fmtEuro(ec.koAmount) })}</td>
                                 <td className="py-1.5 pr-2">{fmtDate(ec.paymentDate || ec.reversalDate || ec.signDate)}</td>
                                 <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEuro(ec.expectedAmount)}</td>
                                 <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEuro(ec.paidAmount)}</td>
@@ -971,7 +972,8 @@ export function EarningsRegisterPage() {
         return !current?.agentFigure || current.agentFigure === 'AGENTE';
       })()) && (
         <Notice tone="info">
-          {tr('Riferimento informativo Enasarco {{year}} (nessun calcolo automatico): plurimandatario max {{multiMax}} / min {{multiMin}}; monomandatario max {{singleMax}} / min {{singleMin}}.', {
+          {tr('Riferimento informativo Enasarco {{year}} (nessun calcolo automatico): plurimandatario max {{multiMax}} / min {{multiMin}}; monomandatario max {{singleMax}} / min {{singleMin}}.{{older}}', {
+            older: data.enasarcoThresholds.year < data.year ? tr(' I valori del {{year}} non sono ancora in Wattly.', { year: data.year }) : '',
             year: data.enasarcoThresholds.year,
             multiMax: fmtEuro(data.enasarcoThresholds.multiMandate.max),
             multiMin: fmtEuro(data.enasarcoThresholds.multiMandate.min),

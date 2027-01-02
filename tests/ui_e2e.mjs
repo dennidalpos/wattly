@@ -912,6 +912,26 @@ try {
       check(copy.includes('RISCRITTO DI PROVA'), 'Copri e riscrivi: la copia contiene il testo scritto', copy);
       const original = await saved(one.name);
       check(one.status === 201 && original?.equals(one.bytes), 'Copri e riscrivi: l\'originale è identico byte per byte', `${one.status} ${original?.length} ${one.bytes.length}`);
+      // Con la vista girata il riquadro resta orizzontale come lo si vede, e nella copia finisce in quel verso
+      await p.goto(`${srv.base}/clienti/${id}/allegati`);
+      await p.click('button', `Anteprima ${two.name}`);
+      await p.until("!!document.querySelector('dialog[open] [data-pdf-page] canvas')?.width", 'pagina disegnata');
+      await p.click('button', 'Ruota 90°');
+      await p.until("(() => { const c = document.querySelector('dialog[open] [data-pdf-page] canvas'); return c.clientWidth > c.clientHeight; })()", 'pagina girata');
+      await p.click('button', 'Copri e riscrivi');
+      await p.click('css', 'dialog[open] [data-pdf-page]');
+      await p.until("document.activeElement?.placeholder === 'Testo sostitutivo…'", 'riquadro nella vista girata');
+      await p.cmd('Input.insertText', { text: 'GIRATO DI PROVA' });
+      const box = "(() => { const r = document.querySelector('dialog[open] [data-ann-box]').getBoundingClientRect(); return r.width > r.height; })()";
+      const flat = await p.eval(box);
+      await p.click('button', 'Ruota 90°');
+      await p.until(`!${box}`, 'riquadro girato con la pagina');
+      await p.click('button', 'Salva come copia');
+      await p.see('Copia modificata salvata negli allegati.');
+      const turnedTask = getDocument({ data: new Uint8Array(await saved('secondo_modificato.pdf')), verbosity: 0 });
+      const written = (await (await (await turnedTask.promise).getPage(1)).getTextContent()).items.find((i) => i.str === 'GIRATO DI PROVA');
+      await turnedTask.destroy();
+      check(flat && Math.abs(written?.transform[0]) < 0.01 && written.transform[1] > 0, 'Copri e riscrivi con la vista girata: nella copia il testo ha il verso in cui si vedeva', JSON.stringify(written?.transform));
       check(p.errors.length === 0, 'PDF unico e copri: nessun errore JavaScript', p.errors[0]);
       await A.call('DELETE', `/api/clients/${id}`);
     }),

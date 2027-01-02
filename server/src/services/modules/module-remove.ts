@@ -40,6 +40,15 @@ interface Removed {
   ids: unknown;
 }
 
+/** Il programma di un altro modulo, anche spento, nomina questo modello: è suo, e riaccendendolo servirebbe. */
+function usedByOthers(id: string): (file: string) => boolean {
+  const programs = scanModules().filter((m) => m.folder !== id).flatMap((m) => {
+    const dir = path.join(MODULES_DIR, m.folder);
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8').toLowerCase());
+  });
+  return (file) => programs.some((text) => text.includes(file.replace(/\.pdf$/, '')));
+}
+
 /** Toglie le righe, dentro la transazione di chi chiama; i file li dice e basta. */
 function removeRows(id: string): Removed {
   const portals = 'SELECT id FROM portals WHERE module_id = ?';
@@ -76,10 +85,11 @@ function removeRows(id: string): Removed {
   const activePdaFiles = new Set(pdaTemplates().map((t) => t.file.toLowerCase()));
   const unusedPdaTemplates: string[] = [];
   if (goneSlugs.size > 0 && fs.existsSync(pdaDir)) {
+    const others = usedByOthers(id);
     for (const entry of fs.readdirSync(pdaDir)) {
       const lower = entry.toLowerCase();
       if (!lower.endsWith('.pdf') || activePdaFiles.has(lower)) continue;
-      if ([...goneSlugs].some((sl) => lower.includes(sl))) {
+      if ([...goneSlugs].some((sl) => lower.includes(sl)) && !others(lower)) {
         const f = realFileInside(pdaDir, entry);
         if (f) unusedPdaTemplates.push(f.at);
       }

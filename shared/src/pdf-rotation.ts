@@ -1,5 +1,5 @@
 /** Posizioni su una pagina in frazioni (0..1), tra come si vede ruotata in senso orario e com'è nel file. */
-const quarter = (rotation: number) => ((rotation % 360) + 360) % 360;
+export const quarter = (rotation: number) => ((rotation % 360) + 360) % 360;
 
 export function unrotatePointPct(xPct: number, yPct: number, rotation: number) {
   const rot = quarter(rotation);

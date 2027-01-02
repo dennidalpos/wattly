@@ -328,6 +328,9 @@ clientsRouter.patch('/:id/assign', requirePermission('clients.assign'), async (r
   }
 });
 
+/** Tipi che la cronologia sa mostrare e filtrare (ClientTimelineTab.tsx). */
+const EVENT_TYPES = new Set(['SWITCH_FIRMATO', 'VOLTURA', 'SUBENTRO', 'ATTIVAZIONE', 'PAGAMENTO', 'KO', 'AGGIORNAMENTO_PORTALE', 'PDF_GENERATO', 'PDF_IMPORTATO', 'CONTATTO', 'NOTA']);
+
 /** Campi di una nota in cronologia, controllati; `previous` è l'evento com'era. */
 function timelineFields(b: Record<string, unknown>, previous: typeof timelineEvents.$inferSelect | null) {
   const text = (k: 'title' | 'description' | 'supplierName' | 'offerCte' | 'documentRef', kind?: 'TESTO' | 'NOME') => {
@@ -400,6 +403,8 @@ clientsRouter.post('/:id/timeline', async (req, res, next) => {
 
     const b = req.body || {};
     const fields = timelineFields(b, null);
+    const eventType = b.eventType || 'NOTA';
+    if (!EVENT_TYPES.has(eventType)) throw new HttpError(400, 'Tipo di evento non valido', { field: 'eventType' });
     const now = new Date().toISOString();
     const inserted = await db
       .insert(timelineEvents)
@@ -408,7 +413,7 @@ clientsRouter.post('/:id/timeline', async (req, res, next) => {
         supplyPointId: assertSupplyPointOfClient(b.supplyPointId, id),
         contractId: assertContractOfClient(b.contractId, id),
         ...fields,
-        eventType: b.eventType || 'NOTA',
+        eventType,
         createdByUserId: req.user!.id,
         createdAt: now
       })

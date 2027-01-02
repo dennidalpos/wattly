@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
+import { degrees, PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { unrotatePointPct } from '../../shared/src/pdf-rotation.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_pdf_ops_'));
 process.env.APP_DATA_DIR = dir;
@@ -242,4 +244,25 @@ test('mergeMediaToSinglePdf: foto girata dal telefono raddrizzata, PNG chiamato 
   }
   assert.deepEqual(sizes, ['200x100', '100x200']);
   assert.equal((await mergeMediaToSinglePdf([file('finta.jpg', ONE_PX_PNG)])).pageCount, 1);
+});
+
+test('annotazioni su pagina girata: il riquadro e il testo finiscono dove e come si vedevano', async () => {
+  // Foglio 300x600: il verso della pagina (scansioni) e quello della vista si sommano
+  for (const [pageTurn, viewTurn] of [[0, 0], [90, 0], [0, 90], [0, 180], [270, 180], [90, 270]]) {
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 600]).setRotation(degrees(pageTurn));
+    const turn = (pageTurn + viewTurn) % 360;
+    const [w, h] = turn % 180 === 0 ? [300, 600] : [600, 300];
+    // In alto a sinistra a un quarto della pagina, come si vede; le posizioni si salvano rispetto alla vista dritta
+    const seen = unrotatePointPct(0.25, 0.25, viewTurn);
+    const edited = await applyPdfEdits(await doc.save(), { annotations: [{ pageIndex: 0, ...seen, wPct: 0.5, hPct: 0.1, rotation: viewTurn, text: 'PROVA', kind: 'cover' }] });
+    const page = await (await pdfjs.getDocument({ data: new Uint8Array(edited), verbosity: 0 }).promise).getPage(1);
+    const view = page.getViewport({ scale: 1, rotation: turn });
+    const item = (await page.getTextContent()).items.find((i) => 'str' in i && i.str === 'PROVA') as { transform: number[] };
+    const [x, y] = view.convertToViewportPoint(item.transform[4], item.transform[5]);
+    const m = pdfjs.Util.transform(view.transform, item.transform);
+    const label = `pagina ${pageTurn}, vista ${viewTurn}: ${x} ${y}`;
+    assert.ok(Math.abs(x - (w * 0.25 + 2)) < 0.01 && y > h * 0.25 && y < h * 0.35, label);
+    assert.ok(m[0] > 0 && Math.abs(m[1]) < 0.01, `testo dritto, ${label}`);
+  }
 });

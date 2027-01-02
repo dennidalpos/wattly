@@ -17,6 +17,7 @@ const { payloadSchema } = await import('../src/services/system/profile-file.js')
 const {
   buildEarningsWorkbook,
   createEarningsEntry,
+  enasarcoThresholds,
   listEarnings,
   listStatementsComparison,
   quarterOfDate,
@@ -219,6 +220,27 @@ test('accountant Excel has 4 sheets and totals row matches exact sum of collecte
   assert.ok(totalRow, 'expected TOTALE row in Registro compensi');
   assert.equal(Number((totalRow as ExcelJS.Row).getCell(10).value), rowTaxableCents / 100);
   assert.equal(Number((totalRow as ExcelJS.Row).getCell(16).value), rowNetCents / 100);
+});
+
+test('Enasarco: un anno senza valori usa gli ultimi, e dice di quale anno sono', async () => {
+  assert.equal(enasarcoThresholds(2026).year, 2026);
+  assert.equal(enasarcoThresholds(2031).year, 2026);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await buildEarningsWorkbook(agentId, 2031) as unknown as ExcelJS.Buffer);
+  const text = JSON.stringify(wb.getWorksheet('Riepilogo e dati fiscali')!.getSheetValues());
+  assert.match(text, /Enasarco 2026 \(quelli del 2031 non sono ancora in Wattly\): Plurimandatario max € 30\.478 \/ min € 515 — Monomandatario max € 45\.717 \/ min € 1\.026 /);
+});
+
+test('estratti conto: le righe meno gli storni danno l\'atteso, le KO si leggono a parte', () => {
+  const contract = (status: string, amount: number) => sqlite.prepare(
+    `INSERT INTO contracts (client_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, commodity, status, commission_expected, sign_date, created_at, updated_at)
+     VALUES (?, ?, ?, 'Alfa Energia', ?, 'LUCE', ?, ?, '2023-02-01', ?, ?)`).run(clientId, agentId, supplierId, mandateId, status, amount, NOW, NOW);
+  contract('INSERITO', 40);
+  contract('KO', 25);
+  const q = listStatementsComparison(agentId, 2023).rows.find((r) => r.quarter === 1)!;
+  assert.equal(q.koAmount, 25);
+  assert.equal(q.explainingContracts.reduce((n, c) => n + c.expectedAmount - c.reversedAmount, 0), q.expectedAmount);
+  assert.equal(q.explainingContracts.reduce((n, c) => n + c.koAmount, 0), 25);
 });
 
 test('una proposta già registrata non si registra due volte', () => {

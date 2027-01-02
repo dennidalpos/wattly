@@ -28,11 +28,13 @@ export type EarningsStatus = (typeof EARNINGS_STATUSES)[number];
 
 const EARNINGS_DISCLAIMER = 'Wattly registra i tuoi compensi senza calcolare tasse o contributi e non sostituisce il commercialista.';
 
-const ENASARCO_2026_THRESHOLDS = {
-  year: 2026,
-  multiMandate: { max: 30478, min: 515 },
-  singleMandate: { max: 45717, min: 1026 }
-} as const;
+interface EnasarcoThresholds { year: number; multiMandate: { max: number; min: number }; singleMandate: { max: number; min: number } }
+/** Una riga per anno, dalla più recente. L'Enasarco li pubblica di solito a febbraio: fino ad allora valgono quelli dell'anno prima. */
+const ENASARCO_THRESHOLDS: EnasarcoThresholds[] = [
+  { year: 2026, multiMandate: { max: 30478, min: 515 }, singleMandate: { max: 45717, min: 1026 } }
+];
+/** Valori di quell'anno o, se non ci sono, i più vicini: `year` dice di quale anno sono. */
+export const enasarcoThresholds = (year: number): EnasarcoThresholds => ENASARCO_THRESHOLDS.find((t) => t.year <= year) ?? ENASARCO_THRESHOLDS.at(-1)!;
 
 const DOC_TYPE_LABELS: Record<EarningsDocType, string> = {
   FATTURA: 'Fattura',
@@ -130,7 +132,7 @@ export interface EarningsListResult {
   userId: number;
   isEmployee: boolean;
   disclaimer: string;
-  enasarcoThresholds: typeof ENASARCO_2026_THRESHOLDS;
+  enasarcoThresholds: EnasarcoThresholds;
   profile: TargetUserProfile;
   entries: EarningsEntryDto[];
   uncollectedEntries: EarningsEntryDto[];
@@ -151,6 +153,7 @@ export interface ExplainingContractDto {
   crmContractCode: string | null;
   status: string;
   expectedAmount: number;
+  koAmount: number;
   paidAmount: number;
   reversedAmount: number;
   signDate: string | null;
@@ -192,7 +195,7 @@ export interface StatementsListResult {
   year: number;
   userId: number;
   isEmployee: boolean;
-  enasarcoThresholds: typeof ENASARCO_2026_THRESHOLDS;
+  enasarcoThresholds: EnasarcoThresholds;
   mandates: Array<{ id: number; label: string; kind: string; status: string }>;
   rows: StatementComparisonRow[];
 }
@@ -610,7 +613,7 @@ export function listEarnings(userId: number, year: number): EarningsListResult {
     userId,
     isEmployee: profile.isEmployee,
     disclaimer: EARNINGS_DISCLAIMER,
-    enasarcoThresholds: ENASARCO_2026_THRESHOLDS,
+    enasarcoThresholds: enasarcoThresholds(year),
     profile,
     entries,
     uncollectedEntries,
@@ -950,7 +953,9 @@ export function listStatementsComparison(userId: number, year: number): Statemen
               supplierName: c.supplierName,
               crmContractCode: c.crmContractCode,
               status: c.status,
-              expectedAmount: fromCents(c.paidCents + c.toInvoiceCents + c.inProgressCents + c.koCents),
+              // Senza le KO, come il totale del trimestre: la somma delle righe meno gli storni è l'atteso
+              expectedAmount: fromCents(c.paidCents + c.toInvoiceCents + c.inProgressCents),
+              koAmount: fromCents(c.koCents),
               paidAmount: fromCents(c.paidCents),
               reversedAmount: fromCents(c.reversedCents),
               signDate: c.signDate,
@@ -1000,7 +1005,7 @@ export function listStatementsComparison(userId: number, year: number): Statemen
     year,
     userId,
     isEmployee: profile.isEmployee,
-    enasarcoThresholds: ENASARCO_2026_THRESHOLDS,
+    enasarcoThresholds: enasarcoThresholds(year),
     mandates,
     rows
   };
@@ -1140,8 +1145,10 @@ export async function buildEarningsWorkbook(userId: number, year: number): Promi
   }
 
   wsSummary.addRow([]);
+  const enas = enasarcoThresholds(year);
+  const whole = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
   const enasInfo = wsSummary.addRow([
-    `Riferimento informativo massimali/minimali Enasarco ${ENASARCO_2026_THRESHOLDS.year}: Plurimandatario max € 30.478 / min € 515 — Monomandatario max € 45.717 / min € 1.026 (nessun calcolo eseguito da Wattly)`
+    `Riferimento informativo massimali/minimali Enasarco ${enas.year}${enas.year < year ? ` (quelli del ${year} non sono ancora in Wattly)` : ''}: Plurimandatario max € ${whole(enas.multiMandate.max)} / min € ${whole(enas.multiMandate.min)} — Monomandatario max € ${whole(enas.singleMandate.max)} / min € ${whole(enas.singleMandate.min)} (nessun calcolo eseguito da Wattly)`
   ]);
   enasInfo.font = { italic: true, color: { argb: 'FF475569' } };
   wsSummary.mergeCells(`A${enasInfo.number}:H${enasInfo.number}`);

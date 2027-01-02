@@ -41,6 +41,12 @@ try {
   // ==== Un modulo con ogni tipo di dato ====
   const portal = addPortalModule(DIR, { name: 'Portale Inventato', config: { contractPages: ['/pagina-pratiche'] } });
   fs.writeFileSync(at(DIR, 'moduli', 'lettore', 'index.js'), CODE);
+  // Un altro modulo, spento, con un modello il cui nome contiene quello di un fornitore che se ne va
+  fs.mkdirSync(at(DIR, 'moduli', 'zeta'), { recursive: true });
+  fs.writeFileSync(at(DIR, 'moduli', 'zeta', 'modulo.json'), fs.readFileSync(at(DIR, 'moduli', 'lettore', 'modulo.json'), 'utf8').replaceAll('"lettore"', '"zeta"'));
+  fs.writeFileSync(at(DIR, 'moduli', 'zeta', 'index.js'), "export default { pdaTemplates: [{ file: 'alfa-inventata-altrui.pdf' }] };");
+  fs.mkdirSync(at(DIR, 'templates', 'pda'), { recursive: true });
+  for (const f of ['alfa-inventata-sua.pdf', 'alfa-inventata-altrui.pdf']) fs.writeFileSync(at(DIR, 'templates', 'pda', f), f);
   await start();
   let A = await adminSession(srv.base, UA);
   const manager = (await A.call('POST', '/api/roles', { name: 'Impostazioni sole', permissions: ['settings.manage'] })).body.role.id;
@@ -164,6 +170,8 @@ try {
   check(same(others(), were), 'clienti, pratiche, mandati e utenti: identici');
   const rest = sql(DIR, (d) => [d.prepare('SELECT slug, module_id FROM suppliers').all(), d.prepare('SELECT supplier_slug AS s FROM territorial_rules').all(), d.prepare('SELECT file_name AS f FROM modulistica_items').all(), d.prepare("SELECT name, portal_id FROM agencies WHERE name = 'AGENZIA INVENTATA'").all()]);
   check(same(rest, [[{ slug: 'beta-inventata', module_id: null }], [{ s: 'beta-inventata' }, { s: 'beta-inventata' }], [{ f: 'Beta.pdf' }], [{ name: 'AGENZIA INVENTATA', portal_id: null }]]), 'il fornitore usato è dell\'utente, con le zone di ognuna delle due agenzie e il documento; l\'agenzia resta', JSON.stringify(rest));
+  check(files('templates/pda').filter((f) => f.includes('alfa-inventata')).join() === 'alfa-inventata-altrui.pdf', 'modelli PDA: tolto il suo, tenuto quello di un altro modulo spento', JSON.stringify(files('templates/pda')));
+  fs.rmSync(at(DIR, 'moduli', 'zeta'), { recursive: true });
   check(same([files('modulistica'), files('portale'), files('uploads')], [['prova/beta.pdf'], [], ['_eliminati/fornitori/visura.pdf']]), 'file: tolti i suoi, tenuti gli altri', JSON.stringify([files('modulistica'), files('portale'), files('uploads')]));
   check(!(await listed(A)) && (await summary(A)).status === 404 && (await remove(A, 'x')).status === 404, 'il modulo non si vede più, eliminarlo di nuovo: non trovato');
 

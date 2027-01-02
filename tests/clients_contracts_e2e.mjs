@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { addPortalModule, adminSession, checker, fakeBillPdf, localDay, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, checker, fakeBillPdf, localDay, MODULES_ON, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_pratiche_');
@@ -200,6 +200,32 @@ try {
     const signed = (await A.call('POST', `/api/media/${toSign.id}/mark-signed`, { category: 'CTE_FIRMATA' })).body;
     check(signed.file?.originalName === 'Modulo_firmata.pdf', 'copia firmata di un .PDF maiuscolo: il nome resta pulito', JSON.stringify(signed).slice(0, 200));
     for (const m of [toSign, signed.file]) if (m) await A.call('DELETE', `/api/media/${m.id}`);
+    {
+      // Database che rifiuta la riga: il file appena scritto non resta sul disco
+      const pdfForm = new FormData();
+      pdfForm.append('clientId', String(q.id));
+      pdfForm.append('category', 'ALTRO');
+      const { PDFDocument } = requireServer('pdf-lib');
+      const blank = await PDFDocument.create();
+      blank.addPage([300, 300]);
+      pdfForm.append('files', new Blob([await blank.save()], { type: 'application/pdf' }), 'modulo.pdf');
+      const doc = (await A.call('POST', '/api/media/upload', pdfForm)).body.files[0];
+      const there = onDisk();
+      const file = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      file.exec("PRAGMA busy_timeout = 5000; CREATE TRIGGER prova_i BEFORE INSERT ON media_files BEGIN SELECT RAISE(ABORT, 'prova'); END; CREATE TRIGGER prova_u BEFORE UPDATE ON media_files BEGIN SELECT RAISE(ABORT, 'prova'); END;");
+      const replace = new FormData();
+      replace.append('file', new Blob([await blank.save()], { type: 'application/pdf' }), 'firmato.pdf');
+      const failed = [
+        await A.call('POST', `/api/media/${doc.id}/save-edits`, { mode: 'copy' }), await A.call('POST', `/api/media/${doc.id}/save-edits`, { mode: 'overwrite' }),
+        await A.call('POST', `/api/media/client/${q.id}/merge`, { items: [{ mediaId: doc.id }] }), await A.call('POST', `/api/media/${doc.id}/mark-signed`, { category: 'CTE_FIRMATA' }),
+        await A.call('POST', `/api/media/${doc.id}/replace-signed`, replace)
+      ].map((r) => r.status);
+      file.exec('DROP TRIGGER prova_i; DROP TRIGGER prova_u;');
+      file.close();
+      check(failed.join() === '500,500,500,500,500' && onDisk() === there, 'riga rifiutata dal database: nessun file senza riga', `${failed} ${onDisk() - there}`);
+      check((await A.call('GET', `/api/media/${doc.id}/view`)).status === 200, '  e il documento di prima si apre ancora');
+      await A.call('DELETE', `/api/media/${doc.id}`);
+    }
     await A.call('DELETE', `/api/media/${image.id}`);
     await A.call('DELETE', `/api/media/${joined.body.file?.id}`);
   }
@@ -456,6 +482,8 @@ try {
 
   // Scrittura dei campi sui testi inseriti a mano; i testi del portale non modificati restano intatti (#403)
   const tcClient = await newClient({ clientType: 'PRIVATE', cognome: 'Testo', nome: 'Manuale' });
+  const odd = await A.call('POST', `/api/clients/${tcClient.id}/timeline`, { title: 'Tipo inventato', eventType: 'INVENTATO' });
+  check(odd.status === 400 && odd.body.field === 'eventType', 'cronologia: tipo di evento fuori elenco rifiutato', JSON.stringify(odd.body));
   const ev1 = (await A.call('POST', `/api/clients/${tcClient.id}/timeline`, { title: 'Nota iniziale', description: 'Dettaglio nota', supplierName: 'Fornitore Note', offerCte: 'Offerta nota', documentRef: 'DocRef-1' })).body.event;
   check(ev1.title === 'NOTA INIZIALE' && ev1.description === 'DETTAGLIO NOTA' && ev1.supplierName === 'FORNITORE NOTE' && ev1.offerCte === 'OFFERTA NOTA' && ev1.documentRef === 'DocRef-1', 'scrittura maiuscolo: cronologia manuale', JSON.stringify(ev1));
   const ct1 = (await A.call('POST', `/api/clients/${tcClient.id}/contacts`, { title: 'Chiamato cliente', description: 'Richiamare domani', outcome: 'NON_RISPONDE' })).body;

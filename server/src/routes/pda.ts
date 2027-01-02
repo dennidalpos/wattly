@@ -9,6 +9,7 @@ import { fillPdaTemplate } from '../pda/pda-engine.js';
 import { applyOverrides, buildPdaData, contractAffiliation, loadPdaContext, PDA_FIELD_LABELS, pdaAffiliations, type PdaContextOptions } from '../pda/pda-data.js';
 import { checkPdaVersion, resolvePdaTemplateFile } from '../pda/pda-version.js';
 import { pdaTemplates } from '../plugins/index.js';
+import { rowOrDrop } from '../services/files/stored-files.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
 import { assertAgentCanCreateWork } from '../services/system/agent-rules.js';
 import { applyPdfEdits } from '../services/documents/pdf-ops.js';
@@ -145,7 +146,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
       const absPath = path.join(clientDir, stored);
       fs.writeFileSync(absPath, result.bytes);
       const now = new Date().toISOString();
-      const inserted = await db
+      const inserted = await rowOrDrop(absPath, () => db
         .insert(mediaFiles)
         .values({
           clientId,
@@ -160,7 +161,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
           uploadedByUserId: req.user!.id,
           createdAt: now
         })
-        .returning({ id: mediaFiles.id });
+        .returning({ id: mediaFiles.id }));
       await db.insert(timelineEvents).values({
         clientId,
         supplyPointId: validSpId,
