@@ -7,8 +7,8 @@
 param([string[]]$Nomi = @('localhost'))
 $ErrorActionPreference = 'Stop'
 $app = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-# Versione installata (Node nella propria cartella): i dati stanno in %LOCALAPPDATA%\Wattly\data
-$dir = if (Test-Path (Join-Path $app 'node\node.exe')) { Join-Path $env:LOCALAPPDATA 'Wattly\data\https' } else { Join-Path $app 'data\https' }
+# Versione installata (Node nella propria cartella): i dati stanno in %LOCALAPPDATA%\Wattly\data. Dai sorgenti in data, o in APP_DATA_DIR
+$dir = if (Test-Path (Join-Path $app 'node\node.exe')) { Join-Path $env:LOCALAPPDATA 'Wattly\data\https' } elseif ($env:APP_DATA_DIR) { Join-Path $env:APP_DATA_DIR 'https' } else { Join-Path $app 'data\https' }
 New-Item -ItemType Directory -Force $dir | Out-Null
 $ips = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.*' }).IPAddress
 $tutti = @($Nomi + $ips + 'localhost' | Select-Object -Unique)

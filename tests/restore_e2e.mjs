@@ -116,12 +116,13 @@ const restored = (s, name) => mark(s.data) === name && read(s.data, '.secret.key
   && aside(s).length === 1 && state(path.join(s.home, aside(s)[0])) === s.before && !leftovers(s).length;
 
 /** Esegue lo script. `before`: comandi PowerShell eseguiti prima, nello stesso processo (sostituiscono un comando per interromperlo o osservarlo). */
-function run(s, args = [], { answer = 'SI', port = PORT, node = true, before = '' } = {}) {
+function run(s, args = [], { answer = 'SI', port = PORT, node = true, before = '', data = '' } = {}) {
   const env = { ...process.env, LOCALAPPDATA: s.installed ? s.base : path.join(s.base, 'locale'), TEMP: ROOT, TMP: ROOT, POWERSHELL_TELEMETRY_OPTOUT: '1', POWERSHELL_UPDATECHECK: 'Off' };
   // PSModulePath di PowerShell 7 farebbe caricare i suoi moduli alla 5.1
-  for (const k of Object.keys(env)) if (['PSMODULEPATH', 'PORT', 'PATH'].includes(k.toUpperCase())) delete env[k];
+  for (const k of Object.keys(env)) if (['PSMODULEPATH', 'PORT', 'PATH', 'APP_DATA_DIR'].includes(k.toUpperCase())) delete env[k];
   env.PATH = [...(node && !s.installed ? [path.dirname(process.execPath)] : []), SYSTEM].join(path.delimiter);
   if (port) env.PORT = String(port);
+  if (data) env.APP_DATA_DIR = data;
   const quote = (x) => (x.startsWith('-') ? x : `'${x.replaceAll("'", "''")}'`);
   const all = ['-Backup', s.backup, ...args];
   const command = before ? ['-Command', `${before}\n& ${quote(s.script)} ${all.map(quote).join(' ')}; exit $LASTEXITCODE`] : ['-File', s.script, ...all];
@@ -214,6 +215,34 @@ const scenarios = {
       r = await run(s);
       check(r.code === 0 && r.out.includes(NEW) && restored(s, 'vecchia'), `${kind}: si passa alla copia precedente`, r);
     }
+  },
+  async 'copia con una parte dei dati nel file -wal'(sh, check) {
+    const s = setup(sh);
+    const copy = path.join(s.db, NEW);
+    const live = path.join(s.base, 'acceso.db');
+    fs.copyFileSync(copy, live);
+    sql(live, (d) => {
+      d.exec("PRAGMA journal_mode = WAL; UPDATE prova SET testo = 'ultima riga inventata' WHERE id = 1");
+      for (const end of ['', '-wal']) fs.copyFileSync(live + end, copy + end);
+    });
+    const copies = state(s.backup);
+    let r = await run(s, ['-Copia', NEW]);
+    check(r.code === 1 && DAMAGED.test(r.out) && unchanged(s), 'rifiutata come dalla pagina: da sola sarebbe più vecchia di quello che dice', r);
+    r = await run(s);
+    check(r.code === 0 && restored(s, 'vecchia') && state(s.backup) === copies, 'si passa alla copia precedente', r);
+  },
+  async 'dai sorgenti con APP_DATA_DIR'(sh, check) {
+    const s = setup(sh);
+    const other = path.join(s.home, 'archivio di prova');
+    fs.renameSync(s.data, other);
+    write(path.join(s.data, 'altro.txt'), 'dati da non toccare');
+    const kept = state(s.data);
+    const before = state(other);
+    let r = await run(s, [], { data: `${other}${path.sep}`, before: dieInGap({ data: other }) });
+    check(!fs.existsSync(other) && state(s.data) === kept, 'interrotto a metà dello scambio', r);
+    r = await run(s, [], { data: other });
+    const moved = beside(s, 'archivio di prova_prima_del_ripristino_');
+    check(r.code === 0 && mark(other) === 'nuova' && moved.length === 1 && state(path.join(s.home, moved[0])) === before && state(s.data) === kept, 'ripristina e riprende quella cartella, non data', r);
   },
   async 'nessuna copia buona'(sh, check) {
     const s = setup(sh);

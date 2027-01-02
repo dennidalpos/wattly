@@ -85,7 +85,7 @@ function fill(owner: number): void {
   add('user_preferences', { user_id: owner, pref_key: 'colonne', value_json: '["a"]' });
 }
 function clear(): void {
-  for (const t of ['accepted_issues', 'portal_contracts', 'portal_accounts', 'commission_plans', 'clients', 'record_files', 'agent_mandates', 'user_preferences', 'portals']) sqlite.exec(`DELETE FROM ${t}`);
+  for (const t of ['earnings_entries', 'agencies', 'accepted_issues', 'portal_contracts', 'portal_accounts', 'commission_plans', 'clients', 'record_files', 'agent_mandates', 'user_preferences', 'portals']) sqlite.exec(`DELETE FROM ${t}`);
   sqlite.prepare('DELETE FROM users WHERE id <> ?').run(admin);
   for (const base of [UPLOADS_DIR, PORTAL_FILES_DIR]) for (const f of fs.existsSync(base) ? fs.readdirSync(base) : []) fs.rmSync(path.join(base, f), { recursive: true, force: true });
 }
@@ -351,6 +351,38 @@ test('esiti e richiami: su un utente nuovo ritrovano contatto e pratica, unire d
   clear();
   uno = portal('uno');
   assert.deepEqual(callbacksOf((await restore(file, CREATE)).targetUserId), CALLBACKS);
+});
+
+test('compensi registrati: la proposta da cui vengono resta la stessa, con i numeri di questo archivio', async () => {
+  const [old, now] = rows('SELECT id FROM agent_mandates WHERE user_id = ? ORDER BY id', anna).map((r) => Number(r.id));
+  const agency = add('agencies', { name: 'Agenzia Prova', portal_id: null });
+  const earning = (owner: number, mandate: number | null, key: string, amount: number) => add('earnings_entries', { user_id: owner, mandate_id: mandate, principal_name: 'Alfa', source_key: key, net_amount: amount, collection_date: null, doc_number: null });
+  // Il mandato scritto sul compenso si può cambiare: la chiave parla sempre di quello della proposta
+  earning(anna, now, `m:${old}:2026-01`, 10);
+  earning(anna, null, `o:p:${uno}:2026-02`, 20);
+  earning(anna, null, `o:a:${agency}:2026-03`, 30);
+  earning(anna, null, 'o:diretto:2026-04', 40);
+  const file = await exported(anna);
+  const keys = (id: number) => rows('SELECT source_key AS k, net_amount AS n FROM earnings_entries WHERE user_id = ? ORDER BY n', id).map((r) => `${r.k} ${r.n}`);
+  // Un altro archivio: il portale e l'agenzia hanno altri numeri, e quelli di prima sono di altri
+  const other = async (content: Buffer, username: string) => {
+    const made = await restore(content, { ...CREATE, newUsername: username });
+    return { id: made.targetUserId, mandates: rows('SELECT id FROM agent_mandates WHERE user_id = ? ORDER BY id', made.targetUserId).map((r) => Number(r.id)) };
+  };
+  sqlite.prepare("UPDATE portals SET slug = 'altro' WHERE id = ?").run(uno);
+  sqlite.prepare("UPDATE agencies SET name = 'Altra' WHERE id = ?").run(agency);
+  const [portalHere, agencyHere] = [portal('uno'), add('agencies', { name: 'Agenzia Prova', portal_id: null })];
+  const first = await other(file, 'nuova');
+  assert.deepEqual(keys(first.id), [`m:${first.mandates[0]}:2026-01 10`, `o:p:${portalHere}:2026-02 20`, `o:a:${agencyHere}:2026-03 30`, 'o:diretto:2026-04 40']);
+  assert.equal((await restore(file, { targetUserId: first.id })).restored.earningsEntries, 0);
+  // Chi riceve ha già un compenso con una chiave uguale a quella del file, ma di un suo mandato: è un altro
+  const mine = add('agent_mandates', { user_id: bruno, kind: 'DIRETTO', supplier_id: alfa, agency_id: null, start_date: '2019-01-01', status: 'ATTIVO', agent_code: 'B' });
+  const clash = await forged(file, (p) => { p.earningsEntries = p.earningsEntries.slice(0, 1); p.earningsEntries[0].data.source_key = `m:${mine}:2026-01`; });
+  earning(bruno, mine, `m:${mine}:2026-01`, 99);
+  assert.equal((await restore(clash, { targetUserId: bruno })).restored.earningsEntries, 1);
+  // File di una versione precedente: il mandato si prende dal compenso, del portale e dell'agenzia non si sa
+  const before = await other(await forged(file, (p) => { for (const e of p.earningsEntries) delete e.source; }), 'vecchia');
+  assert.deepEqual(keys(before.id), [`m:${before.mandates[1]}:2026-01 10`, 'null 20', 'null 30', 'o:diretto:2026-04 40']);
 });
 
 test('unire un cliente che ha già un richiamo aperto: resta quello, l\'altro si tiene come fatto', async () => {

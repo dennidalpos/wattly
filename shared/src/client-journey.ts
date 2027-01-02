@@ -61,7 +61,7 @@ export function clientJourney(data: { client: Row; supplyPoints: Row[]; contract
   const { client, supplyPoints, contracts, media, pdaAvailable = true } = data;
   const priv = client.clientType === 'PRIVATE';
   const docExpiry = priv ? client.docScadenza : client.rappDocScadenza;
-  const missing: JourneyMissing = client.displayName === CLIENT_TO_COMPLETE ? 'nome' : !(priv ? client.codiceFiscale : client.partitaIva || client.codiceFiscale) ? 'identita'
+  const missing: JourneyMissing = client.displayName === CLIENT_TO_COMPLETE ? 'nome' : !(priv ? client.codiceFiscale : client.partitaIva || client.cfAzienda || client.codiceFiscale) ? 'identita'
     : !(client.cellulare || client.email || client.rappCellulare || client.emailAmm) ? 'contatto'
       : docExpiry && docExpiry < today ? 'documento' : null;
 

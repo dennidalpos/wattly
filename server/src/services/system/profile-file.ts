@@ -43,6 +43,11 @@ export function dataColumns(table: string): Set<string> {
   const refs = new Set(all(`PRAGMA foreign_key_list(${table})`).map((c) => String(c.from)));
   return new Set(all(`PRAGMA table_info(${table})`).map((c) => String(c.name)).filter((c) => c !== 'id' && !refs.has(c)));
 }
+/** La chiave della proposta da cui viene un compenso (services/contracts/earnings.ts), divisa attorno all'id. Null se non ne ha uno. */
+export function earningKeyParts(key: unknown): { kind: 'm' | 'o:a' | 'o:p'; id: number; period: string } | null {
+  const [, kind, id, period] = /^(m|o:a|o:p):(\d+):(.*)$/s.exec(String(key ?? '')) ?? [];
+  return kind ? { kind: kind as 'm' | 'o:a' | 'o:p', id: Number(id), period } : null;
+}
 const pick = (row: Row, cols: Iterable<string>): Row => Object.fromEntries([...cols].filter((c) => c in row).map((c) => [c, row[c] ?? null]));
 
 // ---- Forma dei dati ----
@@ -84,7 +89,10 @@ export const payloadSchema = z.object({
   portalAccounts: z.array(z.object({ ...portal, site: text, username: text, autoSync: z.boolean(), portalDisplayName: some, password: some })),
   portalContracts: z.array(z.object({ ...portal, clientRef: refOrNone, contractRef: refOrNone, checkClientRef: refOrNone, checkContractRef: refOrNone, data: row })),
   commissionPlans: z.array(z.object({ ...portal, data: row, file })),
-  earningsEntries: z.array(z.object({ mandateRef: refOrNone, data: row, file })).default([]),
+  /** `source`: il mandato, l'agenzia o il portale di cui parla `source_key`, che ha dentro l'id di prima. Manca nei file delle prime versioni */
+  earningsEntries: z.array(z.object({
+    mandateRef: refOrNone, data: row, file, source: z.object({ mandateRef: refOrNone, agencyName: some, portalSlug: some, portalAdapter: some }).nullish().transform((v) => v ?? null)
+  })).default([]),
   commissionStatements: z.array(z.object({
     mandateRef: ref,
     year: z.number().int(),
@@ -205,9 +213,14 @@ function profileOf(userId: number, withPortalPasswords: boolean, adminView: bool
   planCols.delete('pdf_path');
   const earningCols = dataColumns('earnings_entries');
   earningCols.delete('attachment_path');
+  const sourceOf = (key: unknown) => {
+    const k = earningKeyParts(key);
+    const p = k?.kind === 'o:p' ? portals.get(k.id) : undefined;
+    return k && { mandateRef: k.kind === 'm' ? mandateRefs.get(k.id) : null, agencyName: k.kind === 'o:a' ? agency(k.id) : null, portalSlug: p?.slug, portalAdapter: p?.adapter };
+  };
   const earningsEntries = all('SELECT * FROM earnings_entries WHERE user_id = ? ORDER BY id', userId).map((e) =>
     withFile(
-      { mandateRef: mandateRefs.get(Number(e.mandate_id)), data: pick(e, earningCols) },
+      { mandateRef: mandateRefs.get(Number(e.mandate_id)), data: pick(e, earningCols), source: sourceOf(e.source_key) },
       UPLOADS_DIR,
       e.attachment_path,
       String(e.attachment_name || `Compenso ${String(e.id)}`)

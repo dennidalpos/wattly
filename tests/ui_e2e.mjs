@@ -735,8 +735,8 @@ try {
           if (await p.eval("!!__t.link('Aggiorna da file')")) {
             await p.click('link', 'Aggiorna da file');
             await p.until("location.pathname === '/pratiche/aggiorna-da-file' && location.search === '?da=portale'", 'Aggiorna da file da Pratiche dal portale');
-            await p.settled();
-            if (!(await p.eval("!!__t.link('Torna a Pratiche dal portale')"))) bad.push(`/portali/pratiche a ${width} px: manca il link di ritorno`);
+            // La pagina si carica a parte: su un PC lento può sembrare ferma prima che il link sia arrivato
+            if (!(await p.until("!!__t.link('Torna a Pratiche dal portale')", 'link di ritorno').catch(() => false))) bad.push(`/portali/pratiche a ${width} px: manca il link di ritorno`);
           }
           // Piani: una pagina sola, divisa per origine
           await p.goto(`${srv.base}/provvigioni/piani`);

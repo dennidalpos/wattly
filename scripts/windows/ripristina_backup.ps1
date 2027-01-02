@@ -4,7 +4,8 @@
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Copia wattly_2027-01-10_130000.db
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Elenco         -> mostra le copie disponibili
 # Versione installata (Setup.exe): lo script è in %LOCALAPPDATA%\Programs\Wattly\scripts\windows e ripristina %LOCALAPPDATA%\Wattly\data.
-# La cartella dati attuale non viene cancellata: viene rinominata in data_prima_del_ripristino_<data>.
+# Dai sorgenti, con APP_DATA_DIR impostata come per avviare Wattly, ripristina quella cartella.
+# La cartella dati attuale viene rinominata in data_prima_del_ripristino_<data>, e Wattly la elimina da solo quando ha più di 7 giorni.
 # Come dalla pagina: tutti devono entrare di nuovo, e resta acceso solo un modulo acceso anche adesso e con gli stessi file. Serve Node.
 # Da Wattly acceso si può fare anche in Impostazioni > Copie di sicurezza: questo script serve quando Wattly non si apre.
 # Se il ripristino si interrompe (es. manca la corrente) basta rilanciare lo stesso comando prima di avviare Wattly.
@@ -18,7 +19,8 @@ $app = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 # Solo la versione installata ha Node nella propria cartella: i suoi dati stanno fuori dal programma
 $nodeInterno = Join-Path $app 'node\node.exe'
 $installata = Test-Path $nodeInterno
-$data = if ($installata) { Join-Path $env:LOCALAPPDATA 'Wattly\data' } else { Join-Path $app 'data' }
+$data = if ($installata) { Join-Path $env:LOCALAPPDATA 'Wattly\data' } elseif ($env:APP_DATA_DIR) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:APP_DATA_DIR).TrimEnd('\', '/') } else { Join-Path $app 'data' }
+$messiDaParte = "$(Split-Path -Leaf $data)_prima_del_ripristino_"
 $nuovi = "${data}_ripristino_in_corso" # copia ancora da finire: non diventa mai data
 $pronti = "${data}_ripristino_pronto"   # copia completa: prende questo nome solo alla fine
 $node = if ($installata) { $nodeInterno } else { (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
@@ -72,6 +74,8 @@ function Test-Copia([string]$file) {
   $pagina = [int]$b[16] * 256 + $b[17]; if ($pagina -eq 1) { $pagina = 65536 }
   $pagine = [long]$b[28] * 16777216 + [long]$b[29] * 65536 + [long]$b[30] * 256 + $b[31]
   if ([BitConverter]::ToInt32($b, 24) -eq [BitConverter]::ToInt32($b, 92) -and $dimensione -lt $pagina * $pagine) { return 'danneggiata' }
+  # Con un -wal accanto una parte dei dati è lì: da sola la copia è più vecchia di quello che dice
+  if ((Test-Path -LiteralPath "$file-wal") -and (Get-Item -LiteralPath "$file-wal" -Force).Length -gt 0) { return 'danneggiata' }
   if (-not $node) { return 'parziale' }
   $ErrorActionPreference = 'Continue' # con Stop, PowerShell 5.1 si ferma se Node scrive un avviso
   try { $r = & $node --no-warnings -e $controllo $file $(if ($b[18] -eq 2) { 'wal' } else { '-' }) 2>$null } catch { $r = '' }
@@ -106,7 +110,7 @@ if (-not $Elenco) {
         Write-Host 'Per ripristinare una copia diversa, rilanciare il comando.'
         exit 0
       }
-      $prima = Get-ChildItem (Split-Path -Parent $data) -Directory -Filter 'data_prima_del_ripristino_*' | Sort-Object Name -Descending | Select-Object -First 1
+      $prima = Get-ChildItem (Split-Path -Parent $data) -Directory -Filter "$messiDaParte*" | Sort-Object Name -Descending | Select-Object -First 1
       if ($prima) { Rename-Item $prima.FullName (Split-Path -Leaf $data); Write-Host "Rimessi al loro posto i dati di prima (erano in $($prima.Name))." -ForegroundColor Yellow }
     } catch {
       Write-Host "Recupero non riuscito: $($_.Exception.Message)" -ForegroundColor Red
@@ -187,7 +191,7 @@ function Remove-Resti {
   # Prima perde il nome di copia completa: un'eliminazione interrotta non deve sembrare una copia pronta
   if (Test-Path $pronti) { Rename-Item $pronti (Split-Path -Leaf $nuovi); Remove-Item $nuovi -Recurse -Force }
 }
-$precedenti = Join-Path (Split-Path -Parent $data) "data_prima_del_ripristino_$stamp"
+$precedenti = Join-Path (Split-Path -Parent $data) "$messiDaParte$stamp"
 $spostati = $false
 try {
   Remove-Resti # di un ripristino interrotto
@@ -216,7 +220,7 @@ try {
   }
   Stop-SeAcceso # la copia può durare minuti: i resti si tolgono al prossimo ripristino
   Rename-Item $nuovi (Split-Path -Leaf $pronti)
-  if (Test-Path $data) { Rename-Item $data (Split-Path -Leaf $precedenti); $spostati = $true; Write-Host "Dati attuali spostati in data_prima_del_ripristino_$stamp" }
+  if (Test-Path $data) { Rename-Item $data (Split-Path -Leaf $precedenti); $spostati = $true; Write-Host "Dati attuali spostati in $messiDaParte$stamp" }
   Rename-Item $pronti (Split-Path -Leaf $data)
 } catch {
   Write-Host "Ripristino non riuscito: $($_.Exception.Message)" -ForegroundColor Red
@@ -237,4 +241,5 @@ if ($preparata.passwords -eq 'unreadable') { Write-Host 'Le password salvate (po
 Write-Host 'Chi era collegato deve entrare di nuovo.'
 if (Test-Path (Join-Path $Backup 'privato')) { Write-Host "Le cartelle private si ricopiano a mano da: $(Join-Path $Backup 'privato')" }
 $avvio = if ($installata) { 'dal menu Start' } else { 'con avvia_app.bat' }
+if ($spostati) { Write-Host "Wattly elimina da solo $messiDaParte$stamp quando ha più di 7 giorni: se quei dati servono ancora, copiarli altrove." }
 Write-Host "Ripristino completato. Avviare Wattly $avvio." -ForegroundColor Green

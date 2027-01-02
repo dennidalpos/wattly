@@ -93,7 +93,7 @@ export function documentsToAsk(client: Row, media: Row[], supplyPoints: Row[], t
   return [
     (!has('CI_FRONTE_RETRO', 'PATENTE', 'PASSAPORTO') || (expiry && expiry < today)) && (priv ? 'documento d\'identità valido (fronte e retro)' : 'documento d\'identità valido del legale rappresentante (fronte e retro)'),
     !client.codiceFiscale && priv && !has('TESSERA_SANITARIA') && 'tessera sanitaria o codice fiscale',
-    !priv && !has('VISURA_CAMERALE') && 'visura camerale aggiornata',
+    !priv && client.clientType !== 'CONDOMINIUM' && !has('VISURA_CAMERALE') && 'visura camerale aggiornata',
     bills.includes('LUCE') && !has('BOLLETTA_LUCE') && 'ultima bolletta della luce (tutte le pagine)',
     bills.includes('GAS') && !has('BOLLETTA_GAS') && 'ultima bolletta del gas (tutte le pagine)',
     bills.includes('') && !has('BOLLETTA_LUCE', 'BOLLETTA_GAS') && 'ultima bolletta di luce o gas (tutte le pagine)',

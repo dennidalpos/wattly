@@ -1,5 +1,5 @@
 import { REGION_PROVINCES } from './supplier-rule-fields.js';
-import { calcAgeYears, monthsDiffFromToday, validateCF, validateGasProfile, validateIBAN, validatePIVA, validatePOD, validatePDR, validateSDI } from './validators.js';
+import { calcAgeYears, isExtraEuCitizenship, monthsDiffFromToday, validateCF, validateGasProfile, validateIBAN, validatePIVA, validatePOD, validatePDR, validateSDI } from './validators.js';
 
 /** Documento da cui sono state ricavate le regole di un fornitore. */
 export interface RuleSource {
@@ -402,8 +402,9 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
     }
   }
   if (r.excludedOutgoingSuppliers?.length && sp?.fornitoreAttuale) {
-    const outLow = sp.fornitoreAttuale.toLowerCase();
-    const hit = r.excludedOutgoingSuppliers.find((x) => outLow.includes(x.toLowerCase()));
+    // Solo dall'inizio di una parola: "Eni" non è dentro "Sorgenia", mentre "Hera" vale anche per "Heracomm"
+    const outLow = ` ${sp.fornitoreAttuale.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')}`;
+    const hit = r.excludedOutgoingSuppliers.find((x) => outLow.includes(` ${x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`));
     if (hit) {
       blockers.push({
         severity: 'BLOCKER',
@@ -483,7 +484,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
     if (c.ccIntestatarioTipo === 'DIVERSO') {
       reqDocs.push({
         label: 'Documento intestatario C/C diverso',
-        present: media.has('CI_FRONTE_RETRO') || media.has('DELEGA_TITOLO_IMMOBILE'),
+        present: media.has('DOC_INTESTATARIO_CC') || media.has('CI_FRONTE_RETRO') || media.has('DELEGA_TITOLO_IMMOBILE'),
         note: 'Obbligatoria firma congiunta + copia documento intestatario conto.'
       });
     }
@@ -628,7 +629,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
     if (r.foreignBornMustOwnOrDepositEur && sp?.titoloImmobile !== 'PROPRIETARIO') {
       warnings.push({ severity: 'WARNING', code: 'FOREIGN_DEPOSIT', title: `Nati all'estero non proprietari: deposito €${r.foreignBornMustOwnOrDepositEur}`, detail: `${r.name} richiede atto di proprietà o deposito anticipato.` });
     }
-    reqDocs.push({
+    if (isExtraEuCitizenship(c.cittadinanza)) reqDocs.push({
       label: 'Permesso di Soggiorno (extra-UE)',
       present: media.has('PERMESSO_SOGGIORNO') || !!c.permessoSoggiornoNum,
       note: 'Richiesto da alcuni fornitori per cittadini extracomunitari.'

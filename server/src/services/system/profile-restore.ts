@@ -25,7 +25,7 @@ import { loginSite } from '../portals/portal-accounts.js';
 import { runBackup } from './backup.js';
 import { loginTaken, usernameRule } from './logins.js';
 import { baseProfileOfRole, roleIdBySlug } from './permissions.js';
-import { all, countsOf, dataColumns, payloadSchema, PROFILE_KIND, PROFILE_USER_COLS, type ProfileCounts, type ProfilePayload, removeQuietly, type Row, TEMP_DIR } from './profile-file.js';
+import { all, countsOf, dataColumns, earningKeyParts, payloadSchema, PROFILE_KIND, PROFILE_USER_COLS, type ProfileCounts, type ProfilePayload, removeQuietly, type Row, TEMP_DIR } from './profile-file.js';
 import { encryptSecret } from './secrets.js';
 
 const EXPIRES_MS = 30 * 60_000;
@@ -410,15 +410,25 @@ function addProfile(payload: ProfilePayload, userId: number, warnings: Set<strin
   }
 
   // Registro compensi ed estratti conto trimestrali (#230)
+  // Con l'id di prima la chiave parlerebbe di un altro mandato: un compenso diverso sembrerebbe già registrato, e la proposta giusta tornerebbe
+  const earnings = payload.earningsEntries.map((e) => {
+    const k = earningKeyParts(e.data.source_key);
+    if (!k) return e;
+    const s = e.source;
+    const id = k.kind === 'm' ? mandateIds.get((s?.mandateRef ?? e.mandateRef)!)
+      : k.kind === 'o:a' ? s?.agencyName && find.agency(s.agencyName)
+        : s?.portalSlug && s.portalAdapter && find.portal({ portalSlug: s.portalSlug, portalAdapter: s.portalAdapter })?.id;
+    return { ...e, data: { ...e.data, source_key: id ? `${k.kind}:${String(id)}:${k.period}` : null } };
+  });
   const existingEarnings = all('SELECT * FROM earnings_entries WHERE user_id = ? ORDER BY id', userId);
   const knownEarnings = pair(
-    payload.earningsEntries.map((e) => e.data),
+    earnings.map((e) => e.data),
     existingEarnings,
     by('source_key'),
     by('collection_date', 'doc_number', 'principal_name'),
     by('created_at', 'principal_name', 'net_amount')
   );
-  payload.earningsEntries.forEach((e, i) => {
+  earnings.forEach((e, i) => {
     if (knownEarnings[i] !== null) return;
     const storedPath = e.file
       ? place(UPLOADS_DIR, e.file, ['compensi', String(userId)], cleanFileName(String(e.data.attachment_name || 'allegato')))

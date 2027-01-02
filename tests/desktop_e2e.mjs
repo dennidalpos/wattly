@@ -1176,11 +1176,19 @@ async function packaged() {
       // Senza più processi di Wattly lo sta leggendo un altro programma, come un antivirus: deve durare poco
       const { active } = await hidden.state();
       const since = Date.now();
-      const free = await until('Wattly.exe libero', () => !occupied(), 3).catch(() => false);
-      used = `${active} processi di Wattly, ${free ? `libero dopo ${Date.now() - since} ms` : occupied()}`;
+      const holders = new Set();
+      const free = await until('Wattly.exe libero', async () => {
+        for (const h of await hidden.holders(EXE)) holders.add(h);
+        return !occupied();
+      }, 3).catch(() => false);
+      used = `${active} processi di Wattly, ${free ? `libero dopo ${Date.now() - since} ms` : occupied()}, lo teneva: ${[...holders].join(', ') || 'nessun programma visto da Windows'}`;
       if (!active && free) { console.log(`Wattly.exe occupato da un altro programma: ${used}`); used = ''; }
     }
     check(!used, 'Wattly.exe: finito il comando, l\'installatore lo può sovrascrivere', used);
+    const held = fs.openSync(EXE, 'r');
+    const who = await hidden.holders(EXE);
+    fs.closeSync(held);
+    check(who.some((h) => h.endsWith(` PID ${process.pid}`)), 'Wattly.exe: se resta occupato, la prova sa dire da chi', who.join(', '));
     const gone = await until('tutti i processi usciti', async () => { const x = await hidden.state(); return x.active === 0 && x; }, 90).catch(() => hidden.state());
     check(command.code === 0 && gone.active === 0 && gone.code === 0 && await w.off(), `Wattly.exe: l'installatore chiude anche quello con la finestra in ${seconds(from, Date.now())}, senza lasciare processi`, JSON.stringify([command.code, gone]));
   } finally {

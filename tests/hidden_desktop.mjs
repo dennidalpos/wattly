@@ -44,6 +44,19 @@ public static class Nascosto {
   [DllImport("kernel32")] static extern bool GetExitCodeProcess(IntPtr p, out int code);
   [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
 
+  // Gestore dei riavvii di Windows: quello che usa anche un installatore per sapere chi tiene un file
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct RM_PROCESS_INFO {
+    public int pid; public System.Runtime.InteropServices.ComTypes.FILETIME started;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string name;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string service;
+    public int type; public uint status, session; [MarshalAs(UnmanagedType.Bool)] public bool restartable;
+  }
+  [DllImport("rstrtmgr", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint session, int flags, StringBuilder key);
+  [DllImport("rstrtmgr", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint session, uint files, string[] names, uint apps, IntPtr a, uint services, IntPtr s);
+  [DllImport("rstrtmgr")] static extern int RmGetList(uint session, out uint needed, ref uint count, [In, Out] RM_PROCESS_INFO[] info, ref uint reasons);
+  [DllImport("rstrtmgr")] static extern int RmEndSession(uint session);
+
   static IntPtr desktop, job, process;
 
   static void Must(bool ok, string what) { if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error(), what + ": errore " + Marshal.GetLastWin32Error()); }
@@ -97,6 +110,23 @@ public static class Nascosto {
     IntPtr data = Marshal.AllocHGlobal(48);
     try { Must(QueryInformationJobObject(job, 1, data, 48, IntPtr.Zero), "QueryInformationJobObject"); return Marshal.ReadInt32(data, 40); } finally { Marshal.FreeHGlobal(data); }
   }
+  /** Nome e PID dei programmi che tengono aperto il file in questo momento. */
+  public static string[] Holders(string file) {
+    uint session;
+    int e = RmStartSession(out session, 0, new StringBuilder(33));
+    if (e != 0) throw new Win32Exception(e, "RmStartSession: errore " + e);
+    try {
+      e = RmRegisterResources(session, 1, new string[] { file }, 0, IntPtr.Zero, 0, IntPtr.Zero);
+      if (e != 0) throw new Win32Exception(e, "RmRegisterResources: errore " + e);
+      uint needed, count = 32, reasons = 0;
+      RM_PROCESS_INFO[] info = new RM_PROCESS_INFO[count];
+      e = RmGetList(session, out needed, ref count, info, ref reasons);
+      if (e != 0) throw new Win32Exception(e, "RmGetList: errore " + e);
+      string[] all = new string[count];
+      for (int i = 0; i < count; i++) all[i] = info[i].name + (info[i].service == "" ? "" : " (" + info[i].service + ")") + " PID " + info[i].pid;
+      return all;
+    } finally { RmEndSession(session); }
+  }
   /** 259 finché è acceso. */
   public static int ExitCode() { int code; GetExitCodeProcess(process, out code); return code; }
 
@@ -121,13 +151,14 @@ try {
     if ($c[0] -eq 'finestre') { ConvertTo-Json -Compress -InputObject @([Nascosto]::Windows()) }
     elseif ($c[0] -eq 'manda') { ConvertTo-Json ([Nascosto]::Post([long]$c[1], [uint32]$c[2], [long]$c[3])) }
     elseif ($c[0] -eq 'stato') { ConvertTo-Json -Compress @{ active = [Nascosto]::Active(); code = [Nascosto]::ExitCode() } }
+    elseif ($c[0] -eq 'chi') { ConvertTo-Json -Compress -InputObject @(try { [Nascosto]::Holders([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c[1]))) } catch { "non si sa: $_" }) }
     else { break }
   }
 } finally { [Nascosto]::Close() }`;
 
 /**
  * Avvia `exe` con `env` su un desktop nuovo. `windows` dà le finestre di quel desktop, `post` manda un messaggio a una di loro,
- * `state` quanti processi del programma sono ancora accesi e il codice d'uscita del primo, `close` chiude quelli che restano.
+ * `holders` chi tiene aperto un file, `state` quanti processi del programma sono ancora accesi e il codice d'uscita del primo, `close` chiude quelli che restano.
  * @param {string} exe @param {NodeJS.ProcessEnv} env
  */
 export function hiddenDesktop(exe, env) {
@@ -159,6 +190,8 @@ export function hiddenDesktop(exe, env) {
     post: (hwnd, message, w = 0) => ask(`manda ${hwnd} ${message} ${w}`),
     /** @returns {Promise<{ active: number, code: number }>} */
     state: () => ask('stato'),
+    /** @returns {Promise<string[]>} */
+    holders: (file) => ask(`chi ${Buffer.from(file).toString('base64')}`),
     async close() {
       proc.stdin.end();
       const timer = setTimeout(() => { proc.kill(); }, 20_000);

@@ -2,7 +2,7 @@
 export function toNumber(v: string): number | null {
   let s = v;
   if (/,\d{3}\.\d+$/.test(s)) s = s.replace(/,/g, '');
-  else if (s.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',') || /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
 }
 
