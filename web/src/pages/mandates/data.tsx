@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import type { SupplierAffiliation } from '../../lib/affiliations';
 import type { SupplierForm } from './supplier-forms';
+import { useLatest } from '../../lib/useLatest';
 import { tr } from '../../i18n';
 
 /**
@@ -89,13 +90,16 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
   const [added, setAdded] = useState<Sup[]>([]);
   const [users, setUsers] = useState<UserOpt[]>([]);
 
+  const startLoad = useLatest();
   const reload = useCallback(async () => {
+    const isLast = startLoad();
     try {
       const [m, a, s] = await Promise.all([
         api<{ mandates: Mandate[] }>('/api/mandates'),
         api<{ agencies: Agency[]; portals: PortalOpt[] }>('/api/mandates/agencies'),
         api<{ suppliers: Supplier[]; openDivergencesTotal?: number; catalogLoaded?: boolean }>('/api/suppliers')
       ]);
+      if (!isLast()) return;
       setMandates(m.mandates);
       setAgencies(a.agencies);
       setPortals(a.portals);
@@ -103,8 +107,8 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
       setOpenDivergencesTotal(s.openDivergencesTotal ?? 0);
       setCatalogLoaded(Boolean(s.catalogLoaded));
       setError('');
-    } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
-  }, []);
+    } catch (e) { if (isLast()) setError((e as Error).message); } finally { if (isLast()) setLoading(false); }
+  }, [startLoad]);
   // Anche dopo ogni aggiornamento dal portale
   useEffect(() => { void reload(); }, [reload, lastFinishedAt]);
   const addSupplier = useCallback(async (name: string) => {

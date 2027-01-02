@@ -3067,6 +3067,209 @@ try {
       await S.call('DELETE', `/api/clients/${client.id}`);
     }),
 
+    group('Clienti, mandati e fornitori: scelte e risposte di prima', async () => {
+      const made = async (url, body) => { const r = await S.call('POST', url, body); check(r.status < 300, `scelte: ${url}`, JSON.stringify(r.body).slice(0, 200)); return r.body; };
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'scelte', password: 'AgenteProva2027', fullName: 'SCELTE PROVA', roleId: await roleId(A, 'admin') });
+      const S = session(srv.base, 'UiTest/1.0');
+      await S.login('scelte', 'AgenteProva2027', PASSWORD);
+      const [uno, due] = [(await made('/api/suppliers', { name: 'SCELTE UNO' })).supplier, (await made('/api/suppliers', { name: 'SCELTE DUE' })).supplier];
+      const [nord, sud] = [(await made('/api/mandates/agencies', { name: 'AGENZIA SCELTE NORD', supplierIds: [uno.id] })).agency, (await made('/api/mandates/agencies', { name: 'AGENZIA SCELTE SUD', supplierIds: [due.id] })).agency];
+      const { client } = await made('/api/clients', { clientType: 'PRIVATE', cognome: 'SCELTE', nome: 'MARIO', sesso: 'M', birthDate: '1980-01-15', birthPlace: 'MANTOVA', birthProv: 'MN' });
+      const { supplyPoint } = await made('/api/supply-points', { clientId: client.id, commodity: 'LUCE', code: 'IT001E12345678' });
+      const form = new FormData();
+      form.append('clientId', String(client.id));
+      form.append('category', 'ALTRO');
+      form.append('files', new Blob([(await fakeBillImages({ name: 'PROVA' })).png], { type: 'image/png' }), 'scelte.png');
+      await made('/api/media/upload', form);
+      const p = await browser.newPage();
+      const seller = (n) => ({ vat: `0000000000${n}`, name: `VENDITORE ${n}`, address: null, site: null, contacts: null, power: true, gas: false, isNew: false, supplier: null, offers: null });
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const real = window.fetch;
+        const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+        const sellers = ${JSON.stringify([1, 2, 3].map(seller))};
+        window.fetch = async (url, o) => {
+          const u = String(url?.url || url);
+          const method = o?.method || 'GET';
+          if (u.includes('/cte-options')) return json({ options: [{ id: 901, fileName: 'CTE-UNO.pdf', folderPath: '', supplierLabel: 'F', expiryDate: null, sourceLabel: 'Archivio', hasLocalFile: true }] });
+          if (u.endsWith('/api/contracts') && method === 'POST') return json({ error: 'Profilo da completare', code: 'AGENT_PROFILE_INCOMPLETE', link: '/impostazioni/profilo' }, 403);
+          const div = /divergences\\?supplierId=(\\d+)/.exec(u);
+          if (div) return json({ divergences: [{ supplierId: Number(div[1]), kind: 'DATA_DIFF', severity: 'LOW', title: 'DIVERGENZA DI ' + div[1], detail: '', fingerprint: 'x', affectedLayers: [], diffs: [], acknowledged: false }] });
+          if (u.endsWith('/api/supplier-catalog/import')) return json({ created: [{ slug: 'x', name: 'X' }], skipped: [] });
+          if (u.includes('/api/supplier-catalog?')) {
+            const page = Number(new URL(u, location.href).searchParams.get('page'));
+            return json({ files: [{ commodity: 'POWER', file: 'f', date: null, loadedAt: '2027-01-01', rows: 3 }], results: page === 1 ? sellers.slice(0, 2) : sellers.slice(2), total: 60, page, pageSize: 50, totalPages: 2, counts: { all: 60, power: 60, gas: 0, dual: 0, added: 0, notAdded: 60, newCount: 0, withOffers: 0 }, offers: null, autoUpdate: 'OFF', lastRun: null });
+          }
+          if (u.endsWith('/api/suppliers') && method === 'GET' && window.__diverging !== undefined) {
+            const body = await (await real(url, o)).json();
+            return json({ ...body, openDivergencesTotal: window.__diverging, suppliers: body.suppliers.map((s) => ({ ...s, openDivergencesCount: s.id === ${uno.id} ? window.__diverging : 0 })) });
+          }
+          if (u.endsWith('/api/portal') && window.name === 'portale') return json({ paused: false, portals: [{ id: 77, slug: 'prova', name: 'PORTALE SCELTE', baseUrl: 'https://portale.example.com', schedule: { enabled: true, hour: 6 }, nextSyncAt: null, account: { username: 'prova', hasSavedPassword: true, autoSync: true, displayName: null, lastLoginAt: null, lastSyncAt: null, lastSyncStatus: 'ok', lastError: null }, job: null, lastRun: null }] });
+          if (u.endsWith('/api/io/import/status')) return json({ affiliations: [{ key: 'a:77', name: 'Agenzia Modulo', portalId: 77 }] });
+          return real(url, o);
+        };
+      })()` });
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+      await p.signIn(srv.base, 'scelte', PASSWORD);
+
+      // Codice fiscale: un comune scelto e poi annullato non conta più
+      await p.goto(`${srv.base}/clienti/${client.id}/anagrafica`);
+      await p.eval("__t.field('Comune di nascita').focus(); true");
+      await p.fill('Comune di nascita', 'ROMA');
+      await p.until("[...document.querySelectorAll('[role=option]')].some((o) => o.textContent.startsWith('ROMA'))", 'comuni proposti');
+      await p.press('ArrowDown');
+      await p.press('Enter');
+      await p.until("__t.field('Prov. nascita').value === 'RM'", 'comune scelto');
+      await p.click('button', 'Annulla modifiche');
+      await p.until("__t.field('Comune di nascita').value === 'MANTOVA'", 'comune di prima');
+      await p.click('button', 'Calcola');
+      await p.until("__t.field('Codice fiscale').value.length === 16", 'codice calcolato');
+      check(await p.eval("__t.field('Codice fiscale').value.slice(11, 15) === 'E897'"), 'codice fiscale: dopo «Annulla modifiche» si calcola con il comune in vista', await p.eval("__t.field('Codice fiscale').value"));
+      await p.click('button', 'Annulla modifiche');
+
+      // Campo rifiutato dal server: annullando sparisce anche l'errore
+      await p.fill('Prov. nascita', 'ZZ');
+      await p.click('button', 'Salva');
+      await p.click('button', 'Salva comunque');
+      await p.see('Provincia inesistente');
+      await p.click('button', 'Annulla modifiche');
+      await p.settled();
+      check(!(await p.eval("document.querySelector('main form').innerText.includes('Provincia inesistente')")), 'anagrafica: «Annulla modifiche» toglie anche l\'errore del campo');
+
+      // Ciò che si scrive mentre si salva resta
+      await p.fill('Prov. nascita', 'MN');
+      await p.fill('Note', 'PRIMA');
+      await p.eval(`window.__hold = /^PUT .*clients/; true`);
+      await p.click('button', 'Salva');
+      await p.until('window.__held.length === 1', 'salvataggio in attesa');
+      await p.fill('Note', 'PRIMA E DOPO');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.see('Anagrafica salvata.');
+      check(await p.eval("__t.field('Note').value === 'PRIMA E DOPO' && !!__t.button('Annulla modifiche')"), 'anagrafica: ciò che si scrive durante il salvataggio resta, da salvare', await p.eval("__t.field('Note').value"));
+      await p.eval("__t.button('Annulla modifiche')?.click(); true");
+
+      // Allegato: dalla fornitura alla pratica, e due riletture che si accavallano
+      const { contract } = await made('/api/contracts', { clientId: client.id, supplierId: uno.id, supplierName: uno.name, commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', status: 'BOZZA' });
+      await p.goto(`${srv.base}/clienti/${client.id}/allegati`);
+      const linked = (v) => p.until(`__t.field('Collega scelte.png')?.value === '${v}'`, `collegato a ${v}`, 4000).then(() => true, () => false);
+      await p.choose('Collega scelte.png', `sp:${supplyPoint.id}`);
+      check(await linked(`sp:${supplyPoint.id}`), 'allegato: collegato alla fornitura');
+      await p.choose('Collega scelte.png', `ct:${contract.id}`);
+      check(await linked(`ct:${contract.id}`), 'allegato: dalla fornitura passa alla pratica scelta', await p.eval("__t.field('Collega scelte.png').value"));
+      await p.eval(`window.__hold = /^GET .api.clients.${client.id}$/; true`);
+      await p.choose('Collega scelte.png', `sp:${supplyPoint.id}`);
+      await p.until('window.__held.length === 1', 'prima rilettura in attesa');
+      await p.eval('window.__hold = null; true');
+      await p.eval(`(() => { const e = __t.field('Collega scelte.png'); e.value = ''; e.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+      await linked('');
+      await p.eval('window.__release()');
+      await p.settled();
+      check(await linked(''), 'scheda cliente: una rilettura lenta non riporta i dati di prima', await p.eval("__t.field('Collega scelte.png').value"));
+
+      // Pratica nuova: cambiando fornitore con il mandato la CTE dell'altro non resta; il blocco del profilo non riappare
+      const { mandate } = await made('/api/mandates', { kind: 'DIRETTO', supplierId: due.id, status: 'ATTIVO' });
+      const { mandate: other } = await made('/api/mandates', { kind: 'AGENZIA', agencyId: nord.id, status: 'ATTIVO' });
+      await p.goto(`${srv.base}/clienti/${client.id}/pratiche`);
+      await p.click('button', 'Nuova pratica');
+      await p.until("!!document.querySelector('dialog[open]')", 'pannello aperto');
+      await p.choose('Fornitore', String(uno.id));
+      await p.until("[...__t.field('Documento dell\\'offerta (CTE)').options].some((o) => o.value === '901')", 'CTE proposte');
+      await p.choose("Documento dell'offerta (CTE)", '901');
+      await p.choose('Mandato', String(mandate.id));
+      await p.until(`__t.field('Fornitore').value === '${due.id}'`, 'fornitore del mandato');
+      check(await p.eval("__t.field('Documento dell\\'offerta (CTE)').value === ''"), 'pratica nuova: la CTE del fornitore di prima non resta');
+      await p.click('button', 'Crea pratica');
+      await p.see('Completa il profilo');
+      await p.press('Escape');
+      await p.click('button', 'Chiudi senza salvare');
+      await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+      await p.click('button', 'Nuova pratica');
+      await p.until("!!document.querySelector('dialog[open]')", 'pannello riaperto');
+      check(!(await p.eval("document.querySelector('dialog[open]').textContent.includes('Completa il profilo')")), 'pratica nuova: riaperta, il blocco di prima non c\'è');
+
+      // File scelti da tastiera, e lo stesso file scelto due volte
+      const bill = path.join(DATA, 'scelte.pdf');
+      fs.writeFileSync(bill, '%PDF-1.4 prova');
+      for (const [url, fail] of [['/clienti/nuovo-da-documento', 'extraction'], ['/pratiche/aggiorna-da-file', 'portal-export']]) {
+        await p.goto(srv.base + url);
+        await p.until("!!document.querySelector('main label input[type=file]')", 'campo del file');
+        check(await p.eval("(() => { const e = document.querySelector('main label input[type=file]'); e.focus(); return document.activeElement === e; })()"), `${url}: il file si sceglie anche da tastiera`);
+        await p.eval(`window.__fail = /${fail}/; true`);
+        await p.upload('main label input[type=file]', [bill]);
+        await p.see('Errore di prova');
+        check(await p.eval("document.querySelector('main label input[type=file]').value === ''"), `${url}: dopo un errore si può scegliere di nuovo lo stesso file`);
+        p.errors.length = 0;
+      }
+
+      // Mandato: un codice legato a un fornitore che la nuova agenzia non ha si vede com'è
+      await p.goto(`${srv.base}/fornitori/mandati`);
+      await p.click('button', `Modifica ${other.label}`);
+      await p.click('button', 'Aggiungi codice');
+      await p.choose('Fornitore del codice 1', String(uno.id));
+      await p.choose('Agenzia', String(sud.id));
+      check(await p.eval("__t.field('Fornitore del codice 1').selectedOptions[0]?.textContent === 'SCELTE UNO'"), 'mandato: il fornitore del codice resta scritto cambiando agenzia', await p.eval("__t.field('Fornitore del codice 1').selectedOptions[0]?.textContent"));
+
+      // Divergenze: quelle del fornitore di prima non finiscono sotto un altro; risolta l'ultima, l'elenco torna intero
+      await p.goto(`${srv.base}/fornitori?supplier=${due.slug}`);
+      await p.see(`DIVERGENZA DI ${due.id}`);
+      await p.eval(`window.__diverging = 1; window.__hold = /supplierId=${uno.id}&/; true`);
+      await p.click('button', 'Segna non trattato');
+      await p.click('button', 'Divergenze con elenco ufficiale (1)');
+      await p.click('css', 'main button[aria-current], main .divide-y button.flex-1');
+      await p.until('window.__held.length >= 1', 'divergenze del primo in attesa');
+      check(!(await p.eval(`document.querySelector('main').innerText.includes('DIVERGENZA DI ${due.id}')`)), 'divergenze: cambiando fornitore quelle di prima spariscono subito');
+      await p.eval('window.__diverging = 0; window.__hold = null; window.__release()');
+      await p.click('button', 'Segna non trattato');
+      await p.until("!__t.text().includes('Mostrando solo divergenze')", 'filtro delle divergenze tolto');
+      await p.settled();
+      check(!(await p.eval("document.querySelector('main').innerText.includes('Nessun fornitore con questi filtri')")), 'divergenze: sistemata l\'ultima, l\'elenco dei fornitori non resta vuoto');
+
+      // Elenco ufficiale: aggiungerne uno non toglie le altre spunte; la pagina cambiata intanto resta quella scelta
+      await p.goto(`${srv.base}/fornitori?tab=ufficiale`);
+      await p.see('VENDITORE 2');
+      await p.click('css', 'input[aria-label="Seleziona VENDITORE 1"]');
+      await p.eval('window.__hold = /catalog.import/; true');
+      await p.click('button', 'Aggiungi VENDITORE 2');
+      await p.until('window.__held.length === 1', 'aggiunta in attesa');
+      await p.click('button', 'Successiva');
+      await p.see('VENDITORE 3');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.see('aggiunto ai fornitori');
+      await p.settled();
+      check(await p.eval("__t.text().includes('VENDITORE 3') && !__t.text().includes('VENDITORE 1')"), 'elenco ufficiale: dopo un\'aggiunta resta la pagina scelta');
+      check(await p.eval("__t.text().includes('1 selezionati')"), 'elenco ufficiale: aggiungerne uno lascia spuntati gli altri');
+
+      // Compensi: l'anno scelto per ultimo; un estratto conto salvato non cambia mandato o trimestre
+      for (const [y, amount] of [[2024, 24], [2025, 25]]) await made('/api/earnings', { principalName: 'SCELTE', docType: 'FATTURA', status: 'INCASSATA', collectionDate: `${y}-05-10`, taxableAmount: amount, netAmount: amount });
+      await S.call('PUT', '/api/earnings/statements', { mandateId: mandate.id, year: 2025, quarter: 2, statementAmount: '10' });
+      await p.goto(`${srv.base}/provvigioni/compensi`);
+      await p.until("[...(__t.field('Anno fiscale')?.options || [])].some((o) => o.value === '2024')", 'anni');
+      await p.eval('window.__hold = /earnings.year=2024/; true');
+      await p.choose('Anno fiscale', '2024');
+      await p.until('window.__held.length === 1', '2024 in attesa');
+      await p.choose('Anno fiscale', '2025');
+      await p.see('Imponibile 2025');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+      check(await p.eval("__t.text().includes('Imponibile 2025') && !__t.text().includes('Imponibile 2024')"), 'compensi: la risposta dell\'anno di prima non copre quello scelto');
+      await p.goto(`${srv.base}/provvigioni/compensi`);
+      await p.until("[...(__t.field('Anno fiscale')?.options || [])].some((o) => o.value === '2025')", 'anni');
+      await p.choose('Anno fiscale', '2025');
+      await p.click('button', 'Modifica estratto');
+      check(await p.eval("__t.field('Trimestre').disabled && __t.field('Mandato').disabled"), 'estratto conto salvato: mandato e trimestre non si cambiano, ne nascerebbe un secondo');
+
+      // Accesso al portale: annullando le caselle tornano com'erano
+      await p.eval("window.name = 'portale'; true");
+      await p.goto(`${srv.base}/portali/accessi`);
+      await p.click('button', 'Cambia credenziali');
+      const auto = "[...document.querySelectorAll('main label')].find((l) => l.textContent.includes('Aggiorna da solo')).querySelector('input')";
+      await p.eval(`${auto}.click(); true`);
+      await p.click('button', 'Annulla');
+      check(await p.eval(`${auto}.checked`), 'accesso al portale: annullando, l\'aggiornamento automatico risulta com\'è salvato');
+      await p.eval("window.name = ''; true");
+      check(p.errors.length === 0, 'scelte: nessun errore JavaScript', p.errors[0]);
+      await A.call('PATCH', `/api/suppliers/bulk-active`, { ids: [uno.id, due.id], isActive: false });
+    }),
+
     group('Recapiti, cronologia, utenti', async () => {
       // Un agente suo, così gli elenchi hanno solo questi clienti, e un amministratore per la tabella degli utenti
       const make = async (username, role) => {

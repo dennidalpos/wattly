@@ -182,10 +182,10 @@ export function AttachCteModal({
                 {formatStandardMediaName(category, customLabel, file?.name || 'offerta.pdf')}
               </code>
             </div>
-            <label className="flex flex-col items-center justify-center rounded-md border border-dashed border-field bg-slate-50 px-4 py-6 cursor-pointer hover:bg-slate-100">
+            <label className="flex flex-col items-center justify-center rounded-md border border-dashed border-field bg-slate-50 px-4 py-6 cursor-pointer hover:bg-slate-100 focus-ring">
               <Upload className="w-5 h-5 text-muted mb-1" aria-hidden="true" />
               <span className="font-medium text-slate-700">{file ? file.name : tr('Scegli PDF della CTE…')}</span>
-              <input type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+              <input type="file" accept=".pdf,application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
             </label>
           </div>
         )}

@@ -28,9 +28,10 @@
   }
 }
 
-/* Contorno di ciò che ha il focus da tastiera; `focus-ring-inset` dove il riquadro intorno lo taglierebbe. */
+/* Contorno di ciò che ha il focus da tastiera, anche quando è nel campo del file nascosto dentro un pulsante; `focus-ring-inset` dove il riquadro intorno lo taglierebbe. */
 @utility focus-ring {
-  &:focus-visible {
+  &:focus-visible,
+  &:has(> input[type='file']:focus-visible) {
     outline: 2px solid var(--color-sky-600);
     outline-offset: 2px;
   }

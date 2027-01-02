@@ -189,7 +189,9 @@ export function ContractFields({ value, onChange, options, clientId, clientType,
             <OptionSelect value={v.mandateId} current={channelLabel(names?.mandate ?? null)} options={options.mandates} empty={!isNew || options.mandates.length ? tr('Nessun mandato') : tr('Nessun mandato attivo')} onChange={(id) => {
               const m = options.mandates.find((x) => x.id === id);
               // Il fornitore deve essere tra quelli del mandato (se il mandato li elenca)
-              onChange({ mandateId: id, supplierId: m?.suppliers.length === 1 ? m.suppliers[0].id : sells(m, v.supplierId) ? v.supplierId : null });
+              const supplierId = m?.suppliers.length === 1 ? m.suppliers[0].id : sells(m, v.supplierId) ? v.supplierId : null;
+              // Cambiando fornitore la CTE scelta è di un altro
+              onChange({ mandateId: id, supplierId, ...(supplierId === v.supplierId ? {} : { cteModulisticaId: null }) });
             }} />
           </Field>
           {isNew && options.mandates.length === 0 && <Link to="/fornitori/mandati" className="text-sky-700 tap-link hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}

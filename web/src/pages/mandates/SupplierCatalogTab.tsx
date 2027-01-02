@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Download, Plus, Upload } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useJobRunner } from '../../api/jobs';
@@ -80,32 +80,33 @@ export function SupplierCatalogTab({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
 
-  const load = useCallback(async (alive: () => boolean = () => true) => {
-    try {
-      const qs = new URLSearchParams({
-        q,
-        page: String(page),
-        pageSize: String(pageSize),
-        commodity,
-        status,
-        offers: withOffers ? '1' : ''
-      });
-      const found = await api<CatalogResponse>(`/api/supplier-catalog?${qs.toString()}`);
-      if (alive()) {
-        setData(found);
-        setError('');
-        if (found.page !== page) setPage(found.page);
-      }
-    } catch (e) {
-      if (alive()) setError((e as Error).message);
-    }
-  }, [q, page, pageSize, commodity, status, withOffers]);
+  /** Rilettura chiesta da un pulsante: passa sempre dalla ricerca di adesso, non da quella di quando si è premuto */
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     let on = true;
-    const t = setTimeout(() => void load(() => on), 180);
+    const t = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({
+          q,
+          page: String(page),
+          pageSize: String(pageSize),
+          commodity,
+          status,
+          offers: withOffers ? '1' : ''
+        });
+        const found = await api<CatalogResponse>(`/api/supplier-catalog?${qs.toString()}`);
+        if (!on) return;
+        setData(found);
+        setError('');
+        if (found.page !== page) setPage(found.page);
+      } catch (e) {
+        if (on) setError((e as Error).message);
+      }
+    }, 180);
     return () => { on = false; clearTimeout(t); };
-  }, [load]);
+  }, [q, page, pageSize, commodity, status, withOffers, version]);
 
   const run = async (what: string, work: () => Promise<string>) => {
     setBusy(what);
@@ -123,13 +124,13 @@ export function SupplierCatalogTab({
     setSelected(new Set());
     setPage(1);
     onChanged();
-    await load();
+    reload();
     return tr('Elenco aggiornato.');
   });
 
   const downloadOffers = () => run('offers', async () => {
     await jobs.run('/api/supplier-catalog/offers/download', { method: 'POST' });
-    await load();
+    reload();
     return tr('Offerte attive aggiornate.');
   });
 
@@ -142,7 +143,7 @@ export function SupplierCatalogTab({
       setSelected(new Set());
       setPage(1);
       onChanged();
-      await load();
+      reload();
       return tr('Elenco aggiornato.');
     });
   };
@@ -165,9 +166,10 @@ export function SupplierCatalogTab({
       method: 'POST',
       body: JSON.stringify({ vats, isActive })
     });
-    setSelected(new Set());
+    // Gli altri già spuntati restano
+    setSelected((prev) => new Set([...prev].filter((v) => !vats.includes(v))));
     onChanged();
-    await load();
+    reload();
     if (res.created.length === 1) {
       return isActive
         ? tr('"{{name}}" aggiunto ai fornitori.', { name: res.created[0].name })
@@ -190,7 +192,7 @@ export function SupplierCatalogTab({
         body: JSON.stringify({ supplierId: id, kind: 'UNLINKED_VAT' })
       });
       onChanged();
-      await load();
+      reload();
       return tr('Fornitore collegato alla fonte ufficiale.');
     });
   };
@@ -272,7 +274,7 @@ export function SupplierCatalogTab({
                   <Download className="w-3.5 h-3.5" /> {data?.offers ? tr('Aggiorna le offerte attive') : tr('Scarica le offerte attive')}
                 </Button>
               )}
-              <label className={`inline-flex items-center gap-1 px-2 py-1 font-semibold text-brand underline cursor-pointer tap-link focus-within:ring-2 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+              <label className={`inline-flex items-center gap-1 px-2 py-1 font-semibold text-brand underline cursor-pointer tap-link focus-ring ${busy ? 'pointer-events-none opacity-60' : ''}`}>
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Carica i file a mano')}
                 <input type="file" multiple accept=".zip,.xlsx" className="sr-only" disabled={busy !== ''} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
               </label>

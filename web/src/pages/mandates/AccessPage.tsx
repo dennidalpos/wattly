@@ -107,6 +107,16 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
     }
   };
 
+  /** Tutto come salvato, anche le caselle: fuori dalla modifica dicono com'è l'accesso. */
+  const cancelEdit = () => {
+    setEditing(false);
+    setErr('');
+    setPassword('');
+    setUsername(p.account?.username || '');
+    setSavePassword(Boolean(p.account?.hasSavedPassword));
+    setAutoSync(Boolean(p.account?.autoSync));
+  };
+
   const disconnect = async () => {
     if (!(await confirm(tr('Scollegare l\'account {{name}}? Le pratiche già scaricate restano nel gestionale.', { name: p.name })))) return;
     setErr('');
@@ -184,7 +194,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
               <Button type="submit" disabled={busy} variant="primary">
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />} {busy ? tr('Verifica sul portale…') : tr('Verifica e collega')}
               </Button>
-              {p.account && <Button variant="link" onClick={() => { setEditing(false); setPassword(''); setUsername(p.account?.username || ''); }} className="text-slate-600">{tr('Annulla')}</Button>}
+              {p.account && <Button variant="link" onClick={cancelEdit} className="text-slate-600">{tr('Annulla')}</Button>}
             </div>
           </form>
         ) : p.account && (

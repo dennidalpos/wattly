@@ -107,10 +107,10 @@ export function ReplaceSignedModal({
           </Field>
         </div>
 
-        <label className="flex flex-col items-center justify-center rounded-md border-2 border-dashed border-emerald-400 bg-emerald-50/40 hover:bg-emerald-50 px-4 py-5 text-center cursor-pointer">
+        <label className="flex flex-col items-center justify-center rounded-md border-2 border-dashed border-emerald-400 bg-emerald-50/40 hover:bg-emerald-50 px-4 py-5 text-center cursor-pointer focus-ring">
           <Upload className="w-5 h-5 text-emerald-700 mb-1" aria-hidden="true" />
           <span className="font-medium text-slate-800">{file ? file.name : tr('Scegli il file firmato (PDF, JPG, PNG, HEIC…)')}</span>
-          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp,.doc,.docx,.xlsx" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp,.doc,.docx,.xlsx" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         </label>
 
         {previewName && (

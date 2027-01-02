@@ -267,7 +267,7 @@ export function ClassifyUploadModal({
         {mode === 'upload' && (
           <div className="space-y-2">
             <label
-              className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-5 text-center ${
+              className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-5 text-center focus-ring ${
                 category
                   ? 'border-brand bg-sky-50/40 hover:bg-sky-50 cursor-pointer'
                   : 'border-slate-300 bg-slate-100 text-muted cursor-not-allowed'
@@ -285,7 +285,7 @@ export function ClassifyUploadModal({
                 multiple
                 disabled={!category}
                 accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp,.doc,.docx,.xlsx"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => setFiles(Array.from(e.target.files || []))}
               />
             </label>

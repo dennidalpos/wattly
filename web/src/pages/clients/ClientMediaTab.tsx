@@ -84,7 +84,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
   /** Collega l'allegato a un'utenza o a una pratica ("" = nessuna). */
   const link = async (m: Row, value: string) => {
     const [kind, id] = value.split(':');
-    const body = kind === 'sp' ? { supplyPointId: Number(id), contractId: null } : kind === 'ct' ? { contractId: Number(id) } : { supplyPointId: null, contractId: null };
+    const body = kind === 'sp' ? { supplyPointId: Number(id), contractId: null } : kind === 'ct' ? { contractId: Number(id), supplyPointId: null } : { supplyPointId: null, contractId: null };
     try {
       await api(`/api/media/${m.id}`, { method: 'PATCH', body: JSON.stringify(body) });
       await onChanged();

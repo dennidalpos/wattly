@@ -51,8 +51,9 @@ export function searchComuni(query: string, limit = 15): ComuneIstat[] {
   const q = (query || '').trim().toUpperCase();
   if (!q) return [];
   const list = [...getComuniList(), ...getStatiEsteriList()];
-  const exact = list.filter(c => c.nome.toUpperCase().startsWith(q));
-  if (exact.length >= limit) return exact.slice(0, limit);
-  const partial = list.filter(c => !c.nome.toUpperCase().startsWith(q) && c.nome.toUpperCase().includes(q));
-  return [...exact, ...partial].slice(0, limit);
+  // Prima il nome scritto per intero: «ROMA» viene prima di «ROMANO CANAVESE», che altrimenti la lascerebbe fuori dall'elenco
+  const rank = (nome: string) => (nome === q ? 0 : nome.startsWith(q) ? 1 : nome.includes(q) ? 2 : 3);
+  const byRank: ComuneIstat[][] = [[], [], [], []];
+  for (const c of list) byRank[rank(c.nome.toUpperCase())].push(c);
+  return [...byRank[0], ...byRank[1], ...byRank[2]].slice(0, limit);
 }

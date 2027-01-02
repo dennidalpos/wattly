@@ -380,11 +380,11 @@ export function NewClientFromDocPage() {
       <Breadcrumbs fallbackBack={{ path: '/clienti', label: tr('Clienti') }} currentLabel={tr('Nuovo cliente da bolletta')} />
       <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
 
-      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
+      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer focus-ring">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
         <span className="font-semibold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
         <span className="text-muted" aria-live="polite">{busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
-        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }} />
       </label>
 
       {/* Il tipo lo propone la lettura: compare insieme ai dati, da confermare o correggere */}

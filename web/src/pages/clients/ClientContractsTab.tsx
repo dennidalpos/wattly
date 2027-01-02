@@ -128,7 +128,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     prefilled.current = false;
     markCtSaved();
   }, [showCtForm, ctForm, markCtSaved]);
-  const closeCt = usePanelClose(ctSnap.dirty || cte.file != null, () => { setShowCtForm(false); setErr(null); setCte(NO_CTE_FILE); setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); });
+  const closeCt = usePanelClose(ctSnap.dirty || cte.file != null, () => { setShowCtForm(false); setErr(null); setBlockError(null); setCte(NO_CTE_FILE); setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); });
 
   const handleCreateContract = async (e: React.FormEvent) => {
     e.preventDefault();

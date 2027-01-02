@@ -65,7 +65,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   setForm: React.Dispatch<React.SetStateAction<Row>>;
   dirty: boolean;
   onReset: () => void;
-  onSaved: (client: Row, contactWarnings: ContactWarning[]) => void;
+  /** `sent` = i campi mandati: ciò che si scrive mentre si salva resta da salvare */
+  onSaved: (client: Row, contactWarnings: ContactWarning[], sent: Row) => void;
   /** Recapiti salvati che compaiono anche su altre schede */
   contactWarnings: ContactWarning[];
   media: Row[];
@@ -80,7 +81,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   const confirmMissing = useConfirmMissing();
   const allowLeave = useAllowLeave();
   const [saving, setSaving] = useState(false);
-  const [birthBelfiore, setBirthBelfiore] = useState('');
+  /** Codice del comune di nascita scelto: vale solo finché nel campo c'è quel comune */
+  const [birthCode, setBirthCode] = useState({ place: '', belf: '' });
   /** Riscontri autorevoli ISTAT/Belfiore dal server. */
   const [placeChecks, setPlaceChecks] = useState<Record<string, { known: boolean; ok: boolean; expectedProvs: string[] }>>({});
   const [belfMap, setBelfMap] = useState<Record<string, { belf: string; nome: string; prov: string } | null>>({});
@@ -152,12 +154,12 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
     fieldErr?.field === k ? fieldErrorClass : fieldToneClass(value as string, ok);
 
   const handleComputeCf = async () => {
-    let belf = birthBelfiore;
+    let belf = birthCode.place === form.birthPlace ? birthCode.belf : '';
     if (!belf && form.birthPlace) {
       const res = await api<{ comune: ComuneHit | null }>(`/api/utils/comuni/by-name?name=${encodeURIComponent(form.birthPlace)}`);
       if (res.comune) {
         belf = res.comune.belf;
-        setBirthBelfiore(belf);
+        setBirthCode({ place: form.birthPlace, belf });
         if (!form.birthProv) setF('birthProv', res.comune.prov);
       }
     }
@@ -177,8 +179,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
       return;
     }
     const isoBirth = `${res.yyyy}-${String(res.mm).padStart(2, '0')}-${String(res.dd).padStart(2, '0')}`;
-    setBirthBelfiore(res.belf);
     const comRes = await api<{ comune: ComuneHit | null }>(`/api/utils/comuni/by-belfiore/${encodeURIComponent(res.belf)}`);
+    if (comRes.comune) setBirthCode({ place: comRes.comune.nome, belf: res.belf });
     setForm((prev) => ({
       ...prev,
       sesso: res.sex,
@@ -193,13 +195,14 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
     e.preventDefault();
     if (!(await confirmMissing(missingLabels(missingClient(form)), { once: String(clientId) }))) return;
     setSaving(true);
+    setFieldErr(null);
     try {
       const updated = await api<{ client: Record<string, any>; contactWarnings: ContactWarning[] }>(`/api/clients/${clientId}`, {
         method: 'PUT',
         // L'agente qui non si cambia: se intanto il cliente è passato a un altro, il salvataggio non lo riporta indietro
         body: JSON.stringify({ ...form, assignedAgentId: undefined })
       });
-      onSaved(updated.client, updated.contactWarnings);
+      onSaved(updated.client, updated.contactWarnings, form);
       toast.success(tr('Anagrafica salvata.'));
     } catch (ex) {
       const errFieldName = ex instanceof ApiError && typeof ex.data.field === 'string' ? ex.data.field : '';
@@ -374,8 +377,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
             <F label={tr('Comune di nascita')} error={errorOf('birthPlace')}>
               <ComuneAutocomplete
                 value={form.birthPlace || ''}
-                onChange={(v) => { setF('birthPlace', v); setBirthBelfiore(''); }}
-                onSelect={(c) => { setBirthBelfiore(c.belf); setForm((p) => ({ ...p, birthPlace: c.nome, birthProv: c.prov })); }}
+                onChange={(v) => setF('birthPlace', v)}
+                onSelect={(c) => { setBirthCode({ place: c.nome, belf: c.belf }); setForm((p) => ({ ...p, birthPlace: c.nome, birthProv: c.prov })); }}
               />
             </F>
             <F label={tr('Prov. nascita')} badge={<ValidationBadge value={form.birthProv} isValid={placeValid('birth', form.birthProv)} invalidText={placeBadText('birth', form.birthProv)} />} error={errorOf('birthProv')}>
@@ -939,7 +942,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
       {(dirty || saving) && (
         <div data-toast-above className="sticky bottom-0 px-4 py-3 rounded-b-[7px] border-t bg-amber-50 border-amber-200 flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto text-amber-900 font-medium">{tr('Modifiche non salvate')}</span>
-          <Button onClick={onReset} disabled={saving}>{tr('Annulla modifiche')}</Button>
+          <Button onClick={() => { setFieldErr(null); setRenewed(false); onReset(); }} disabled={saving}>{tr('Annulla modifiche')}</Button>
           <Button type="submit" variant="primary" loading={saving} icon={<Save className="w-4 h-4" />}>
             {saving ? tr('Salvataggio…') : tr('Salva')}
           </Button>

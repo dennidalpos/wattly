@@ -33,6 +33,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { tr } from '../../i18n';
 import { fmtDate, fmtEuro } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
 
 type EarningsDocType = 'FATTURA' | 'NOTA_CREDITO' | 'RICEVUTA' | 'CEDOLINO' | 'STORNO' | 'ALTRO';
 type EarningsStatus = 'PROPOSTA' | 'EMESSA' | 'INCASSATA' | 'STORNO';
@@ -601,19 +602,22 @@ export function EarningsRegisterPage() {
     return params.toString();
   }, [year, selectedUserId, canManageUsers]);
 
+  const startLoad = useLatest();
   const load = useCallback(async () => {
+    const isLast = startLoad();
     try {
       const [e, s] = await Promise.all([
         api<EarningsResponse>(`/api/earnings?${query}`),
         api<StatementsResponse>(`/api/earnings/statements?${query}`)
       ]);
+      if (!isLast()) return;
       setData(e);
       setStatements(s);
       setError('');
     } catch (err) {
-      setError((err as Error).message);
+      if (isLast()) setError((err as Error).message);
     }
-  }, [query]);
+  }, [query, startLoad]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -1135,12 +1139,12 @@ export function EarningsRegisterPage() {
         <div className="space-y-3">
           {stmtError && <Notice tone="error">{stmtError}</Notice>}
           <Field label={tr('Mandato')}>
-            <Select value={stmtDraft.mandateId} onChange={(e) => setStmtDraft({ ...stmtDraft, mandateId: e.target.value })}>
+            <Select value={stmtDraft.mandateId} disabled={Boolean(stmtDraft.id)} onChange={(e) => setStmtDraft({ ...stmtDraft, mandateId: e.target.value })}>
               {statements.mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </Select>
           </Field>
           <Field label={tr('Trimestre')}>
-            <Select value={stmtDraft.quarter} onChange={(e) => setStmtDraft({ ...stmtDraft, quarter: e.target.value })}>
+            <Select value={stmtDraft.quarter} disabled={Boolean(stmtDraft.id)} onChange={(e) => setStmtDraft({ ...stmtDraft, quarter: e.target.value })}>
               <option value="1">T1 ({year})</option>
               <option value="2">T2 ({year})</option>
               <option value="3">T3 ({year})</option>

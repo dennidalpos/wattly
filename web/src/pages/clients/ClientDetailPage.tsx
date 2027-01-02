@@ -15,6 +15,7 @@ import { useTopBar } from '../../context/TopBarContext';
 import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
 import { copyText } from '../../lib/clipboard';
+import { useLatest } from '../../lib/useLatest';
 import { ClientAnagraficaTab } from './ClientAnagraficaTab';
 import type { ContactWarning } from '../../components/records/SharedContactNote';
 import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './ClientContractsTab';
@@ -50,6 +51,12 @@ interface ClientDetailResponse {
 const landlineOf = (c: Record<string, any>): string =>
   (c.clientType === 'PRIVATE' ? c.telefonoFisso || c.telAziendale : c.telAziendale || c.telefonoFisso) || '';
 
+/** I dati di adesso, con i campi che nel modulo sono cambiati rispetto a `before`. */
+const keepEdits = (form: Record<string, any>, before: Record<string, any>, now: Record<string, any>) => ({
+  ...now,
+  ...Object.fromEntries(Object.entries(form).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])))
+});
+
 /**
  * Scheda cliente: intestazione, linguette e dati comuni; ogni linguetta è in `pages/client/`.
  * Le linguette con un modulo restano montate (nascoste con `hidden`): passando da una all'altra ciò che si è
@@ -77,23 +84,22 @@ export function ClientDetailPage() {
   const [anagraficaTodo, setAnagraficaTodo] = useState(0);
   const [copiedCrm, setCopiedCrm] = useState(false);
 
+  const startLoad = useLatest();
   const load = async () => {
+    const isLast = startLoad();
     const [res, supRes] = await Promise.all([
       api<ClientDetailResponse>(`/api/clients/${id}`),
       api<{ suppliers: SupplierOpt[] }>('/api/suppliers')
     ]);
+    if (!isLast()) return; // è già partita una rilettura più recente
     // Ricarica dopo un'utenza, una nota o una pratica: i campi dell'anagrafica cambiati e non salvati restano come scritti
     const before = savedRef.current;
-    setForm((prev) => {
-      if (!before || before.id !== res.client.id) return res.client;
-      const edited = Object.keys(prev).filter((k) => JSON.stringify(prev[k]) !== JSON.stringify(before[k]));
-      return { ...res.client, ...Object.fromEntries(edited.map((k) => [k, prev[k]])) };
-    });
+    setForm((prev) => (!before || before.id !== res.client.id ? res.client : keepEdits(prev, before, res.client)));
     setData(res);
     // Mandati attivi dell'agente che ha in carico il cliente (la pratica si collega a uno di questi)
     api<{ mandates: MandateOpt[] }>(`/api/mandates/choices?active=1&userId=${res.client.assignedAgentId}`)
-      .then((r) => setMandates(r.mandates))
-      .catch(() => setMandates([]));
+      .then((r) => { if (isLast()) setMandates(r.mandates); })
+      .catch(() => { if (isLast()) setMandates([]); });
     setSuppliers(supRes.suppliers);
   };
 
@@ -285,7 +291,7 @@ export function ClientDetailPage() {
           setForm={setForm}
           dirty={dirty}
           onReset={() => setForm(data.client)}
-          onSaved={(client, contactWarnings) => { setForm(client); setData((prev) => (prev ? { ...prev, client, contactWarnings } : prev)); }}
+          onSaved={(client, contactWarnings, sent) => { setForm((prev) => keepEdits(prev, sent, client)); setData((prev) => (prev ? { ...prev, client, contactWarnings } : prev)); }}
           // Un recapito cambiato e non ancora salvato non ha più l'avviso di prima
           contactWarnings={(data.contactWarnings || []).filter((w) => form[w.field] === data.client[w.field])}
           media={data.media}

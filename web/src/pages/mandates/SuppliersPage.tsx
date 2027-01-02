@@ -12,6 +12,7 @@ import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Menu, Me
 import { useAuth } from '../../context/AuthContext';
 import { affiliationName, changesFrom, rulesInForce, type SupplierAffiliation } from '../../lib/affiliations';
 import { fmtDate } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
 import { describeRules } from '../../lib/supplier-rules';
 import { MandatePanel } from './forms';
 import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from './supplier-forms';
@@ -78,7 +79,7 @@ export function SuppliersPage() {
   const [mandate, setMandate] = useState('');
   const [agency, setAgency] = useState('');
   const [activeFilter, setActiveFilter] = useState<'active' | 'inactive' | 'all'>('all');
-  const [onlyDivergent, setOnlyDivergent] = useState(false);
+  const [divergentAsked, setOnlyDivergent] = useState(false);
   const [sort, setSort] = useState<'name' | 'total' | 'ko'>('total');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [logosOpen, setLogosOpen] = useState(false);
@@ -86,6 +87,8 @@ export function SuppliersPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [params, setParams] = useSearchParams();
+  // Sistemata l'ultima divergenza il filtro sparisce: acceso, lascerebbe l'elenco vuoto senza modo di toglierlo
+  const onlyDivergent = divergentAsked && openDivergencesTotal > 0;
   const otherLogos = useOtherSuppliers().length;
 
   const isOfficialTab = params.get('tab') === 'ufficiale' || params.get('elenco') === '1';
@@ -381,22 +384,26 @@ function SupplierRow({
 }
 
 /** Sezione divergenze con le fonti autorevoli (ARERA), con Applica / Spegni avviso / Riattiva. */
-function SupplierDivergences({ supplierId, canManage, onChanged }: { supplierId: number; canManage: boolean; onChanged: () => void }) {
+function SupplierDivergences({ s, canManage, onChanged }: { s: Supplier; canManage: boolean; onChanged: () => void }) {
   const toast = useToast();
   const [items, setItems] = useState<CatalogDivergence[]>([]);
   const [showAck, setShowAck] = useState(false);
   const [busy, setBusy] = useState('');
 
+  const supplierId = s.id;
+  const startLoad = useLatest();
   const load = useCallback(async () => {
+    const isLast = startLoad();
     try {
       const r = await api<{ divergences: CatalogDivergence[] }>(`/api/supplier-catalog/divergences?supplierId=${supplierId}&includeAcknowledged=1`);
-      setItems(r.divergences);
+      if (isLast()) setItems(r.divergences);
     } catch {
-      setItems([]);
+      if (isLast()) setItems([]);
     }
-  }, [supplierId]);
+  }, [supplierId, startLoad]);
 
-  useEffect(() => { void load(); }, [load]);
+  // Anche dopo una modifica ai suoi dati: l'elenco dei fornitori si è riletto
+  useEffect(() => { void load(); }, [load, s]);
 
   const openItems = items.filter((d) => !d.acknowledged);
   const ackItems = items.filter((d) => d.acknowledged);
@@ -611,7 +618,7 @@ function SupplierDetail({ s, canManage, canMerge, rulesKey, onRulesOf, onEdit, o
         }
       />
       <div className="p-4 space-y-4 text-xs">
-        <SupplierDivergences supplierId={s.id} canManage={canManage} onChanged={onSaved} />
+        <SupplierDivergences key={s.id} s={s} canManage={canManage} onChanged={onSaved} />
         {affiliations.length > 0 && (
           <Field label={tr('Regole di')} info={tr('Ogni livello tiene solo ciò che cambia da quello sopra: fornitore, agenzia con il suo modulo, modifiche a mano.')} className="max-w-md">
             <Select value={chosen?.key || ''} onChange={(e) => onRulesOf(e.target.value)}>

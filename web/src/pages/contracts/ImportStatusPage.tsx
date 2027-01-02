@@ -114,7 +114,7 @@ function PortalFile({ portalId, importing, setImporting }: { portalId: number; i
       <label className={buttonClass('primary')}>
         <Upload className="w-4 h-4" aria-hidden="true" />
         {importing ? tr('Elaborazione…') : tr('Scegli il file Excel')}
-        <input type="file" accept=".xlsx" className="hidden" onChange={(e) => handleImportCrm(e.target.files?.[0])} />
+        <input type="file" accept=".xlsx" className="sr-only" disabled={importing} onChange={(e) => { void handleImportCrm(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
       {error && <Notice tone="error">{error}</Notice>}
       {result && (

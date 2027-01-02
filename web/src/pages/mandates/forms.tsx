@@ -97,10 +97,12 @@ export function MandatePanel({ m, defaultSupplierId, onClose }: { m: Mandate | n
   const supplierErr = err?.field === 'supplierId' ? err.text : '';
   // Fornitori a cui legare un codice: quelli dell'agenzia (tutti se non indicati); nel mandato diretto il codice vale per il fornitore
   const codeSuppliers = f.kind === 'AGENZIA' ? (agency && !agency.anySupplier ? agency.suppliers : supplierChoices) : [];
-  /** Le scelte di una riga: un fornitore già salvato e ora nascosto resta scritto con il suo nome. */
+  /** Le scelte di una riga: un fornitore ora nascosto, o che l'agenzia appena scelta non ha, resta scritto con il suo nome. */
   const rowSuppliers = (id: string) => {
-    const saved = id && !codeSuppliers.some((s) => String(s.id) === id) ? [...(m?.codes ?? []), ...(m?.levels ?? [])].find((x) => String(x.supplierId) === id) : undefined;
-    return saved?.supplierName ? [...codeSuppliers, { id: Number(id), name: saved.supplierName }] : codeSuppliers;
+    if (!id || codeSuppliers.some((s) => String(s.id) === id)) return codeSuppliers;
+    const name = [...(m?.codes ?? []), ...(m?.levels ?? [])].find((x) => String(x.supplierId) === id)?.supplierName
+      ?? [...agencies.flatMap((a) => a.suppliers), ...supplierChoices].find((s) => String(s.id) === id)?.name;
+    return name ? [...codeSuppliers, { id: Number(id), name }] : codeSuppliers;
   };
   // Con un portale che manda i dati gli importi arrivano da lì: il livello non serve
   const portal = agencyKind ? portals.find((p) => p.id === agency?.portalId) : undefined;
@@ -126,6 +128,7 @@ export function MandatePanel({ m, defaultSupplierId, onClose }: { m: Mandate | n
         <form id="mandate-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
           {canAll && (
             <Field className="col-span-2" label={tr('Agente')}><Select value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
+                {m && !users.some((u) => u.id === m.userId) && <option value={m.userId}>{m.userName}</option>}
                 {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
               </Select>
             </Field>
