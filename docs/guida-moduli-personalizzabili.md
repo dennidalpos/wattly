@@ -130,6 +130,8 @@ suppliers: [
 
 Ogni modello PDA mappa i dati della scheda cliente (`PdaData`) su un PDF archiviato in `<cartella-dati>/templates/pda/<file>`.
 
+Eliminando un modulo si tolgono i PDF il cui nome contiene lo `slug` di un suo fornitore eliminato, tranne quelli nominati dal programma di un altro modulo, anche spento: scrivere quindi `file` per intero nel codice, non composto da variabili.
+
 Supporta due modalità:
 - **`acroform`**: compila campi PDF nativi (`acroText`, `acroCheck`).
 - **`overlay`**: sovrimpressione a coordinate PDF fisse in punti (`text`, `mark`, con supporto a `cellPitch` per caselle a pettine, `pageCopies` e `pageOffsetsX`).
