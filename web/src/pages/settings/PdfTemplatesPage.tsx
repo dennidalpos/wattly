@@ -32,7 +32,7 @@ export function PdfTemplatesPage() {
     setBusy(true);
     try {
       await api('/api/pdf-forms/templates/settings', { method: 'PUT', body: JSON.stringify(f) });
-      markSaved();
+      markSaved(f);
       toast.success(tr('Modelli PDF rigenerati.'));
     } catch (e2) {
       toast.error(tr('Modelli PDF non rigenerati: {{message}}', { message: (e2 as Error).message }));

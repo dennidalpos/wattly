@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
 
 type CopyState = 'checking' | 'ok' | 'damaged' | 'foreign' | 'newer' | 'unreadable';
 interface Copy {
@@ -44,8 +45,9 @@ export function RestoreSection({ dir, refreshKey = 0, onCopiesChanged }: { dir: 
   const admin = user?.role === 'admin';
   const folderPicker = useFolderPicker(admin);
   const [folder, setFolder] = useState('');
-  const [asked, setAsked] = useState('');
-  const [list, setList] = useState<Listing | null>(null);
+  /** `asked` è la cartella di queste copie: si ripristina e si elimina lì, anche se intanto se ne cerca un'altra. */
+  const [list, setList] = useState<(Listing & { asked: string }) | null>(null);
+  const start = useLatest();
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -68,52 +70,56 @@ export function RestoreSection({ dir, refreshKey = 0, onCopiesChanged }: { dir: 
   useEffect(readStatus, [readStatus]);
 
   const read = useCallback(async (where: string, refresh: boolean) => {
+    const isLast = start();
     try {
       const next = await api<Listing>(`/api/system/restore/copies?folder=${encodeURIComponent(where)}${refresh ? '&refresh=1' : ''}`);
-      setList(next);
+      if (!isLast()) return;
+      setList({ ...next, asked: where });
       setSelected((prev) => new Set([...prev].filter((n) => next.copies.some((c) => c.name === n))));
       setErr(null);
-    } catch (e) { setList(null); setSelected(new Set()); setErr(fieldErrorOf(e)); }
-  }, []);
+    } catch (e) { if (!isLast()) return; setList(null); setSelected(new Set()); setErr(fieldErrorOf(e)); }
+  }, [start]);
 
   // Aggiorna l'elenco se già aperto quando cambiano le copie dalla card superiore
   const lastRefresh = useRef(refreshKey);
   useEffect(() => {
     if (refreshKey === lastRefresh.current) return;
     lastRefresh.current = refreshKey;
-    if (list) void read(asked, true);
-  }, [refreshKey, list, asked, read]);
+    if (list) void read(list.asked, true);
+  }, [refreshKey, list, read]);
 
   // Lo stato di ogni copia arriva mentre si controlla
   useEffect(() => {
     if (!list?.checking) return;
-    const t = window.setTimeout(() => void read(asked, false), 1000);
+    const t = window.setTimeout(() => void read(list.asked, false), 1000);
     return () => window.clearTimeout(t);
-  }, [list, asked, read]);
+  }, [list, read]);
 
   if (!admin) return null;
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const find = async (where: string) => {
     setBusy(true);
-    const where = folder.trim();
-    setAsked(where);
+    // Le copie di due cartelle possono avere gli stessi nomi: la selezione non passa dall'una all'altra
+    setSelected(new Set());
     await read(where, true);
     setBusy(false);
+  };
+
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await find(folder.trim());
   };
 
   const browse = async () => {
     const picked = await folderPicker.pick({ initialDir: folder.trim() || dir, title: tr('Scegli la cartella in cui cercare le copie') });
     if (!picked) return;
     setFolder(picked);
-    setAsked(picked);
-    setBusy(true);
-    await read(picked, true);
-    setBusy(false);
+    await find(picked);
   };
 
   const removeCopies = async (targets: Copy[]) => {
-    if (!targets.length) return;
+    if (!targets.length || !list) return;
+    const where = list.asked;
     const details = targets.slice(0, 8).map((c) => `• ${fmtDateTime(c.at)} (${c.name})${c.clients !== undefined ? ` — ${contents(c)}` : ''}`).join('\n');
     const more = targets.length > 8 ? `\n${tr('e altre {{n}} copie', { n: targets.length - 8 })}` : '';
     const message = [
@@ -133,13 +139,13 @@ export function RestoreSection({ dir, refreshKey = 0, onCopiesChanged }: { dir: 
     try {
       const r = await api<{ deleted: string[]; failed: Array<{ name: string; error: string }> }>('/api/system/restore/copies/delete', {
         method: 'POST',
-        body: JSON.stringify({ folder: asked, copies: targets.map((c) => c.name) })
+        body: JSON.stringify({ folder: where, copies: targets.map((c) => c.name) })
       });
       if (r.deleted.length) toast.success(r.deleted.length === 1 ? tr('Copia eliminata.') : tr('{{n}} copie eliminate.', { n: r.deleted.length }));
       if (r.failed.length) toast.error(tr('Non eliminate: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.error})`).join('; ') }));
       setSelected(new Set());
       onCopiesChanged?.();
-      await read(asked, true);
+      await read(where, true);
     } catch (e) {
       toast.error(tr('Eliminazione non riuscita: {{message}}', { message: (e as Error).message }));
     } finally {
@@ -259,7 +265,7 @@ export function RestoreSection({ dir, refreshKey = 0, onCopiesChanged }: { dir: 
           </div>
         )}
       </div>
-      {chosen && list && <ConfirmRestore copy={chosen} list={list} folder={asked} onClose={() => setChosen(null)} onStarted={(s) => { setChosen(null); setFollowing(s); }} />}
+      {chosen && list && <ConfirmRestore copy={chosen} list={list} folder={list.asked} onClose={() => setChosen(null)} onStarted={(s) => { setChosen(null); setFollowing(s); }} />}
       {following && <RestoreProgress {...following} onClose={() => { setFollowing(null); readStatus(); }} />}
       {folderPicker.dialog}
     </section>

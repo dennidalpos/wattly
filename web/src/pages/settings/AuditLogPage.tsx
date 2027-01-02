@@ -8,6 +8,7 @@ import { LoadError, Checkbox, Button, DataTable, Field, Input, useDataTable, typ
 import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
 import { countEvents, fmtDate } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
 import { AuditPeriodDialog } from './AuditPeriodDialog';
 import { AuditRetention, type Retention } from './AuditRetention';
 import { MODULE_COUNTS } from './module-groups';
@@ -82,7 +83,9 @@ export function AuditLogPage() {
   const download = useDownload();
   const [loading, setLoading] = useState(false);
 
+  const start = useLatest();
   const load = async () => {
+    const isLast = start();
     setLoading(true); setErr('');
     const p = new URLSearchParams();
     if (q.trim()) p.set('q', q.trim());
@@ -93,10 +96,11 @@ export function AuditLogPage() {
     p.set('limit', '500');
     try {
       const r = await api<{ rows: AuditRow[]; retention: Retention }>(`/api/audit?${p}`);
+      if (!isLast()) return;
       setRows(r.rows); setRetention(r.retention); setApplied(filters);
     }
-    catch (e) { setErr((e as Error).message); }
-    finally { setLoading(false); }
+    catch (e) { if (isLast()) setErr((e as Error).message); }
+    finally { if (isLast()) setLoading(false); }
   };
   useEffect(() => { void load(); }, [errorsOnly, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
   const { hasPortals } = usePortal();

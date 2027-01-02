@@ -255,7 +255,7 @@ export function ModulisticaPage() {
           <label className={buttonClass('primary', 'md', 'w-full')}>
             <Upload className="w-4 h-4" />
             {uploading ? tr('Caricamento...') : tr('Scegli il file')}
-            <input type="file" disabled={uploading} accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip" className="hidden" onChange={(e) => { void handleUploadDoc(e.target.files?.[0] || null); e.target.value = ''; }} />
+            <input type="file" disabled={uploading} accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip" className="sr-only" onChange={(e) => { void handleUploadDoc(e.target.files?.[0] || null); e.target.value = ''; }} />
           </label>
         </div>
       </SidePanel>

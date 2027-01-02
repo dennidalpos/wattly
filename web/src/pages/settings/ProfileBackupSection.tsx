@@ -137,6 +137,8 @@ export function ProfileBackupSection() {
   const [strategy, setStrategy] = useState<'merge' | 'replace'>('merge');
   const [adminPassword, setAdminPassword] = useState('');
   const [busy, setBusy] = useState('');
+  /** Un ripristino partito non si ferma: fino alla fine non si annulla. */
+  const [restoring, setRestoring] = useState(false);
   const [err, setErr] = useState<FieldError | null>(null);
   const [result, setResult] = useState<ProfileRestoreResult | null>(null);
   const activeCode = useRef('');
@@ -169,19 +171,20 @@ export function ProfileBackupSection() {
   };
   // Lasciato andare avanti da un'altra pagina: si aspetta l'esito, o lo si mostra se c'è già
   useResumedJob(['profile-open', 'profile-import'], (job) => {
-    const restoring = job.kind === 'profile-import';
+    const running = job.kind === 'profile-import';
     activeCode.current = job.resume?.code ?? '';
     setCode(activeCode.current);
     setErr(null);
-    setBusy(restoring ? tr('Ripristino in corso…') : tr('Controllo il file…'));
+    setRestoring(running);
+    setBusy(running ? tr('Ripristino in corso…') : tr('Controllo il file…'));
     const over = () => { activeCode.current = ''; setCode(''); };
     jobs.follow<ProfilePreview | ProfileRestoreResult>(job.id).then((r) => {
-      if (restoring) { over(); setResult(r as ProfileRestoreResult); } else applyPreview(r as ProfilePreview);
+      if (running) { over(); setResult(r as ProfileRestoreResult); } else applyPreview(r as ProfilePreview);
     }).catch((ex) => {
       const fe = fieldErrorOf(ex);
       setErr(fe);
       if (fe.field === 'filePassword') setLocked(true); else over();
-    }).finally(() => setBusy(''));
+    }).finally(() => { setBusy(''); setRestoring(false); });
   });
 
   if (!admin) return null;
@@ -251,6 +254,7 @@ export function ProfileBackupSection() {
     e.preventDefault();
     if (!preview) return;
     setErr(null);
+    setRestoring(true);
     setBusy(tr('Ripristino in corso…'));
     try {
       const r = await jobs.run<ProfileRestoreResult>('/api/system/profiles/import/confirm', {
@@ -276,6 +280,7 @@ export function ProfileBackupSection() {
       setErr(fieldErrorOf(ex));
     } finally {
       setBusy('');
+      setRestoring(false);
     }
   };
 
@@ -317,7 +322,7 @@ export function ProfileBackupSection() {
                 onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }}
               />
             </label>
-            {code && <Button size="sm" onClick={resetImport}>{tr('Annulla')}</Button>}
+            {code && !restoring && <Button size="sm" onClick={resetImport}>{tr('Annulla')}</Button>}
           </div>
 
           {locked && !preview && (
@@ -329,6 +334,7 @@ export function ProfileBackupSection() {
             </form>
           )}
 
+          {err && !preview && !(locked && err.field === 'filePassword') && <div role="alert" className="text-rose-700 font-medium">{err.text}</div>}
           {busy && !preview && <p role="status" className="text-muted">{busy}</p>}
 
           {preview && (

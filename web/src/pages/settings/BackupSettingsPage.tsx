@@ -7,6 +7,7 @@ import { useFolderPicker } from '../../components/ui/FolderPickerModal';
 import { useDownload } from '../../components/files/useDownload';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
+import { fmtNumber } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { RestoreSection } from './RestoreSection';
 import { ProfileBackupSection } from './ProfileBackupSection';
@@ -22,7 +23,7 @@ interface BackupSettings { backupEnabled: boolean; backupHour: number; backupDir
 
 const pick = (s: BackupSettings): BackupSettings => ({ backupEnabled: s.backupEnabled, backupHour: s.backupHour, backupDir: s.backupDir, backupKeep: s.backupKeep });
 
-const mb = (b?: number) => (b ? tr('{{v}} MB', { v: (b / 1024 / 1024).toFixed(1) }) : '—');
+const mb = (b?: number) => (b ? tr('{{v}} MB', { v: fmtNumber(b / 1024 / 1024, 1) }) : '—');
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale) : '—');
 
 /** Impostazioni → Dati → Copie di sicurezza (permesso backup.manage): copia automatica giornaliera, stato, copia immediata, gestione copie e selettore cartella. */
@@ -68,7 +69,7 @@ export function BackupSettingsPage() {
     setBusy(true); setErr('');
     try {
       const r = await api<BackupResult>('/api/io/backup/run', { method: 'POST' });
-      toast.success(tr('Copia completata in {{v}} s: database {{dbBytes}}, {{filesCopied}} file nuovi o modificati.', { v: (r.durationMs / 1000).toFixed(1), dbBytes: mb(r.dbBytes), filesCopied: r.filesCopied }));
+      toast.success(tr('Copia completata in {{v}} s: database {{dbBytes}}, {{filesCopied}} file nuovi o modificati.', { v: fmtNumber(r.durationMs / 1000, 1), dbBytes: mb(r.dbBytes), filesCopied: r.filesCopied }));
     } catch (e2) { setErr((e2 as Error).message); }
     finally { setBusy(false); await readStatus().catch(() => undefined); setRefreshKey((k) => k + 1); }
   };
@@ -96,7 +97,7 @@ export function BackupSettingsPage() {
 
   const browseDest = async () => {
     const picked = await folderPicker.pick({ initialDir: s?.backupDir || status?.dir || '', title: tr('Scegli la cartella di destinazione dei backup') });
-    if (picked && s) setS({ ...s, backupDir: picked });
+    if (picked) setS((prev) => prev && { ...prev, backupDir: picked });
   };
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;

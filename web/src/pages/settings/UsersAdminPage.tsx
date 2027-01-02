@@ -228,8 +228,8 @@ function RolesSection({ roles, permissions, canEdit }: RolesData) {
   const save = async (r: RoleRow) => {
     try {
       await api(`/api/roles/${r.id}`, { method: 'PUT', body: JSON.stringify({ permissions: [...draftOf(r)] }) });
-      const { [r.id]: _done, ...rest } = drafts;
-      setDrafts(rest);
+      // Le spunte messe intanto sugli altri ruoli restano
+      setDrafts(({ [r.id]: _done, ...rest }) => rest);
       toast.success(tr('Permessi del ruolo "{{name}}" salvati. Gli utenti con questo ruolo li hanno dal prossimo caricamento della pagina.', { name: r.name }));
     } catch (e) { toast.error((e as Error).message); }
   };

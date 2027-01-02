@@ -15,6 +15,7 @@ import { useTopBar } from '../../context/TopBarContext';
 import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
 import { copyText } from '../../lib/clipboard';
+import { keepEdits } from '../../lib/keep-edits';
 import { useLatest } from '../../lib/useLatest';
 import { ClientAnagraficaTab } from './ClientAnagraficaTab';
 import type { ContactWarning } from '../../components/records/SharedContactNote';
@@ -50,12 +51,6 @@ interface ClientDetailResponse {
 /** Telefono fisso del cliente: per un privato prima quello di casa, per gli altri prima quello aziendale. */
 const landlineOf = (c: Record<string, any>): string =>
   (c.clientType === 'PRIVATE' ? c.telefonoFisso || c.telAziendale : c.telAziendale || c.telefonoFisso) || '';
-
-/** I dati di adesso, con i campi che nel modulo sono cambiati rispetto a `before`. */
-const keepEdits = (form: Record<string, any>, before: Record<string, any>, now: Record<string, any>) => ({
-  ...now,
-  ...Object.fromEntries(Object.entries(form).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])))
-});
 
 /**
  * Scheda cliente: intestazione, linguette e dati comuni; ogni linguetta è in `pages/client/`.

@@ -9,6 +9,7 @@ import { usePreference } from '../../context/PreferencesContext';
 import { Button, CardHeader, cardClass, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
 import { roleLabel, useAuth } from '../../context/AuthContext';
 import { ExportProfileForm } from './ProfileBackupSection';
+import { keepEdits } from '../../lib/keep-edits';
 import { tr } from '../../i18n';
 
 /** Propri dati anagrafici e fiscali: nome utente e ruolo li cambia solo l'amministratore. */
@@ -22,9 +23,9 @@ function ProfileForm({ onSaved }: { onSaved: () => void }) {
   const [err, setErr] = useState<FieldError | null>(null);
   const [busy, setBusy] = useState(false);
   const { dirty, markSaved } = useFormSnapshot('account', f ?? {}, { enabled: Boolean(f) });
-  const show = useCallback((p: Record<string, unknown>) => {
+  const show = useCallback((p: Record<string, unknown>, sent?: AgentProfileFormValue) => {
     const v = profileApiToForm(p);
-    setF(v); markSaved(v);
+    setF((prev) => (sent && prev ? keepEdits(prev, sent, v) : v)); markSaved(v);
   }, [markSaved]);
   const load = useCallback(() => {
     setError('');
@@ -43,7 +44,7 @@ function ProfileForm({ onSaved }: { onSaved: () => void }) {
         method: 'PATCH',
         body: JSON.stringify(profileFormToApi(f))
       });
-      show(res.profile);
+      show(res.profile, f);
       toast.success(tr('I tuoi dati sono salvati.'));
       onSaved();
       void refresh();

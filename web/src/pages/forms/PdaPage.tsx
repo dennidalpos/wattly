@@ -9,6 +9,7 @@ import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { FilePreview } from '../../components/files/FilePreview';
 import { useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../../lib/affiliations';
+import { fileNameFrom } from '../../lib/download-name';
 import { EXAMPLE } from '../../lib/examples';
 import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
@@ -104,7 +105,7 @@ export function PdaPage() {
   const [err, setErr] = useState('');
   const [blockError, setBlockError] = useState<{ message: string; link: string } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  const [preview, setPreview] = useState<{ url: string; name: string; /** Con che cosa è stata compilata: la pagina accanto può cambiare cliente o modulo */ made: Record<string, unknown>; overrides: Record<string, PdaValue> } | null>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   useEffect(() => {
@@ -186,7 +187,7 @@ export function PdaPage() {
       method: 'POST',
       body: JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation })
     })
-      .then((r) => { if (!stale) { setBaseData(r.data); setLabels(r.labels); } })
+      .then((r) => { if (!stale) { setBaseData(r.data); setLabels(r.labels); setErr(''); } })
       .catch((e) => { if (!stale) setErr(e.message); });
     return () => { stale = true; };
   }, [clientId, templateId, luceSpId, gasSpId, source?.id, chosenAffiliation, ctx]);
@@ -250,7 +251,8 @@ export function PdaPage() {
     if (!(await confirmMissing(essentialMissing, { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.'), once: `${clientId} ${templateId}` }))) return;
     setBusy(true); setWarnings([]); setBlockError(null);
     try {
-      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save', preview: action === 'preview' });
+      const made = { clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten };
+      const body = JSON.stringify({ ...made, save: action === 'save', preview: action === 'preview' });
       if (action === 'save') {
         const r = await api<{ fileName: string; warnings: string[]; missingFields: string[]; filled: number }>('/api/pda/fill', { method: 'POST', body });
         markSaved(overrides);
@@ -272,10 +274,9 @@ export function PdaPage() {
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const disp = res.headers.get('content-disposition') || '';
-      const m = disp.match(/filename="?([^";]+)"?/i);
-      const fileName = m ? m[1] : `PDA_${templateId}.pdf`;
+      const fileName = fileNameFrom(disp) ?? `PDA_${templateId}.pdf`;
       if (action === 'preview') {
-        setPreview({ url, name: fileName });
+        setPreview({ url, name: fileName, made, overrides });
       } else {
         saveAs(url, fileName);
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -539,18 +540,7 @@ export function PdaPage() {
           editable
           allowDownloadEdits
           onSaveEdits={async (edits, mode) => {
-            const body = JSON.stringify({
-              clientId,
-              templateId,
-              luceSpId,
-              gasSpId,
-              contractId: source?.id,
-              affiliation: chosenAffiliation,
-              overrides,
-              flatten,
-              save: mode !== 'download',
-              edits
-            });
+            const body = JSON.stringify({ ...preview.made, save: mode !== 'download', edits });
             if (mode === 'download') {
               const r = await request('/api/pda/fill', { method: 'POST', credentials: 'include', headers: baseHeaders(), body });
               if (!r.ok) {
@@ -565,7 +555,7 @@ export function PdaPage() {
               return;
             }
             const res = await api<{ fileName: string; filled: number }>('/api/pda/fill', { method: 'POST', body });
-            markSaved(overrides);
+            if (preview.made.clientId === clientId) markSaved(preview.overrides);
             toast.success(tr('PDA modificata salvata nel fascicolo cliente: {{fileName}}.', { fileName: res.fileName }));
           }}
           onClose={() => setPreview(null)}

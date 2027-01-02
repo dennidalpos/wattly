@@ -121,7 +121,8 @@ export function PdfUniversalPage() {
   const [loading, setLoading] = useState(false);
   const toast = useToast();
   const download = useDownload();
-  const [birthBelfiore, setBirthBelfiore] = useState('');
+  /** Codice catastale del comune di nascita, valido finché il modulo ha quel comune */
+  const [birthCode, setBirthCode] = useState({ place: '', belf: '' });
 
   // Inverse PDF import state
   const [uploadedPdfFile, setUploadedPdfFile] = useState<File | null>(null);
@@ -182,6 +183,7 @@ export function PdfUniversalPage() {
       if (seq !== loadSeq.current) return;
       // Senza i suoi dati il modulo mostrerebbe ancora quelli di prima: il cliente non resta scelto
       setSelectedClientId('');
+      setContractId(null);
       toast.error(tr('Dati del cliente non caricati: {{message}}', { message: (e as Error).message }));
       return;
     }
@@ -244,7 +246,7 @@ export function PdfUniversalPage() {
     return false;
   };
   const setC = (k: string, val: boolean) => setCheckboxes((p) => {
-    const others = val ? (EXCLUSIVE.find((g) => g.includes(k)) || []).filter((x) => x !== k) : [];
+    const others = val ? EXCLUSIVE.filter((g) => g.includes(k)).flat().filter((x) => x !== k) : [];
     return { ...p, ...Object.fromEntries(others.map((x) => [x, false])), [k]: val };
   });
 
@@ -314,7 +316,7 @@ export function PdfUniversalPage() {
         { method: 'POST', body: fd }
       );
       setSelectedClientId(String(res.client.id));
-      markSaved();
+      markSaved({ mode, values, checkboxes });
       await loadClientsList();
       setImported({
         clientId: res.client.id,
@@ -331,12 +333,12 @@ export function PdfUniversalPage() {
   };
 
   const handleComputeCf = async () => {
-    let belf = birthBelfiore;
+    let belf = birthCode.place === values.luogo_nascita ? birthCode.belf : '';
     if (!belf && values.luogo_nascita) {
       const res = await api<{ comune: ComuneHit | null }>(`/api/utils/comuni/by-name?name=${encodeURIComponent(values.luogo_nascita)}`);
       if (res.comune) {
         belf = res.comune.belf;
-        setBirthBelfiore(belf);
+        setBirthCode({ place: values.luogo_nascita, belf });
         if (!values.prov_nascita) setV('prov_nascita', res.comune.prov);
       }
     }
@@ -360,8 +362,8 @@ export function PdfUniversalPage() {
       toast.error(tr('Inserisci prima un Codice Fiscale valido per decodificare i dati anagrafici.'));
       return;
     }
-    setBirthBelfiore(res.belf);
     const comRes = await api<{ comune: ComuneHit | null }>(`/api/utils/comuni/by-belfiore/${encodeURIComponent(res.belf)}`);
+    setBirthCode({ place: comRes.comune?.nome || values.luogo_nascita || '', belf: res.belf });
     setValues((prev) => ({
       ...prev,
       nascita_gg: String(res.dd).padStart(2, '0'),
@@ -405,7 +407,7 @@ export function PdfUniversalPage() {
         },
         `modulo-${mode}-compilato-v3.pdf`
       );
-      markSaved();
+      markSaved({ mode, values, checkboxes });
       if (selectedClientId && saveToDb) setTargetTick((n) => n + 1);
       toast.success(
         selectedClientId && saveToDb
@@ -532,8 +534,8 @@ export function PdfUniversalPage() {
               <input
                 type="file"
                 accept=".pdf,application/pdf"
-                className="hidden"
-                onChange={(e) => handleParseUploadedPdf(e.target.files?.[0] || null)}
+                className="sr-only"
+                onChange={(e) => { void handleParseUploadedPdf(e.target.files?.[0] || null); e.target.value = ''; }}
               />
             </label>
           </div>
@@ -637,7 +639,8 @@ export function PdfUniversalPage() {
             onChange={(e) => {
               const cid = e.target.value;
               setSelectedClientId(cid);
-              if (cid && !parsedSummary) void loadFromClient(cid);
+              // Senza cliente non valgono più la pratica di prima e i dati ancora in arrivo
+              if (!cid) { loadSeq.current++; setContractId(null); } else if (!parsedSummary) void loadFromClient(cid);
             }}
             className="flex-1 min-w-0"
           >
@@ -699,9 +702,9 @@ export function PdfUniversalPage() {
               <Field label={tr('Comune di nascita')}>
                 <ComuneAutocomplete
                   value={values.luogo_nascita || ''}
-                  onChange={(v) => { setV('luogo_nascita', v); setBirthBelfiore(''); }}
+                  onChange={(v) => setV('luogo_nascita', v)}
                   onSelect={(c) => {
-                    setBirthBelfiore(c.belf);
+                    setBirthCode({ place: c.nome, belf: c.belf });
                     setValues((p) => ({ ...p, luogo_nascita: c.nome, prov_nascita: c.prov }));
                   }}
                 />

@@ -242,6 +242,49 @@ try {
 
   const allPages = [...PAGES, ...PARTS, ...['', '/utenze', '/pratiche', '/cronologia', '/allegati'].map((t) => `/clienti/${clients[0].id}${t}`)];
 
+  /** Pagina con risposte finte per copie, profili, registro e PDA; `T` chiama il server con lo stesso utente. */
+  const fakedPage = async (username) => {
+    const pdf = (await fakeBillPdf({ name: 'PROVA' })).toString('base64');
+    const made = async (url, body) => { const r = await T.call('POST', url, body); check(r.status < 300, `ultime: ${url}`, JSON.stringify(r.body).slice(0, 200)); return r.body; };
+    await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: `${username} PROVA`.toUpperCase(), roleId: await roleId(A, 'admin') });
+    const T = session(srv.base, 'UiTest/1.0');
+    await T.login(username, 'AgenteProva2027', PASSWORD);
+    const p = await browser.newPage();
+    await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const real = window.fetch;
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const job = (id, kind, more) => ({ job: { id, kind, about: '', status: 'ok', canStop: false, done: 0, total: 0, startedAt: '2027-01-01T00:00:00Z', finishedAt: null, error: null, summary: null, resume: null, hasFile: false, ...more } });
+      window.__bodies = {};
+      window.fetch = async (url, o) => {
+        const u = String(url?.url || url);
+        const method = o?.method || 'GET';
+        const told = (name) => { window.__bodies[name] = JSON.parse(o.body); };
+        if (u.includes('/api/system/restore/copies?')) return json({ aside: 'x', folder: new URL(u, location.href).searchParams.get('folder') || 'PREDEFINITA', hasKey: true, checking: false, latest: 1, free: 1e12, folders: [], copies: ['copia-01', 'copia-02'].map((name) => ({ name, at: '2027-01-01T10:00:00Z', bytes: 1e6, state: 'ok', version: 1, passwords: 'ok', needed: 1, clients: 1, contracts: 1 })) });
+        if (u.endsWith('/restore/copies/delete')) { told('delete'); return json({ deleted: ['copia-01'], failed: [] }); }
+        if (u.includes('/api/audit?')) return json({ rows: [{ id: 1, at: '2027-01-01T10:00:00Z', userId: 1, userName: 'FILTRO ' + new URL(u, location.href).searchParams.get('from'), method: 'POST', path: '/api/clients', status: 200, ip: null }], retention: { months: 12, before: '2026-01-01', min: 6, max: 24 } });
+        if (u.endsWith('/templates/settings') && method === 'PUT') return json({ ok: true });
+        if (u.endsWith('/api/pda/templates')) return json({ templates: [{ id: 'prova', supplierSlug: 'prova', supplierLabel: 'Prova', label: 'Prova', segment: 'privati', commodities: ['LUCE'], mode: 'overlay', notes: [], sourceFileName: 'prova.pdf', available: true }] });
+        if (u.endsWith('/api/pda/data')) return json({ data: { isBusiness: false, cognome: 'DATI DI ' + JSON.parse(o.body).clientId }, labels: [{ key: 'cognome', label: 'Cognome', group: 'Intestatario' }] });
+        if (u.endsWith('/api/pda/fill')) {
+          if (!JSON.parse(o.body).save) return new Response(Uint8Array.from(atob('${pdf}'), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': "attachment; filename=\\"PDA.pdf\\"; filename*=UTF-8''PDA%20Citt%C3%A0.pdf" } });
+          told('fill');
+          return json({ fileName: 'PDA.pdf', filled: 1, warnings: [], missingFields: [] });
+        }
+        if (sessionStorage.getItem('prova') === 'profilo') {
+          if (u.endsWith('/profiles/import')) return json({ code: 'c1', locked: false });
+          if (u.endsWith('/profiles/import/open')) return json(job('finto-1', 'profile-open'));
+          if (u.endsWith('/profiles/import/confirm')) return json(job('finto-2', 'profile-import', { status: 'running' }));
+          if (u.endsWith('/api/jobs/finto-1')) return json(job('finto-1', 'profile-open', { result: { code: 'c1', originalUser: { username: 'vecchio', email: null, fullName: 'PROFILO VECCHIO', roleName: 'Agente' }, newRole: 'Agente', createdAt: '2027-01-01T10:00:00Z', counts: { clients: 1, supplyPoints: 1, contracts: 1, mediaFiles: 0, mandates: 0, mandateFiles: 0 }, matchedUserId: null, defaultMode: 'create', users: [] }, failure: null }));
+          if (u.endsWith('/api/jobs/finto-2')) return json(job('finto-2', 'profile-import', { status: 'running' }));
+        }
+        return real(url, o);
+      };
+    })()` });
+    await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+    await p.signIn(srv.base, username, PASSWORD);
+    return { p, T, made };
+  };
+
   await Promise.all([
     // Giro delle pagine diviso in due metà per formato, che si aprono insieme
     ...[['computer', { width: 1920, height: 1080 }], ['telefono', { width: 390, height: 780, mobile: true }]].flatMap(([label, size]) => [0, 1].map((half) => group(`Pagine ${label}`, async () => {
@@ -3268,6 +3311,176 @@ try {
       await p.eval("window.name = ''; true");
       check(p.errors.length === 0, 'scelte: nessun errore JavaScript', p.errors[0]);
       await A.call('PATCH', `/api/suppliers/bulk-active`, { ids: [uno.id, due.id], isActive: false });
+    }),
+
+    group('Impostazioni: scelte e risposte di prima', async () => {
+      const { p, T, made } = await fakedPage('ultime');
+
+      // Copie di sicurezza: due cartelle con copie dallo stesso nome
+      await p.goto(`${srv.base}/impostazioni/dati#copie`);
+      await p.click('button', 'Cerca le copie');
+      await p.see('PREDEFINITA');
+      const pick = "document.querySelector('input[aria-label=\"Seleziona copia copia-01\"]')";
+      await p.eval(`${pick}.click(); true`);
+      await p.see('1 copia selezionata');
+      await p.fill('Cartella in cui cercare', 'D:/ALTRA');
+      await p.click('button', 'Cerca le copie');
+      await p.see('Cartella: D:/ALTRA');
+      check(!(await p.eval(`${pick}.checked`)), 'copie: la selezione non passa a un\'altra cartella');
+      await p.eval('window.__hold = /restore.copies.folder=D%3A%2FTERZA/; true');
+      await p.fill('Cartella in cui cercare', 'D:/TERZA');
+      await p.click('button', 'Cerca le copie');
+      await p.until('window.__held.length === 1', 'terza cartella in attesa');
+      await p.click('button', 'Elimina la copia copia-01');
+      await p.click('button', 'Elimina copia');
+      await p.until('!!window.__bodies.delete', 'eliminazione chiesta');
+      check(await p.eval("window.__bodies.delete.folder === 'D:/ALTRA'"), 'copie: si elimina nella cartella che si vede, non in quella ancora in arrivo', await p.eval('window.__bodies.delete.folder'));
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+
+      // Profilo da file: un file sbagliato si dice, un ripristino partito non si annulla
+      const broken = path.join(DATA, 'rotto.wattly-profilo');
+      fs.writeFileSync(broken, 'non è un profilo');
+      await p.goto(`${srv.base}/impostazioni/dati#copie`);
+      await p.until("!!document.querySelector('input[accept=\".wattly-profilo\"]')", 'scelta del profilo');
+      await p.upload('input[accept=".wattly-profilo"]', [broken]);
+      await p.until("window.__asked.some((x) => x.endsWith('/profiles/import'))", 'file inviato');
+      await p.settled();
+      check(await p.eval("[...document.querySelectorAll('main [role=alert]')].some((x) => x.textContent.trim().length > 5)"), 'profilo da file: un file che non va bene lo dice');
+      await p.eval("sessionStorage.setItem('prova', 'profilo'); true");
+      await p.goto(`${srv.base}/impostazioni/dati#copie`);
+      await p.until("!!document.querySelector('input[accept=\".wattly-profilo\"]')", 'scelta del profilo');
+      await p.upload('input[accept=".wattly-profilo"]', [broken]);
+      await p.see('PROFILO VECCHIO');
+      const cancel = "[...document.querySelectorAll('main button')].some((b) => b.textContent === 'Annulla' && b.checkVisibility())";
+      check(await p.eval(cancel), 'profilo da file: prima del ripristino si può annullare');
+      await p.fill('Password provvisoria', 'AgenteProva2027');
+      await p.eval("[...document.querySelectorAll('main form')].find((f) => f.textContent.includes('Ripristina profilo')).querySelector('input[autocomplete=current-password]').focus(); true");
+      await p.cmd('Input.insertText', { text: PASSWORD });
+      await p.click('button', 'Ripristina profilo');
+      await p.until("window.__asked.some((x) => x.endsWith('/profiles/import/confirm'))", 'ripristino partito');
+      check(!(await p.eval(cancel)), 'profilo da file: un ripristino partito non offre «Annulla»');
+      await p.eval("sessionStorage.removeItem('prova'); true");
+
+      // Registro attività: vale l'ultimo filtro scelto
+      await p.goto(`${srv.base}/impostazioni/dati#registro`);
+      await p.see('FILTRO null');
+      const since = (day) => p.eval(`(() => { const e = __t.field('Dal'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '${day}'); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      await p.eval('window.__hold = /audit.from=2025/; true');
+      await since('2025-01-01');
+      await p.until('window.__held.length === 1', '2025 in attesa');
+      await since('2026-01-01');
+      await p.see('FILTRO 2026-01-01');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+      check(await p.eval("__t.text().includes('FILTRO 2026-01-01')"), 'registro: la risposta del filtro di prima non copre quello scelto');
+
+      // Ciò che si scrive mentre si salva resta, e risulta da salvare
+      await p.goto(`${srv.base}/impostazioni/profilo#account`);
+      await p.until("!!__t.field('Cellulare')", 'profilo');
+      await p.fill('Cellulare', '3331112222');
+      await p.eval('window.__hold = /PATCH .*users.me/; true');
+      await p.click('button', 'Salva i miei dati');
+      await p.until('window.__held.length === 1', 'profilo in salvataggio');
+      await p.fill('Cellulare', '3339998888');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.see('I tuoi dati sono salvati');
+      await p.settled();
+      check(await p.eval("__t.field('Cellulare').value.replace(/\\D/g, '').endsWith('3339998888') && !__t.button('Salva i miei dati').disabled"), 'profilo: ciò che si scrive durante il salvataggio resta, da salvare', await p.eval("__t.field('Cellulare').value"));
+
+      await p.goto(`${srv.base}/impostazioni/azienda#pdf`);
+      await p.until("!!__t.field('Versione')", 'modelli PDF');
+      await p.fill('Versione', 'PRIMA');
+      await p.eval('window.__hold = /PUT .*templates.settings/; true');
+      await p.click('button', 'Salva e rigenera i tre PDF');
+      await p.until('window.__held.length === 1', 'modelli in salvataggio');
+      await p.fill('Versione', 'DOPO');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.see('Modelli PDF rigenerati');
+      await p.eval("document.querySelector('.app-sidebar a[href=\"/clienti\"]').click(); true");
+      await p.settled();
+      check(await p.eval("!!document.querySelector('dialog[role=alertdialog]')"), 'modelli PDF: ciò che si scrive durante il salvataggio risulta da salvare');
+      if (await p.eval("!!document.querySelector('dialog[role=alertdialog]')")) await p.click('button', 'Annulla');
+
+      // Ruoli: salvandone uno restano le spunte messe intanto su un altro
+      const roles = [(await made('/api/roles', { name: 'ULTIME A', permissions: [] })), (await made('/api/roles', { name: 'ULTIME B', permissions: [] }))];
+      await p.goto(`${srv.base}/impostazioni/utenti#ruoli`);
+      await p.see('ULTIME B');
+      const role = (name) => `[...document.querySelectorAll('main h3')].find((x) => x.textContent.startsWith('${name}')).closest('.rounded-lg')`;
+      await p.eval(`${role('ULTIME A')}.querySelector('input[type=checkbox]').click(); window.__hold = /PUT .*roles/; true`);
+      await p.eval(`[...${role('ULTIME A')}.querySelectorAll('button')].find((b) => b.textContent === 'Salva permessi').click(); true`);
+      await p.until('window.__held.length === 1', 'ruolo in salvataggio');
+      await p.eval(`${role('ULTIME B')}.querySelector('input[type=checkbox]').click(); window.__hold = null; window.__release()`);
+      await p.see('Permessi del ruolo');
+      await p.settled();
+      check(await p.eval(`${role('ULTIME B')}.querySelector('input[type=checkbox]').checked`), 'ruoli: salvandone uno restano le spunte messe sull\'altro');
+      for (const r of (await T.call('GET', '/api/roles')).body.roles.filter((x) => x.name.startsWith('ULTIME '))) await T.call('DELETE', `/api/roles/${r.id}`);
+      check(roles.length === 2, 'ruoli di prova creati');
+      check(p.errors.length === 0, 'ultime: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Moduli da compilare: scelte e risposte di prima', async () => {
+      const { p, made } = await fakedPage('moduli');
+      const person = (cognome, nome) => ({ clientType: 'PRIVATE', cognome, nome, sesso: 'M', birthDate: '1980-01-15', birthPlace: 'MANTOVA', birthProv: 'MN' });
+      const one = (await made('/api/clients', person('ULTIMEUNO', 'MARIO'))).client;
+      const two = (await made('/api/clients', person('ULTIMEDUE', 'LUCA'))).client;
+
+      // PDA: l'anteprima affiancata salva per il cliente con cui è stata fatta
+      await p.size(1440, 900);
+      await p.goto(`${srv.base}/pratiche/moduli?clientId=${one.id}`);
+      await p.until(`__t.field('Cognome')?.value === 'DATI DI ${one.id}'`, 'dati della PDA');
+      await p.click('button', 'Anteprima');
+      await p.until("!!document.querySelector('dialog[open]')", 'anteprima o dati mancanti');
+      if (await p.eval("!!__t.button('Genera comunque')")) await p.click('button', 'Genera comunque');
+      await p.until("!!__t.button('Affianca')", 'anteprima', 30000);
+      check(await p.eval("document.body.textContent.includes('PDA Città.pdf')"), 'PDA: il nome del file ha gli accenti');
+      await p.until("!!document.querySelector('dialog[open] canvas')", 'PDF disegnato');
+      await p.click('button', 'Affianca');
+      await p.until("!!document.querySelector('[role=complementary] canvas') && !!__t.button('Centra')", 'PDF affiancato');
+      await p.fill('Cerca clienti', 'ULTIMEDUE');
+      await p.click('button', 'ULTIMEDUE');
+      await p.until(`__t.field('Cognome')?.value === 'DATI DI ${two.id}'`, 'altro cliente');
+      await p.click('button', 'Spunta');
+      const spot = await p.eval("(() => { const r = document.querySelector('[role=complementary] canvas').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 120 }; })()");
+      for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, ...spot, button: 'left', clickCount: 1 });
+      await p.click('button', 'Salva modifiche*');
+      await p.until('!!window.__bodies.fill', 'PDA salvata');
+      check(await p.eval(`window.__bodies.fill.clientId === ${one.id}`), 'PDA: l\'anteprima si salva per il suo cliente, non per quello scelto dopo', await p.eval('window.__bodies.fill.clientId'));
+
+      // Scheda raccolta dati
+      await p.goto(`${srv.base}/pratiche/moduli?modulo=scheda`);
+      await p.until("document.querySelector('main select[aria-label=\"Cliente\"]')?.options.length > 1", 'clienti');
+      await p.eval("__t.field('Comune di nascita').focus(); true");
+      await p.fill('Comune di nascita', 'ROMA');
+      await p.until("[...document.querySelectorAll('[role=option]')].some((o) => o.textContent.startsWith('ROMA'))", 'comuni proposti');
+      await p.press('ArrowDown');
+      await p.press('Enter');
+      await p.until("__t.field('Prov. di nascita').value === 'RM'", 'comune scelto');
+      await p.eval(`__t.choose(document.querySelector('main select[aria-label="Cliente"]'), '${one.id}')`);
+      await p.until("__t.field('Comune di nascita').value === 'MANTOVA'", 'cliente caricato');
+      await p.click('button', 'Calcola');
+      await p.see('Codice fiscale calcolato');
+      check(await p.eval("__t.field('Codice fiscale').value.slice(11, 15) === 'E897'"), 'scheda raccolta dati: il codice fiscale usa il comune in vista', await p.eval("__t.field('Codice fiscale').value"));
+      await p.click('button', 'Aziende / P.IVA');
+      const box = (text) => `[...document.querySelectorAll('main label')].find((l) => l.textContent.trim() === '${text}').querySelector('input')`;
+      await p.eval(`${box('Società')}.click(); true`);
+      await p.eval(`${box('Intestatario C/C diverso')}.click(); true`);
+      await p.settled();
+      check(await p.eval(`${box('Intestatario C/C diverso')}.checked && !${box('Società')}.checked`), 'scheda raccolta dati: l\'intestatario del conto è uno solo');
+      for (const [name, url, open] of [['scheda raccolta dati', '/pratiche/moduli?modulo=scheda'], ['documenti e CTE', '/offerte', 'Carica documento o CTE']]) {
+        await p.goto(srv.base + url);
+        if (open) await p.click('button', open);
+        await p.until("!!document.querySelector('input[type=file]')", name);
+        check(await p.eval("(() => { const i = document.querySelector('input[type=file]'); i.focus(); return document.activeElement === i; })()"), `${name}: il file si sceglie anche da tastiera`);
+      }
+      await p.goto(`${srv.base}/pratiche/moduli?modulo=scheda`);
+      await p.until("!!document.querySelector('input[type=file]')", 'scheda');
+      const broken = path.join(DATA, 'rotto.pdf');
+      fs.writeFileSync(broken, 'non è un PDF');
+      await p.upload('main input[type=file]', [broken]);
+      await p.see('Sostituisci (rotto.pdf)');
+      check(await p.eval("document.querySelector('main input[type=file]').value === ''"), 'scheda raccolta dati: si può scegliere di nuovo lo stesso file');
+      check(p.errors.length === 0, 'moduli: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Recapiti, cronologia, utenti', async () => {
