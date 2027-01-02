@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { createPortal } from 'react-dom';
 import { Camera, FileEdit } from 'lucide-react';
 import { tr } from '../../i18n';
+import { labelForPath } from '../../context/NavigationTrailContext';
 import { useTopDialog, useToast } from '../ui';
 import { captureViewport, cropDataUrl, fileToImage, inspectArea, type ViewportCapture } from './capture';
 import { ScreenshotAnnotator } from './ScreenshotAnnotator';
@@ -37,9 +38,10 @@ interface PendingAnnotation {
 }
 
 const defaultSubject = (kind: SupportKind) => {
-  const title = document.querySelector('h1')?.textContent?.trim() || 'Wattly';
+  // Il titolo di una scheda è il nome del cliente: nell'oggetto va il nome generico della pagina
+  const title = labelForPath(window.location.pathname);
   const label = kind === 'bug' ? tr('Segnalazione') : kind === 'idea' ? tr('Suggerimento') : tr('Supporto');
-  return `[Wattly v${__WATTLY_VERSION__}] ${label} — ${title.slice(0, 60)}`;
+  return `[Wattly v${__WATTLY_VERSION__}] ${label} — ${title}`;
 };
 
 /** Provider persistente in `Frame`: mantiene la bozza e gli screenshot anche cambiando pagina tra uno screen e l'altro. */

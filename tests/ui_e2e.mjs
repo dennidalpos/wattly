@@ -2925,6 +2925,148 @@ try {
       for (const c of made) await R.call('DELETE', `/api/clients/${c.id}`);
     }),
 
+    group('Componenti: risposte di prima ed esiti', async () => {
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'componenti', password: 'AgenteProva2027', fullName: 'COMPONENTI PROVA', roleId: await roleId(A, 'admin') });
+      const S = session(srv.base, 'UiTest/1.0');
+      await S.login('componenti', 'AgenteProva2027', PASSWORD);
+      const { client } = (await S.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'RISERVATA PROVA SRL', partitaIva: '12345678903' })).body;
+      const ids = {};
+      const bill = await fakeBillPdf({ name: 'PROVA' });
+      const png = (await fakeBillImages({ name: 'PROVA' })).png;
+      for (const [name, data, type] of [['uno.png', png, 'image/png'], ['due.png', png, 'image/png'], ['Sconto 50%.pdf', bill, 'application/pdf']]) {
+        const form = new FormData();
+        form.append('clientId', String(client.id));
+        form.append('category', 'ALTRO');
+        form.append('files', new Blob([data], { type }), name);
+        const r = await S.call('POST', '/api/media/upload', form);
+        check(r.status < 300, `componenti: allegato ${name}`, String(r.status));
+      }
+      for (const m of (await S.call('GET', `/api/clients/${client.id}`)).body.media) ids[m.originalName] = m.id;
+      const p = await browser.newPage();
+      // Risposte finte: di chi sono si legge nella risposta. Sotto i comandi di CONTROL, che le trattengono
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const real = window.fetch;
+        const json = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+        window.fetch = async (url, o) => {
+          const u = String(url?.url || url);
+          if (u.endsWith('/api/utils/vies')) return json({ found: true, name: 'DITTA ' + JSON.parse(o.body).vatNumber, address: null });
+          const ocr = /media\\/(\\d+)\\/ocr$/.exec(u);
+          if (ocr) return json({ text: 'TESTO ' + ocr[1], page: 1, totalPages: 1, words: [], chips: [], engine: 'pdf-text' });
+          const cte = /cte-options(?:\\?supplierId=(\\d+))?$/.exec(u);
+          if (cte) return json({ options: [{ id: 1, fileName: 'CTE-' + (cte[1] || 'tutte') + '.pdf', folderPath: '', supplierLabel: 'F', expiryDate: '2027-03-09', sourceLabel: 'Archivio', hasLocalFile: true }] });
+          if (u.endsWith('/api/map/suggest')) return json({ suggestions: [{ via: 'VIA SPERDUTA', civico: '1', cap: '46100', comune: 'MANTOVA', provincia: 'MN', precision: 'comune' }] });
+          return real(url, o);
+        };
+      })()` });
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+      await p.signIn(srv.base, 'componenti', PASSWORD);
+
+      // VIES: il numero cambia mentre si aspetta
+      await p.goto(`${srv.base}/clienti/${client.id}/anagrafica`);
+      await p.eval('window.__hold = /utils.vies/; true');
+      await p.click('button', 'Verifica sul VIES');
+      await p.until('window.__held.length === 1', 'VIES in attesa');
+      await p.fill('Partita IVA', '00743110157');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+      check(!(await p.eval("__t.text().includes('DITTA 12345678903')")), 'VIES: la risposta del numero di prima non compare accanto a quello nuovo');
+      check(await p.eval("!!__t.button('Verifica sul VIES') && !__t.button('Verifica sul VIES').disabled"), 'VIES: il numero nuovo si può verificare subito');
+      await p.click('button', 'Verifica sul VIES');
+      await p.see('DITTA 00743110157');
+
+      // Dalla mappa arriva solo il comune: non si dice che l'indirizzo era già in Wattly
+      const via = "document.querySelector('main [role=combobox]')";
+      await p.eval(`(() => { const e = ${via}; e.scrollIntoView({ block: 'center' }); e.focus(); })()`);
+      await p.cmd('Input.insertText', { text: 'VIA SPERDUTA' });
+      await p.click('button', "Cerca l'indirizzo su OpenStreetMap");
+      await p.until("!!document.querySelector('[role=option]')", 'indirizzo proposto');
+      await p.press('ArrowDown');
+      await p.press('Enter');
+      await p.until(`${via}.value === 'VIA SPERDUTA' && /Trovato solo il comune|già presente in Wattly/.test(document.querySelector('main').innerText)`, 'esito della scelta');
+      check(await p.eval("document.querySelector('main').innerText.includes('Trovato solo il comune')"), 'indirizzo trovato solo al comune: lo si dice');
+
+      // Testo letto: passando a un altro allegato non resta quello di prima
+      await p.goto(`${srv.base}/clienti/${client.id}/allegati`);
+      await p.eval('window.__hold = /media.\\d+.ocr/; true');
+      await p.click('button', 'Anteprima uno.png');
+      await p.click('button', 'Leggi testo');
+      await p.until('window.__held.length === 1', 'lettura in attesa');
+      const next = await p.eval("!__t.button('Allegato successivo').disabled");
+      await p.click('button', next ? 'Allegato successivo' : 'Allegato precedente');
+      await p.until("!document.querySelector('dialog[open]').textContent.includes('uno.png')", 'altro allegato');
+      check(await p.until("!__t.button('Leggi testo').disabled", 'pulsante pronto', 3000).catch(() => false), 'testo letto: il nuovo allegato si può leggere subito');
+      await p.eval('window.__hold = null; true');
+      await p.click('button', 'Leggi testo');
+      const read = "document.querySelector('dialog[open] aside textarea')?.value";
+      await p.until(`!!${read}`, 'testo letto');
+      await p.eval('window.__release()');
+      await p.settled();
+      check(await p.eval(`${read} && ${read} !== 'TESTO ${ids['uno.png']}'`), 'testo letto: quello dell\'allegato di prima non finisce su questo', await p.eval(read));
+
+      // PDF: salvataggio non riuscito, e download di un nome con «%»
+      await p.goto(`${srv.base}/clienti/${client.id}/allegati`);
+      await p.eval(`(() => { const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__saved = this.download; else click.call(this); }; return true; })()`);
+      await p.click('button', 'Anteprima Sconto 50%.pdf');
+      await p.until("!!document.querySelector('dialog[open] canvas')", 'PDF disegnato');
+      await p.click('button', 'Salva');
+      await p.until("window.__saved || document.querySelector('dialog[open]').textContent.includes('non scaricato')", 'esito del download');
+      check(await p.eval("window.__saved === 'Sconto 50%.pdf'"), 'download: un nome con «%» si scarica', String(await p.eval('window.__saved')));
+      await p.click('button', 'Spunta');
+      const at = await p.eval("(() => { const r = document.querySelector('dialog[open] canvas').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 120 }; })()");
+      for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+      await p.eval('window.__fail = /save-edits/; true');
+      await p.click('button', 'Salva modifiche*');
+      try {
+        await p.until("document.querySelector('dialog[open]').textContent.includes('PDF non salvato: Errore di prova')", 'errore in vista', 5000);
+        check(await p.eval("!!__t.button('Salva modifiche*')"), 'PDF non salvato: lo si dice e le modifiche restano');
+      } catch (e) { check(false, 'PDF non salvato: lo si dice e le modifiche restano', e.message); }
+      p.errors.length = 0;
+      await p.eval('window.__fail = null; true');
+
+      // CTE: fornitore cambiato due volte, scadenza scritta come nel resto dell'app
+      await p.goto(`${srv.base}/clienti/${client.id}/allegati`);
+      await p.click('button', 'Allega CTE');
+      const offers = "[...__t.field('Offerta CTE disponibile').options].map((o) => o.textContent).join()";
+      await p.until(`${offers}.includes('CTE-tutte.pdf')`, 'CTE di tutti');
+      check(await p.eval(`${offers}.includes('scad. 09/03/2027')`), 'CTE: scadenza in formato italiano', await p.eval(offers));
+      await p.eval(`window.__hold = /supplierId=${suppliers[0].id}$/; true`);
+      await p.choose('Fornitore', String(suppliers[0].id));
+      await p.until('window.__held.length === 1', 'CTE in attesa');
+      await p.choose('Fornitore', String(suppliers[1].id));
+      await p.until(`${offers}.includes('CTE-${suppliers[1].id}.pdf')`, 'CTE del secondo');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+      check(await p.eval(`${offers}.includes('CTE-${suppliers[1].id}.pdf')`), 'CTE: la risposta del fornitore di prima non copre quella nuova', await p.eval(offers));
+
+      // Preferenza cambiata prima che arrivino quelle salvate
+      await S.call('PUT', '/api/preferences/filter.componenti', { value: 'x' });
+      await p.goto(`${srv.base}/impostazioni/profilo`);
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__hold = /^GET .api.preferences$/;' });
+      await p.cmd('Page.reload');
+      await p.until("window.__held?.length === 1 && [...document.querySelectorAll('fieldset')].some((x) => x.textContent.includes('Righe alternate'))", 'preferenze in attesa', 30000);
+      const rows = await p.eval("(() => { const f = [...document.querySelectorAll('fieldset')].find((x) => x.textContent.includes('Righe alternate')); const b = [...f.querySelectorAll('button')].find((x) => x.getAttribute('aria-pressed') === 'false'); b.click(); return b.textContent; })()");
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+      check(await p.eval(`[...document.querySelectorAll('fieldset')].find((x) => x.textContent.includes('Righe alternate')).querySelector('[aria-pressed=true]').textContent`) === rows, 'preferenze: quella appena cambiata resta quando arrivano le altre');
+
+      // Dati di un altro agente: negli accessi ai portali, che sono di chi è entrato, l'avviso non c'è
+      await p.eval(`fetch('/api/auth/me').then((r) => r.json()).then((r) => { sessionStorage.setItem('wattly.agentView', JSON.stringify({ user: r.user.id, id: ${(await A.call('GET', '/api/auth/me')).body.user.id}, name: 'ALTRO' })); return true; })`);
+      const told = "!!document.querySelector('main')?.innerText.includes('Stai vedendo i dati di')";
+      await p.goto(`${srv.base}/clienti`);
+      check(await p.eval(told), 'dati di un altro: avviso in Clienti');
+      await p.goto(`${srv.base}/portali/accessi`);
+      check(!(await p.eval(told)), 'dati di un altro: nessun avviso negli accessi ai portali, che sono i propri');
+
+      // Segnalazione dalla scheda di un cliente: né il nome né ciò che si è cercato finiscono nell'oggetto
+      await p.goto(`${srv.base}/clienti/${client.id}/anagrafica`);
+      await p.click('button', 'Utente: ');
+      await p.click('button', 'Segnala problema / Screenshot');
+      await p.until("!!__t.field('Oggetto email')", 'bozza');
+      check(!(await p.eval("document.querySelector('dialog[open]').innerHTML.includes('RISERVATA') || __t.field('Oggetto email').value.includes('RISERVATA')")), 'segnalazione: il nome del cliente non è nell\'oggetto', await p.eval("__t.field('Oggetto email').value"));
+      check(p.errors.length === 0, 'componenti: nessun errore JavaScript', p.errors[0]);
+      await S.call('DELETE', `/api/clients/${client.id}`);
+    }),
+
     group('Recapiti, cronologia, utenti', async () => {
       // Un agente suo, così gli elenchi hanno solo questi clienti, e un amministratore per la tabella degli utenti
       const make = async (username, role) => {

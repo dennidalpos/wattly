@@ -3,6 +3,8 @@ import { FileText, Upload, X } from 'lucide-react';
 import { formatStandardMediaName } from '@shared/media-naming';
 import { api } from '../../api/client';
 import { Button, Checkbox, Dialog, Field, IconButton, Input, Select, useToast } from '../ui';
+import { fmtDate } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
 import { tr } from '../../i18n';
 
 interface CteOption {
@@ -45,15 +47,17 @@ export function AttachCteModal({
   const [customLabel, setCustomLabel] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const start = useLatest();
   useEffect(() => {
+    const isLast = start();
     setLoadingOpts(true);
     setSelectedId('');
     const qs = supplierId ? `?supplierId=${encodeURIComponent(supplierId)}` : '';
     api<{ options: CteOption[] }>(`/api/modulistica/cte-options${qs}`)
-      .then((r) => setOptions(r.options.filter((o) => o.hasLocalFile)))
-      .catch(() => setOptions([]))
-      .finally(() => setLoadingOpts(false));
-  }, [supplierId]);
+      .then((r) => { if (isLast()) setOptions(r.options.filter((o) => o.hasLocalFile)); })
+      .catch(() => { if (isLast()) setOptions([]); })
+      .finally(() => { if (isLast()) setLoadingOpts(false); });
+  }, [supplierId, start]);
 
   const attachFromArchive = async () => {
     if (!selectedId) { toast.error(tr('Scegli prima una CTE.')); return; }
@@ -151,7 +155,7 @@ export function AttachCteModal({
                 <option value="">{loadingOpts ? tr('Caricamento…') : options.length === 0 ? tr('Nessuna CTE trovata') : tr('Scegli una CTE…')}</option>
                 {options.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.supplierLabel} — {o.fileName}{o.expiryDate ? ` (scad. ${o.expiryDate})` : ''} [{o.sourceLabel}]
+                    {o.supplierLabel} — {o.fileName}{o.expiryDate ? ` (${tr('scad. {{date}}', { date: fmtDate(o.expiryDate) })})` : ''} [{o.sourceLabel}]
                   </option>
                 ))}
               </Select>

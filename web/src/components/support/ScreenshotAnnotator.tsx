@@ -150,10 +150,10 @@ export function ScreenshotAnnotator({
     setDraftShape(null);
   };
 
-  const confirmText = () => {
-    if (!pendingText) return;
-    const label = pendingText.value.trim();
-    pushShapes([
+  /** Le annotazioni con il commento che si sta scrivendo. */
+  const withText = (): AnnotationShape[] => {
+    if (!pendingText) return shapes;
+    return [
       ...shapes,
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -161,18 +161,24 @@ export function ScreenshotAnnotator({
         color,
         size,
         points: [{ x: pendingText.x, y: pendingText.y }],
-        text: label,
+        text: pendingText.value.trim(),
         number: pendingText.number
       }
-    ]);
+    ];
+  };
+  const confirmText = () => {
+    if (!pendingText) return;
+    pushShapes(withText());
     setPendingText(null);
   };
 
   const handleSave = async () => {
     setSaving(true);
+    // «Salva» con un commento ancora aperto lo tiene, se vi si è scritto
+    const all = pendingText?.value.trim() ? withText() : shapes;
     try {
-      const dataUrl = await renderAnnotatedPng(baseDataUrl, width, height, shapes);
-      onSave(dataUrl, shapes);
+      const dataUrl = await renderAnnotatedPng(baseDataUrl, width, height, all);
+      onSave(dataUrl, all);
     } finally {
       setSaving(false);
     }

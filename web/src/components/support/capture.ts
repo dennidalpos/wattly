@@ -1,3 +1,4 @@
+import { labelForPath } from '../../context/NavigationTrailContext';
 import type { AnnotationShape, AreaSpec, Point } from './types';
 
 export interface ViewportCapture {
@@ -81,7 +82,8 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 
 /**
  * Raccoglie solo specifiche strutturali dell'area selezionata (route, titolo pagina, nomi card/tabelle/dialog/aria-label).
- * Non legge MAI valori di input o testo di righe clienti, per tutelare la privacy.
+ * Non legge MAI valori di input o testo di righe clienti, per tutelare la privacy: la pagina è indicata con il suo nome generico, perché il
+ * titolo di una scheda è il nome del cliente e i filtri nell'indirizzo possono contenere ciò che si è cercato.
  */
 export function inspectArea(
   rect: { x: number; y: number; width: number; height: number },
@@ -90,7 +92,7 @@ export function inspectArea(
 ): AreaSpec {
   const vw = window.innerWidth || 1;
   const vh = window.innerHeight || 1;
-  const pageTitle = document.querySelector('h1')?.textContent?.trim().slice(0, 80) || document.title || 'Wattly';
+  const pageTitle = labelForPath(window.location.pathname);
   const uiLabels = new Set<string>();
 
   if (source === 'capture' && rect.width > 4 && rect.height > 4) {
@@ -138,7 +140,7 @@ export function inspectArea(
   }
 
   return {
-    route: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    route: window.location.pathname,
     pageTitle,
     capturedAt: new Date().toISOString(),
     viewport: { width: vw, height: vh },

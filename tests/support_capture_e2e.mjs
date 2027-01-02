@@ -151,9 +151,20 @@ try {
   await addImage(img2, 'screen2.png');
   await p.until("!!document.querySelector('dialog[open] canvas')", 'editor aperto per screen 2');
   await drawDrag(0.2, 0.25, 0.75, 0.7);
+  // Un commento scritto e non ancora inserito non si perde salvando
+  await p.click('button', 'Commento');
+  for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, ...await p.eval("(() => { const r = document.querySelector('dialog[open] canvas').getBoundingClientRect(); return { x: r.x + r.width * 0.3, y: r.y + r.height * 0.5 }; })()"), button: 'left', clickCount: 1 });
+  await p.until("!!document.querySelector('dialog[open] input[placeholder*=\"commento\"]')", 'barra commento aperta');
+  await p.cmd('Input.insertText', { text: 'Commento in sospeso' });
   await p.click('button', 'Salva nella bozza');
   await p.until("document.querySelectorAll('dialog[open] [data-email-preview] img').length === 2", '2 screen nell\'anteprima email');
   check(await p.eval("document.querySelectorAll('dialog[open] [data-email-preview] img').length") === 2, 'anteprima email mostra entrambi gli screenshot');
+
+  await p.eval("document.querySelectorAll('dialog[open] li button[title*=\"annotazioni\"]')[1].click()");
+  await p.until("!!document.querySelector('dialog[open] canvas')", 'editor riaperto');
+  check(await p.eval("document.querySelector('dialog[open]').textContent.includes('2 annotazioni')"), 'commento scritto e non inserito: salvato con lo screenshot');
+  await p.click('button', 'Annulla');
+  await p.until("!!document.querySelector('dialog[open] [data-email-preview]')", 'ritorno alla bozza');
 
   // Compila descrizione e copia bozza completa (HTML + testo)
   await p.eval(`(() => {

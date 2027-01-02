@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { localDay } from '@shared/local-day';
 import { quarter, rotatePointPct, unrotatePointPct, unrotateShiftPct } from '@shared/pdf-rotation';
-import { Button, IconButton } from '../ui';
+import { Button, IconButton, useToast } from '../ui';
 import type { OcrWordBox } from './ImageView';
 import { tr } from '../../i18n';
 
@@ -501,6 +501,7 @@ export function PdfInteractiveViewer({
   const [annotations, setAnnotations] = useState<PdfAnnotationItem[]>([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   const registerRef = useCallback((index: number, el: HTMLDivElement | null) => {
     pageRefs.current[index] = el;
@@ -758,6 +759,8 @@ export function PdfInteractiveViewer({
     try {
       await onSaveEdits({ fields: fieldValues, annotations }, mode);
       if (mode !== 'download') setDirty(false);
+    } catch (e) {
+      toast.error(tr('PDF non salvato: {{message}}', { message: (e as Error).message }));
     } finally {
       setSaving(false);
     }

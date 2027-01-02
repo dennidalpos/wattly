@@ -84,7 +84,7 @@ export function AgentViewMenu() {
 }
 
 /** Pagine che non seguono la scelta: impostazioni, primi passi e accessi ai portali sono di chi è entrato. */
-const OWN_PAGES = /^\/(impostazioni|primi-passi|fornitori\/accessi)(\/|$)/;
+const OWN_PAGES = /^\/(impostazioni|primi-passi|portali\/accessi)(\/|$)/;
 
 /** In cima alle pagine quando i dati sono di un altro agente: di chi sono, che cosa succede scrivendo e come tornare ai propri. */
 export function AgentViewNotice({ pathname }: { pathname: string }) {

@@ -37,6 +37,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Valori in attesa di salvataggio: se si lascia la pagina prima dei 500 ms partono subito (keepalive), non si perdono
   const pending = useRef<Map<string, unknown>>(new Map());
+  /** Chiavi cambiate o tolte prima che il server rispondesse: la sua risposta è più vecchia e non le copre. */
+  const touched = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const flush = () => {
@@ -57,6 +59,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     for (const t of timers.current.values()) clearTimeout(t);
     timers.current.clear();
     pending.current.clear();
+    touched.current.clear();
     setSynced(false);
     if (userId == null || user?.mustChangePassword) { setPrefs({}); setReady(false); return; }
     setPrefs(readLocal(userId));
@@ -65,9 +68,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     api<{ preferences: Record<string, unknown> }>('/api/preferences')
       .then((r) => {
         if (cancelled) return;
-        setPrefs(r.preferences);
+        setPrefs((now) => {
+          const next = { ...r.preferences };
+          for (const key of touched.current) if (key in now) next[key] = now[key]; else delete next[key];
+          writeLocal(userId, next);
+          return next;
+        });
         setSynced(true);
-        writeLocal(userId, r.preferences);
       })
       .catch(() => { if (!cancelled) setSynced(true); /* offline: resta la copia locale */ });
     return () => { cancelled = true; };
@@ -75,6 +82,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const set = useCallback((key: string, value: unknown) => {
     if (userId == null) return;
+    touched.current.add(key);
     setPrefs((prev) => {
       const next = { ...prev, [key]: value };
       writeLocal(userId, next);
@@ -92,6 +100,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const remove = useCallback((key: string) => {
     if (userId == null) return;
+    touched.current.add(key);
     setPrefs((prev) => {
       const next = { ...prev };
       delete next[key];

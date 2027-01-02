@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { validatePIVA } from '@shared/validators';
 import { api } from '../../api/client';
+import { useLatest } from '../../lib/useLatest';
 import { tr } from '../../i18n';
 import { Button } from '../ui';
 
@@ -13,11 +14,16 @@ export function ViesCheck({ value }: { value: string }) {
   const [result, setResult] = useState<ViesResult | null>(null);
   const [error, setError] = useState('');
   const pivaValid = Boolean(value.trim()) && validatePIVA(value).ok;
-  useEffect(() => { setResult(null); setError(''); }, [value]);
+  const start = useLatest();
+  // Cambiato il numero, la risposta di quello di prima non serve più
+  useEffect(() => { start(); setBusy(false); setResult(null); setError(''); }, [value, start]);
   const check = async () => {
+    const isLast = start();
     setBusy(true); setError(''); setResult(null);
-    try { setResult(await api<ViesResult>('/api/utils/vies', { method: 'POST', body: JSON.stringify({ vatNumber: value }) })); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try {
+      const r = await api<ViesResult>('/api/utils/vies', { method: 'POST', body: JSON.stringify({ vatNumber: value }) });
+      if (isLast()) setResult(r);
+    } catch (e) { if (isLast()) setError((e as Error).message); } finally { if (isLast()) setBusy(false); }
   };
   return (
     <div className="mt-1 text-xs">

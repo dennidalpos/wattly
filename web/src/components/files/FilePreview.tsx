@@ -24,6 +24,7 @@ import {
 import { isWebAddress } from '@shared/validators';
 import { api, saveAs } from '../../api/client';
 import { copyText } from '../../lib/clipboard';
+import { useLatest } from '../../lib/useLatest';
 import { tr } from '../../i18n';
 import { useSupportCapture } from '../support/SupportCaptureContext';
 import { Button, buttonClass, Dialog, IconButton, useToast } from '../ui';
@@ -198,15 +199,18 @@ export function FilePreview({
   const [ocrOpen, setOcrOpen] = useState(false);
   const [ocrData, setOcrData] = useState<OcrResult | null>(null);
   const heic = useConverted(heicPreviewUrl);
+  const startOcr = useLatest();
 
   useEffect(() => {
+    startOcr(); // la lettura del documento di prima non finisce su questo
+    setOcrBusy(false);
     setZoom(100);
     setRotation(0);
     setImageState('loading');
     setPdfPage(1);
     setOcrData(null);
     setOcrOpen(false);
-  }, [viewUrl, name]);
+  }, [viewUrl, name, startOcr]);
 
   const drag = useRef<{ x: number; y: number; from: ViewerSize; edge: 'right' | 'bottom' | 'corner'; now: ViewerSize } | null>(null);
   const dockDrag = useRef<{ x: number; from: number; now: number } | null>(null);
@@ -291,6 +295,7 @@ export function FilePreview({
 
   const runOcr = async () => {
     if (!ocrUrl) return;
+    const isLast = startOcr();
     setOcrBusy(true);
     setOcrOpen(true);
     try {
@@ -298,12 +303,13 @@ export function FilePreview({
         method: 'POST',
         body: JSON.stringify({ page: pdf ? pdfPage : 1 })
       });
+      if (!isLast()) return;
       setOcrData(r);
       if (!r.text.trim()) toast.info(tr('Nessun testo leggibile trovato in questa pagina.'));
     } catch (e) {
-      toast.error(tr('Lettura testo non riuscita: {{message}}', { message: (e as Error).message }));
+      if (isLast()) toast.error(tr('Lettura testo non riuscita: {{message}}', { message: (e as Error).message }));
     } finally {
-      setOcrBusy(false);
+      if (isLast()) setOcrBusy(false);
     }
   };
 

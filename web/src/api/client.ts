@@ -1,4 +1,5 @@
 import { tr } from '../i18n';
+import { fileNameFrom } from '../lib/download-name';
 export interface UserInfo {
   id: number;
   email: string | null;
@@ -167,9 +168,7 @@ export async function apiDownloadBlob(url: string, options: RequestInit = {}, de
   if (!res.ok) throw await errorOf(res, tr('Errore download ({{status}})', { status: res.status }));
   const blob = await res.blob();
   const disp = res.headers.get('content-disposition') || '';
-  // `filename*` porta il nome completo di accenti; `filename` può avere "?" al loro posto
-  const m = disp.match(/filename\*=UTF-8''([^;]+)/i) || disp.match(/filename="?([^";]+)"?/i);
-  const filename = m ? decodeURIComponent(m[1]) : defaultFilename;
+  const filename = fileNameFrom(disp) ?? defaultFilename;
   const saved = URL.createObjectURL(blob);
   saveAs(saved, filename);
   setTimeout(() => URL.revokeObjectURL(saved), 1000);

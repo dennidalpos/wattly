@@ -115,7 +115,7 @@ export function AddressSearch({ value, onVia, onPick, ...rest }: Omit<React.Inpu
             : typeof status === 'object' ? (
               <span className="mt-1 flex items-center gap-1">
                 {status.precision === 'civico' && <CircleCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />}
-                {status.precision === 'civico' ? tr('Trovato sulla mappa al civico esatto.') : status.precision === 'via' ? tr('Trovata la via, non il civico: controllalo.') : tr('Indirizzo già presente in Wattly.')}
+                {status.precision === 'civico' ? tr('Trovato sulla mappa al civico esatto.') : status.precision === 'via' ? tr('Trovata la via, non il civico: controllalo.') : status.precision === 'comune' ? tr('Trovato solo il comune: controlla via e civico.') : tr('Indirizzo già presente in Wattly.')}
               </span>
             ) : null}
       </p>
