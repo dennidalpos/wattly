@@ -85,7 +85,7 @@ export function AccountPage() {
       <AgentWarningsBanner refreshKey={statusVersion} />
       {dismissedCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-slate-50 px-3 py-2 text-xs text-slate-700">
-          <span>{tr('Hai {{n}} avvisi nascosti nel gestionale.', { n: dismissedCount })}</span>
+          <span>{dismissedCount === 1 ? tr('Hai 1 avviso nascosto nel gestionale.') : tr('Hai {{n}} avvisi nascosti nel gestionale.', { n: dismissedCount })}</span>
           <Button size="xs" onClick={() => setDismissedWarnings([])}>{tr('Ripristina tutti gli avvisi')}</Button>
         </div>
       )}

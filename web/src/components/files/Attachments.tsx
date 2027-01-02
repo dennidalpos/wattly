@@ -3,11 +3,11 @@ import { Download, Eye, FileSignature, FileText, Image as ImageIcon, Paperclip, 
 import { isPendingSignatureMedia, MEDIA_CATEGORIES as RAW_MEDIA_CATEGORIES } from '@shared/media-naming';
 import { api } from '../../api/client';
 import { useConfirm } from '../ui/ConfirmDialog';
-import { FilePreview, isImageName, isPdfName } from './FilePreview';
+import { FilePreview, isImageName, isPdfName, pdfEditsKey } from './FilePreview';
 import { ClassifyUploadModal } from './ClassifyUploadModal';
 import { ReplaceSignedModal } from './ReplaceSignedModal';
 import { AttachmentValidationBadge } from '../records/ValidationBadge';
-import { Button, IconButton, useToast } from '../ui';
+import { Button, IconButton, useConfirmLeave, useToast } from '../ui';
 import { useDownload } from './useDownload';
 import { tr } from '../../i18n';
 
@@ -63,6 +63,15 @@ export function MediaPreview({ item, items, onSelect, onChanged, onClose }: {
       onClose={onClose}
     />
   );
+}
+
+/** Apre un altro allegato con l'anteprima affiancata: se nel PDF aperto ci sono modifiche non salvate prima si chiede. */
+export function useOpenMedia(open: Row | null, setOpen: (m: Row) => void): (m: Row) => void {
+  const confirmLeave = useConfirmLeave();
+  return (m) => {
+    if (!open || open.id === m.id) { setOpen(m); return; }
+    void confirmLeave(pdfEditsKey(`/api/media/${open.id}/download`)).then((ok) => { if (ok) setOpen(m); });
+  };
 }
 
 /** Elimina un allegato dopo la conferma, che dice a quali forniture o pratiche è collegato. */
@@ -132,6 +141,7 @@ export function AttachmentBox({
   const download = useDownload();
   const removeMedia = useRemoveMedia(onChanged);
   const [preview, setPreview] = useState<Row | null>(null);
+  const openPreview = useOpenMedia(preview, setPreview);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [replacing, setReplacing] = useState<Row | null>(null);
   const sorted = [...items].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -152,7 +162,7 @@ export function AttachmentBox({
       <span className="inline-flex flex-wrap items-center gap-1">
         {sorted.map((m) => (
           <span key={m.id} className="inline-flex items-stretch rounded border border-field">
-            <button type="button" onClick={() => setPreview(m)} title={m.originalName} aria-label={tr('Apri {{originalName}}', { originalName: m.originalName })}
+            <button type="button" onClick={() => openPreview(m)} title={m.originalName} aria-label={tr('Apri {{originalName}}', { originalName: m.originalName })}
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-l hover:bg-slate-100 cursor-pointer ${canMarkSigned(m) ? 'bg-amber-50 text-amber-900' : (m.category === 'PDA_FIRMATA' || m.category === 'CTE_FIRMATA') ? 'bg-emerald-50 text-emerald-900' : ''}`}>
               <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {categoryLabel(m.category)}
             </button>
@@ -230,7 +240,7 @@ export function AttachmentBox({
           {sorted.map((m) => (
             <li key={m.id} className="flex items-center gap-2 bg-white border border-line rounded px-2 py-1.5">
               {isImage(m) || isHeic(m) ? <ImageIcon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
-              <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-medium text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
+              <button type="button" onClick={() => openPreview(m)} className="flex-1 min-w-0 text-left truncate font-medium text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
                 {m.originalName}
               </button>
               {canMarkSigned(m) && (
@@ -241,7 +251,7 @@ export function AttachmentBox({
                   </Button>
                 </>
               )}
-              <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
+              <IconButton onClick={() => openPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
               <IconButton onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
               <IconButton danger onClick={() => void remove(m)} label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')}><Trash2 className="w-3.5 h-3.5" /></IconButton>
             </li>

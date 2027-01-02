@@ -11,7 +11,7 @@ import { OtherSupplierLogosPanel, SupplierLogoEditor } from '../../components/su
 import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Menu, MenuItem, Notice, PageSkeleton, ScrollBox, SearchInput, Select, useToast } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { affiliationName, changesFrom, rulesInForce, type SupplierAffiliation } from '../../lib/affiliations';
-import { fmtDate } from '../../lib/format';
+import { countSelected, fmtDate } from '../../lib/format';
 import { useLatest } from '../../lib/useLatest';
 import { describeRules } from '../../lib/supplier-rules';
 import { MandatePanel } from './forms';
@@ -146,7 +146,7 @@ export function SuppliersPage() {
       });
       setSelectedIds(new Set());
       await reload();
-      toast.success(isActive ? tr('Riattivati {{n}} fornitori.', { n: r.updated }) : tr('Segnati {{n}} fornitori come non trattati.', { n: r.updated }));
+      toast.success(r.updated === 1 ? (isActive ? tr('Riattivato 1 fornitore.') : tr('Segnato 1 fornitore come non trattato.')) : isActive ? tr('Riattivati {{n}} fornitori.', { n: r.updated }) : tr('Segnati {{n}} fornitori come non trattati.', { n: r.updated }));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -278,7 +278,7 @@ export function SuppliersPage() {
 
             {canManage && selectedIds.size > 0 && (
               <div className="px-3 py-2 border-b border-line bg-sky-50 flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                <span className="font-semibold text-sky-900">{tr('{{n}} selezionati', { n: selectedIds.size })}</span>
+                <span className="font-semibold text-sky-900">{countSelected(selectedIds.size)}</span>
                 <div className="flex flex-wrap gap-1">
                   <Button size="xs" disabled={bulkBusy} onClick={() => void runBulkActive(true)}>{tr('Attiva')}</Button>
                   <Button size="xs" disabled={bulkBusy} onClick={() => void runBulkActive(false)}>{tr('Non trattato')}</Button>

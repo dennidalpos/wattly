@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useCallback, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPinned, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
@@ -10,6 +10,7 @@ import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageSkeleton, SearchInput } from '../../components/ui';
 import { HubHeader } from '../../components/layout/TabHub';
 import { tr } from '../../i18n';
+import { useLatest } from '../../lib/useLatest';
 
 const LeafletMap = lazy(() => import('../../components/address/LeafletMap'));
 
@@ -35,13 +36,16 @@ export function MapPage() {
   const { jobs, lastFinishedAt } = useJobs();
   const job = jobs.find((j) => j.kind === 'map-update' && j.status === 'running');
 
-  const load = () => {
-    setError('');
-    api<{ places: Place[]; withoutAddress: number }>('/api/map/supplies').then((r) => { setPlaces(r.places); setWithout(r.withoutAddress); }).catch((e) => setError((e as Error).message));
-  };
+  const start = useLatest();
+  const load = useCallback(() => {
+    const isLast = start();
+    api<{ places: Place[]; withoutAddress: number }>('/api/map/supplies')
+      .then((r) => { if (isLast()) { setPlaces(r.places); setWithout(r.withoutAddress); setError(''); } })
+      .catch((e) => { if (isLast()) setError((e as Error).message); });
+  }, [start]);
   // La ricerca va avanti sul server anche da un'altra pagina: qui i punti si rileggono ogni tanto, e alla fine
   const step = Math.floor((job?.done ?? 0) / 10);
-  useEffect(load, [step, lastFinishedAt]);
+  useEffect(load, [load, step, lastFinishedAt]);
 
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -81,9 +85,9 @@ export function MapPage() {
     }));
   }, [shown, navigate]);
 
-  if (error) return <LoadError message={error} onRetry={load} />;
-  if (!places) return <PageSkeleton />;
+  if (!places) return error ? <LoadError message={error} onRetry={load} /> : <PageSkeleton />;
 
+  const found = shown.filter((p) => p.state === 'trovato').length;
   const never = places.filter((p) => p.state === 'da_cercare').length;
   const quick = places.filter((p) => p.quick);
   // Il punto messo a mano non si ricontrolla
@@ -92,7 +96,7 @@ export function MapPage() {
   const update = async (todo: Place[], full: boolean) => {
     const minutes = Math.max(1, Math.ceil(todo.length * 1.5 / 60));
     const ok = await confirm({
-      title: full ? tr('Ricontrollare tutti i {{n}} indirizzi?', { n: todo.length }) : tr('Cercare {{n}} indirizzi?', { n: todo.length }),
+      title: todo.length === 1 ? (full ? tr('Ricontrollare 1 indirizzo?') : tr('Cercare 1 indirizzo?')) : full ? tr('Ricontrollare tutti i {{n}} indirizzi?', { n: todo.length }) : tr('Cercare {{n}} indirizzi?', { n: todo.length }),
       message: `${tr('Gli indirizzi vengono inviati a OpenStreetMap uno al secondo, senza nomi né codici. Durata: circa {{m}} minuti, anche se cambi pagina o chiudi la finestra.', { m: minutes })} ${full ? tr('I punti messi a mano non cambiano. OpenStreetMap chiede di non ripetere spesso le stesse ricerche: usalo solo se serve.') : tr('Quelli già trovati al civico esatto si saltano.')}`,
       confirmLabel: full ? tr('Ricontrolla tutto') : tr('Cerca gli indirizzi')
     });
@@ -103,7 +107,7 @@ export function MapPage() {
 
   return (
     <div className="space-y-4">
-      <HubHeader info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
+      <HubHeader info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={found === 1 ? tr('1 indirizzo sulla mappa') : tr('{{n}} indirizzi sulla mappa', { n: found })} />
       {places.length === 0 ? (
         <EmptyState title={tr('Nessuna fornitura con un indirizzo')} description={tr('Qui compaiono le forniture dei clienti con almeno il comune.')} action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>} />
       ) : (
@@ -119,8 +123,14 @@ export function MapPage() {
               <Button variant={quick.length ? 'primary' : 'secondary'} disabled={!quick.length} onClick={() => void update(quick, false)} icon={<MapPinned className="w-3.5 h-3.5" />}>{tr('Aggiornamento veloce ({{n}})', { n: quick.length })}</Button>
               <Button disabled={!all.length} onClick={() => void update(all, true)} icon={<RefreshCw className="w-3.5 h-3.5" />}>{tr('Aggiornamento completo ({{n}})', { n: all.length })}</Button>
               <InfoTip about={tr('Aggiornamenti della mappa')}>{tr('Veloce: indirizzi mai cercati, e quelli non esatti fermi da oltre 30 giorni. Completo: ricontrolla tutti gli indirizzi, tranne i punti messi a mano.')}</InfoTip>
-              <span className="text-muted">{never > 0 ? tr('{{n}} indirizzi non sono ancora stati cercati.', { n: never }) : quick.length === 0 ? tr('Tutti gli indirizzi sono aggiornati.') : ''}</span>
+              <span className="text-muted">{never === 1 ? tr('1 indirizzo non è ancora stato cercato.') : never > 0 ? tr('{{n}} indirizzi non sono ancora stati cercati.', { n: never }) : quick.length === 0 ? tr('Tutti gli indirizzi sono aggiornati.') : ''}</span>
             </div>
+          )}
+          {error && (
+            <Notice tone="warning" role="status" className="flex flex-wrap items-center justify-between gap-2">
+              <span>{tr('Mappa non aggiornata: {{message}}', { message: error })}</span>
+              <Button size="xs" onClick={load}>{tr('Riprova')}</Button>
+            </Notice>
           )}
           {searchError && <Notice tone="error">{searchError}</Notice>}
           <div className="max-w-md"><SearchInput label={tr('Cerca sulla mappa')} placeholder={tr('Cerca cliente, POD/PDR, indirizzo...')} value={q} onChange={(e) => setQ(e.target.value)} /></div>

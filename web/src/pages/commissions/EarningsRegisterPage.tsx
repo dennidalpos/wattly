@@ -32,7 +32,7 @@ import {
 } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { tr } from '../../i18n';
-import { fmtDate, fmtEuro } from '../../lib/format';
+import { countEntries, fmtDate, fmtEuro } from '../../lib/format';
 import { useLatest } from '../../lib/useLatest';
 
 type EarningsDocType = 'FATTURA' | 'NOTA_CREDITO' | 'RICEVUTA' | 'CEDOLINO' | 'STORNO' | 'ALTRO';
@@ -731,6 +731,13 @@ export function EarningsRegisterPage() {
   };
 
   const handleSaveStatement = async () => {
+    // Per ogni mandato e trimestre ce n'è uno solo: quello nuovo prenderebbe il posto di quello registrato
+    const there = stmtDraft.id ? null : statements?.rows.find((r) => String(r.mandateId) === stmtDraft.mandateId && String(r.quarter) === stmtDraft.quarter)?.statement;
+    if (there && !(await confirm({
+      title: tr('Estratto conto già registrato'),
+      message: tr('Per questo mandato e trimestre c\'è già un estratto conto di {{amount}}. Salvando, quello nuovo prende il suo posto.', { amount: fmtEuro(there.statementAmount) }),
+      confirmLabel: tr('Sostituisci'), danger: true
+    }))) return;
     setSaving(true);
     setStmtError('');
     try {
@@ -932,8 +939,8 @@ export function EarningsRegisterPage() {
         <Stat label={tr('IVA {{year}}', { year: data.year })} value={fmtEuro(data.totals.vatAmount)} />
         <Stat label={tr('Ritenute / Enasarco')} value={fmtEuro(data.totals.withholdingAmount + data.totals.enasarcoAmount + data.totals.otherDeductions)} />
         <Stat label={tr('Storni')} value={fmtEuro(data.totals.reversalsAmount)} alert={data.totals.reversalsAmount > 0 && 'red'} />
-        <Stat label={tr('Netto incassato')} value={fmtEuro(data.totals.netAmount)} detail={tr('{{n}} voci', { n: data.totals.count })} />
-        <Stat label={tr('Da incassare')} value={fmtEuro(data.uncollectedTotals.netAmount)} detail={tr('{{n}} voci', { n: data.uncollectedTotals.count })} />
+        <Stat label={tr('Netto incassato')} value={fmtEuro(data.totals.netAmount)} detail={countEntries(data.totals.count)} />
+        <Stat label={tr('Da incassare')} value={fmtEuro(data.uncollectedTotals.netAmount)} detail={countEntries(data.uncollectedTotals.count)} />
       </StatRow>
 
       <ProposalsSection proposals={data.proposals} onConfirm={openFromProposal} />

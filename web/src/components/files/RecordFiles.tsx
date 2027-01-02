@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileText, Paperclip, Trash2, Upload } from 'lucide-react';
 import { api } from '../../api/client';
@@ -39,6 +40,14 @@ function FileRow({ file, onSelectFile, canEdit, onChanged }: {
     }
     await onChanged();
   };
+  const saveExpiry = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Una data scritta a metà vale vuota per il browser: non deve togliere quella salvata
+    if (e.target.validity.badInput) {
+      if (file.expiryDate) { setExpiry(file.expiryDate); toast.info(tr('Data incompleta: resta la scadenza di prima.')); }
+      return;
+    }
+    if (expiry !== (file.expiryDate || '')) void save({ expiryDate: expiry || null });
+  };
   const remove = async () => {
     if (!(await confirm({ title: tr('Eliminare questo documento?'), message: tr('"{{name}}" verrà tolto dall\'elenco. Il file resta sul server, nella cartella degli allegati eliminati.', { name: file.originalName }), confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
@@ -63,7 +72,7 @@ function FileRow({ file, onSelectFile, canEdit, onChanged }: {
         </Select>
         <label className="flex items-center gap-1.5 text-muted">{tr('Scade il')}
           {/* Si salva uscendo dal campo: mentre si scrive l'anno la data è ancora incompleta */}
-          <Input type="date" disabled={!canEdit} value={expiry} onChange={(e) => setExpiry(e.target.value)} onBlur={() => { if (expiry !== (file.expiryDate || '')) void save({ expiryDate: expiry || null }); }} className="w-36 py-1" />
+          <Input type="date" disabled={!canEdit} value={expiry} onChange={(e) => setExpiry(e.target.value)} onBlur={saveExpiry} className="w-36 py-1" />
         </label>
       </div>
     </li>

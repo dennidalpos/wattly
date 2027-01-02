@@ -241,20 +241,28 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
   const close = usePanelClose(dirty, onClose);
   const errOf = (k: string) => err?.field === k && err.text;
   const toggle = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const addNew = async () => {
-    if (!newSup.trim()) return;
+  const addNew = async (): Promise<number | null> => {
+    if (!newSup.trim()) return null;
     setErr(null);
     try {
       const { id } = await addSupplier(newSup);
       setSel((p) => new Set(p).add(id));
       setNewSup('');
-    } catch (e) { setErr({ field: 'supplier', text: (e as Error).message }); }
+      return id;
+    } catch (e) { setErr({ field: 'supplier', text: (e as Error).message }); return null; }
   };
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null); setBusy(true);
     try {
-      const body: Record<string, unknown> = { ...f, supplierIds: [...sel] };
+      const supplierIds = [...sel];
+      // Un fornitore scritto senza premere «Aggiungi» fa parte dell'agenzia come gli altri
+      if (newSup.trim()) {
+        const id = await addNew();
+        if (id == null) return;
+        if (!supplierIds.includes(id)) supplierIds.push(id);
+      }
+      const body: Record<string, unknown> = { ...f, supplierIds };
       if (canAll) body.portalId = f.portalId ? Number(f.portalId) : null; else delete body.portalId;
       const r = await api<{ agency: Agency }>(a ? `/api/mandates/agencies/${a.id}` : '/api/mandates/agencies', { method: a ? 'PUT' : 'POST', body: JSON.stringify(body) });
       markSaved();

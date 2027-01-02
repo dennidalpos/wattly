@@ -24,6 +24,7 @@ import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useA
 import { EXAMPLE } from '../../lib/examples';
 import { CF_PARTS } from '../../lib/issues';
 import { ID_DOC_CATEGORY_OF } from '../../components/files/Attachments';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { tr } from '../../i18n';
 
 interface SpDraft {
@@ -121,6 +122,7 @@ export function NewClientFromDocPage() {
   const allowLeave = useAllowLeave();
   const toast = useToast();
   const confirmMissing = useConfirmMissing();
+  const confirm = useConfirm();
   // Il riquadro dell'errore (con i link alla scheda esistente) è in alto, "Salva" in fondo: si porta in vista
   const errRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (err) errRef.current?.scrollIntoView({ block: 'center' }); }, [err]);
@@ -161,18 +163,21 @@ export function NewClientFromDocPage() {
   /** A che punto è la lettura; si ferma scegliendo un altro file; lasciando la pagina continua, e si riprende dall'elenco in alto. */
   const [progress, setProgress] = useState<ReadProgress | null>(null);
   const reading = useRef<AbortController | null>(null);
+  /** Dati come li ha scritti la lettura: se adesso sono diversi, li ha cambiati chi importa. */
+  const readData = useRef(JSON.stringify([EMPTY_CLIENT, []]));
   const jobs = useJobRunner();
 
   const showRead = (r: AnalyzeResponse) => {
     setRes(r);
     const s = r.suggestion;
-    setClient({ ...EMPTY_CLIENT, ...s?.client });
+    const readClient = { ...EMPTY_CLIENT, ...s?.client };
+    const readSps = s && s.supplyPoints.length
+      ? s.supplyPoints.map((p) => ({ ...emptySp(p.commodity), code: p.code, ...Object.fromEntries(Object.entries(p.fields).map(([k, v]) => [k, String(v)])) }) as SpDraft)
+      : [emptySp()];
+    setClient(readClient);
     setConf(s?.confidence || {});
-    setSps(
-      s && s.supplyPoints.length
-        ? s.supplyPoints.map((p) => ({ ...emptySp(p.commodity), code: p.code, ...Object.fromEntries(Object.entries(p.fields).map(([k, v]) => [k, String(v)])) }) as SpDraft)
-        : [emptySp()]
-    );
+    setSps(readSps);
+    readData.current = JSON.stringify([readClient, readSps]);
     // Una scansione che non si è potuta leggere non dice che cos'è: il tipo si sceglie prima di salvare
     const kind = r.analysis?.docKind;
     const read = kind === 'CARTA_IDENTITA' ? ID_DOC_CATEGORY_OF[s?.client.docTipo ?? ''] || 'CI_FRONTE_RETRO' : s?.supplyPoints.length ? billCategory(s.supplyPoints) : '';
@@ -202,6 +207,7 @@ export function NewClientFromDocPage() {
   });
 
   const onFile = async (f: File | null) => {
+    if (JSON.stringify([client, sps]) !== readData.current && !(await confirm({ title: tr('Modifiche non salvate'), message: tr('Leggendo un altro documento, i dati che hai scritto o corretto qui vanno persi.'), confirmLabel: tr('Leggi l\'altro documento'), danger: true }))) return;
     if (reading.current) { reading.current.abort(); jobs.stop(); }
     reading.current = null;
     setErr('');

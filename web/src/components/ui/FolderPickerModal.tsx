@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowUp, Folder, FolderOpen, HardDrive, Loader2 } from 'lucide-react';
 import { api } from '../../api/client';
+import { useLatest } from '../../lib/useLatest';
 import { tr } from '../../i18n';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -98,23 +99,27 @@ export function FolderPickerModal({
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
+  const start = useLatest();
   const load = useCallback(async (dir: string) => {
+    const isLast = start();
     setLoading(true);
     setErr('');
     try {
       const r = await api<DirectoryListing>(`/api/system/folders/browse?path=${encodeURIComponent(dir)}`);
-      setListing(r);
+      if (isLast()) setListing(r);
     } catch (e) {
+      if (!isLast()) return;
       setErr((e as Error).message);
       if (dir) {
         try {
-          setListing(await api<DirectoryListing>('/api/system/folders/browse?path='));
+          const top = await api<DirectoryListing>('/api/system/folders/browse?path=');
+          if (isLast()) setListing(top);
         } catch { /* errore già visibile */ }
       }
     } finally {
-      setLoading(false);
+      if (isLast()) setLoading(false);
     }
-  }, []);
+  }, [start]);
 
   useEffect(() => {
     void load(initialDir);

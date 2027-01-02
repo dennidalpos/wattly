@@ -61,6 +61,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
         <form onSubmit={(e) => { e.preventDefault(); void start(password); }} className="flex items-center gap-2">
           <Input type="password" required autoFocus autoComplete="off" aria-label={tr('Password {{name}}', { name: p.name })} placeholder={tr('Password {{name}}', { name: p.name })} value={password} onChange={(e) => setPassword(e.target.value)} className="w-44" />
           <Button type="submit" variant="primary" loading={starting}>{tr('Avvia')}</Button>
+          <Button disabled={starting} onClick={() => { setAskPassword(false); setPassword(''); setErr(''); }}>{tr('Annulla')}</Button>
         </form>
       ) : (
         <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!isWebAddress(p.baseUrl)} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>

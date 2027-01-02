@@ -470,6 +470,7 @@ export function PdfInteractiveViewer({
   allowDownloadEdits = false,
   ocrPageWords,
   onPageChange,
+  onDirtyChange,
   onSaveEdits,
   className = ''
 }: {
@@ -479,6 +480,8 @@ export function PdfInteractiveViewer({
   allowDownloadEdits?: boolean;
   ocrPageWords?: { page: number; words: OcrWordBox[] } | null;
   onPageChange?: (page: number) => void;
+  /** Ci sono modifiche non salvate, o non più. */
+  onDirtyChange?: (dirty: boolean) => void;
   onSaveEdits?: (edits: PdfEditsPayload, mode: 'overwrite' | 'copy' | 'download') => Promise<void>;
   className?: string;
 }) {
@@ -506,6 +509,11 @@ export function PdfInteractiveViewer({
   const registerRef = useCallback((index: number, el: HTMLDivElement | null) => {
     pageRefs.current[index] = el;
   }, []);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false); // tolto il PDF, le sue modifiche non contano più
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     onPageChange?.(currentPage);

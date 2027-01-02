@@ -77,4 +77,8 @@ export const countClients = (n: number): string => (n === 1 ? tr('1 cliente') : 
 export const countSupplies = (n: number): string => (n === 1 ? tr('1 fornitura') : tr('{{n}} forniture', { n }));
 export const countContracts = (n: number): string => (n === 1 ? tr('1 pratica') : tr('{{n}} pratiche', { n }));
 export const countMandates = (n: number): string => (n === 1 ? tr('1 mandato') : tr('{{n}} mandati', { n }));
+export const countEntries = (n: number): string => (n === 1 ? tr('1 voce') : tr('{{n}} voci', { n }));
+/** Contratti come li conta il portale. */
+export const countPortalContracts = (n: number): string => (n === 1 ? tr('1 contratto') : tr('{{n}} contratti', { n }));
+export const countSelected = (n: number): string => (n === 1 ? tr('1 selezionato') : tr('{{n}} selezionati', { n }));
 export const countEvents = (n: number): string => (n === 1 ? tr('1 evento') : tr('{{n}} eventi', { n: fmtNumber(n) }));

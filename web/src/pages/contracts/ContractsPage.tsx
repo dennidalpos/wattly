@@ -172,8 +172,8 @@ export function ContractsPage() {
     const m = mandates.find((x) => String(x.id) === bulkMandate);
     if (!unlink && !m) { toast.error(tr('Scegli il mandato a cui collegare le pratiche.')); return; }
     const question = unlink
-      ? tr('Scollegare {{n}} pratiche dal loro mandato? Il nome del canale resta scritto sulla pratica.', { n: ids.length })
-      : tr('Collegare {{n}} pratiche al mandato "{{m}}"? Le pratiche di altri agenti vengono saltate.', { n: ids.length, m: mandateText(m!) });
+      ? (ids.length === 1 ? tr('Scollegare 1 pratica dal suo mandato? Il nome del canale resta scritto sulla pratica.') : tr('Scollegare {{n}} pratiche dal loro mandato? Il nome del canale resta scritto sulla pratica.', { n: ids.length }))
+      : tr('Collegare {{contracts}} al mandato "{{m}}"? Le pratiche di altri agenti vengono saltate.', { contracts: countContracts(ids.length), m: mandateText(m!) });
     if (!(await confirm(question))) return;
     setBulkBusy(true);
     try {
@@ -185,7 +185,7 @@ export function ContractsPage() {
         r.skippedOtherAgent ? tr('{{skippedOtherAgent}} saltate perché di un altro agente', { skippedOtherAgent: r.skippedOtherAgent }) : '',
         r.skippedNotFound ? tr('{{skippedNotFound}} non trovate', { skippedNotFound: r.skippedNotFound }) : ''
       ].filter(Boolean).join(', ');
-      toast.success(tr('{{updated}} pratiche {{v}}.{{v2}}', { updated: r.updated, v: unlink ? tr('scollegate') : tr('collegate a "{{label}}"', { label: m!.label }), v2: skipped ? ` ${skipped}.` : '' }));
+      toast.success(tr('{{contracts}} {{v}}.{{v2}}', { contracts: countContracts(r.updated), v: unlink ? (r.updated === 1 ? tr('scollegata') : tr('scollegate')) : r.updated === 1 ? tr('collegata a "{{label}}"', { label: m!.label }) : tr('collegate a "{{label}}"', { label: m!.label }), v2: skipped ? ` ${skipped}.` : '' }));
       setSelected(new Set());
       await load();
     } catch (e) {

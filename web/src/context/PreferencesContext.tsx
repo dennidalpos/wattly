@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { onBeforeLogout } from '../lib/before-logout';
 import { useAuth } from './AuthContext';
 
 /**
@@ -35,23 +36,27 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [ready, setReady] = useState(false);
   const [synced, setSynced] = useState(false);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  // Valori in attesa di salvataggio: se si lascia la pagina prima dei 500 ms partono subito (keepalive), non si perdono
+  // Valori in attesa di salvataggio: se si lascia la pagina o si esce dall'account prima dei 500 ms partono subito (keepalive), non si perdono
   const pending = useRef<Map<string, unknown>>(new Map());
   /** Chiavi cambiate o tolte prima che il server rispondesse: la sua risposta è più vecchia e non le copre. */
   const touched = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const flush = () => {
+      const saves: Array<Promise<unknown>> = [];
       for (const [key, value] of pending.current) {
         const t = timers.current.get(key);
         if (t) clearTimeout(t);
         timers.current.delete(key);
-        void api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }), keepalive: true }).catch(() => {});
+        saves.push(api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }), keepalive: true }).catch(() => {}));
       }
       pending.current.clear();
+      return Promise.all(saves);
     };
-    window.addEventListener('pagehide', flush);
-    return () => window.removeEventListener('pagehide', flush);
+    const onHide = () => void flush();
+    window.addEventListener('pagehide', onHide);
+    const forget = onBeforeLogout(flush);
+    return () => { window.removeEventListener('pagehide', onHide); forget(); };
   }, []);
 
   useEffect(() => {

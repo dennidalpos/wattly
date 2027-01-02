@@ -4,7 +4,7 @@ import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
-import { countClients, countContracts } from '../../lib/format';
+import { countClients, countContracts, countMandates } from '../../lib/format';
 import { useFreshData } from '../../lib/useFreshData';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
@@ -57,7 +57,7 @@ export function TransfersPage() {
       const r = await api<{ clients: number; contracts: number; mandates: number; portalAccounts: number }>(`/api/users/${transfer.to}/transfer-portfolio`, {
         method: 'POST', body: JSON.stringify({ fromUserId: Number(transfer.from), includeMandates: transfer.includeMandates })
       });
-      flash(tr('Trasferiti: {{clients}}, {{contracts}}{{v}}.', { clients: countClients(r.clients), contracts: countContracts(r.contracts), v: !transfer.includeMandates ? '' : hasPortals ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : tr(', {{mandates}} mandati', { mandates: r.mandates }) }));
+      flash(tr('Trasferiti: {{clients}}, {{contracts}}{{v}}.', { clients: countClients(r.clients), contracts: countContracts(r.contracts), v: !transfer.includeMandates ? '' : hasPortals ? tr(', {{mandates}} e {{links}}', { mandates: countMandates(r.mandates), links: r.portalAccounts === 1 ? tr('1 collegamento al portale') : tr('{{n}} collegamenti al portale', { n: r.portalAccounts }) }) : tr(', {{mandates}}', { mandates: countMandates(r.mandates) }) }));
       setTransfer({ from: '', to: '', includeMandates: false });
     } catch (e2) { flash((e2 as Error).message, true); }
   };

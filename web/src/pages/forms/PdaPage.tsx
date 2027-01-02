@@ -6,13 +6,14 @@ import { api, ApiError, baseHeaders, request, saveAs } from '../../api/client';
 import { AgentWarningsBanner } from '../../components/records/AgentWarningsBanner';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
-import { FilePreview } from '../../components/files/FilePreview';
+import { FilePreview, pdfEditsKey } from '../../components/files/FilePreview';
 import { useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../../lib/affiliations';
 import { fileNameFrom } from '../../lib/download-name';
 import { EXAMPLE } from '../../lib/examples';
-import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../../components/ui';
+import { Checkbox, Button, Field, Input, SearchInput, Select, useConfirmLeave, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
+import { countSupplies } from '../../lib/format';
 
 interface PdaTemplateMeta {
   id: string;
@@ -105,6 +106,7 @@ export function PdaPage() {
   const [err, setErr] = useState('');
   const [blockError, setBlockError] = useState<{ message: string; link: string } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const confirmLeave = useConfirmLeave();
   const [preview, setPreview] = useState<{ url: string; name: string; /** Con che cosa è stata compilata: la pagina accanto può cambiare cliente o modulo */ made: Record<string, unknown>; overrides: Record<string, PdaValue> } | null>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
@@ -276,6 +278,8 @@ export function PdaPage() {
       const disp = res.headers.get('content-disposition') || '';
       const fileName = fileNameFrom(disp) ?? `PDA_${templateId}.pdf`;
       if (action === 'preview') {
+        // Con l'anteprima affiancata, quella nuova prende il posto di quella aperta
+        if (preview && !(await confirmLeave(pdfEditsKey(preview.url)))) { URL.revokeObjectURL(url); return; }
         setPreview({ url, name: fileName, made, overrides });
       } else {
         saveAs(url, fileName);
@@ -333,7 +337,7 @@ export function PdaPage() {
               <div className="flex items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2">
                 <div>
                   <div className="font-semibold text-slate-900">{ctx.client.displayName}</div>
-                  <div className="text-xs text-muted">{tr('{{v}} · {{n}} forniture', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
+                  <div className="text-xs text-muted">{tr('{{v}} · {{supplies}}', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), supplies: countSupplies(ctx.supplyPoints.length) })}</div>
                 </div>
                 <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-semibold tap-link hover:underline">{tr('Scheda')}</Link>
               </div>

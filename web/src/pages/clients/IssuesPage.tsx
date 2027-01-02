@@ -80,7 +80,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   const acceptMany = async (chosen: ClientIssueRow[], clear: () => void) => {
     const groups = chosen.flatMap((r) => r.issues);
     const r = await runEach(groups, (g) => acceptIssue(g, !g.accepted), (g) => `${g.clientName}: ${issueLabel(g.code)}`);
-    if (r.ok) toast.success(tr('{{n}} voci aggiornate.', { n: r.ok }));
+    if (r.ok) toast.success(r.ok === 1 ? tr('1 voce aggiornata.') : tr('{{n}} voci aggiornate.', { n: r.ok }));
     if (r.failed.length) toast.error(tr('Non aggiornate: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.message})`).join('; ') }));
     clear();
   };

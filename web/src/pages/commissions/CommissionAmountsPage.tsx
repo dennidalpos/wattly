@@ -4,7 +4,7 @@ import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
-import { fmtDate, fmtEuro } from '../../lib/format';
+import { countPortalContracts, fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
 import { AgencyBreakdown } from './AgencyBreakdown';
@@ -72,11 +72,11 @@ export function CommissionAmountsPage() {
                   </p>
                 )}
                 <StatRow>
-                  <Stat label={tr('Totale')} value={fmtEuro(p.importo)} detail={tr('{{n}} contratti', { n: p.contratti })} />
-                  <Stat label={tr('Energia')} value={fmtEuro(p.energiaImporto)} detail={tr('{{n}} contratti: {{luce}} luce, {{gas}} gas', { n: p.energia, luce: p.luce, gas: p.gas })} />
-                  <Stat label="RID" value={fmtEuro(p.ridImporto)} detail={tr('{{n}} contratti', { n: p.rid })} />
-                  {p.altro > 0 && <Stat label={tr('Altro')} value={fmtEuro(p.altroImporto)} detail={tr('{{n}} contratti', { n: p.altro })} />}
-                  <Stat label={tr('Archivio (fuori dal totale)')} value={fmtEuro(p.archivioImporto)} detail={tr('{{n}} contratti', { n: p.archivio })} />
+                  <Stat label={tr('Totale')} value={fmtEuro(p.importo)} detail={countPortalContracts(p.contratti)} />
+                  <Stat label={tr('Energia')} value={fmtEuro(p.energiaImporto)} detail={tr('{{contracts}}: {{luce}} luce, {{gas}} gas', { contracts: countPortalContracts(p.energia), luce: p.luce, gas: p.gas })} />
+                  <Stat label="RID" value={fmtEuro(p.ridImporto)} detail={countPortalContracts(p.rid)} />
+                  {p.altro > 0 && <Stat label={tr('Altro')} value={fmtEuro(p.altroImporto)} detail={countPortalContracts(p.altro)} />}
+                  <Stat label={tr('Archivio (fuori dal totale)')} value={fmtEuro(p.archivioImporto)} detail={countPortalContracts(p.archivio)} />
                 </StatRow>
               </div>
             </section>

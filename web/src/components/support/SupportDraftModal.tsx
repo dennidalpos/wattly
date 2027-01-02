@@ -429,7 +429,7 @@ export function SupportDraftModal({
               {tr('Copia solo testo')}
             </Button>
             <Button onClick={downloadAll} icon={<Download className="w-4 h-4" aria-hidden="true" />}>
-              {shots.length > 1 ? tr('Scarica tutto') : tr('Scarica PNG')}
+              {shots.length > 1 ? tr('Scarica tutto') : shots.length ? tr('Scarica PNG') : tr('Scarica testo')}
             </Button>
             <Button onClick={openMailClient} icon={<Mail className="w-4 h-4" aria-hidden="true" />}>
               {tr('Apri client mail')}

@@ -3,7 +3,7 @@ import { Download, Eye, FileArchive, FileSignature, FileStack, FileText, Pencil,
 import { localDayOf } from '@shared/local-day';
 import { isPendingSignatureMedia } from '@shared/media-naming';
 import { api } from '../../api/client';
-import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/files/Attachments';
+import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useOpenMedia, useRemoveMedia } from '../../components/files/Attachments';
 import { ClassifyUploadModal, DocumentClassifyFields } from '../../components/files/ClassifyUploadModal';
 import { ReplaceSignedModal } from '../../components/files/ReplaceSignedModal';
 import { PdfComposerModal } from '../../components/files/PdfComposerModal';
@@ -40,6 +40,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
   const [catFilter, setCatFilter] = useState('');
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
+  const openPreview = useOpenMedia(preview, setPreview);
   const [renaming, setRenaming] = useState<Row | null>(null);
   const [replacing, setReplacing] = useState<Row | null>(null);
   const [showComposer, setShowComposer] = useState(false);
@@ -129,7 +130,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
     },
     {
       key: 'originalName', label: tr('File'), required: true, primary: true, sortValue: (m) => m.originalName || '',
-      render: (m) => <button type="button" onClick={() => setPreview(m)} className="text-left font-medium text-slate-900 hover:text-brand break-all cursor-pointer">{m.originalName}</button>
+      render: (m) => <button type="button" onClick={() => openPreview(m)} className="text-left font-medium text-slate-900 hover:text-brand break-all cursor-pointer">{m.originalName}</button>
     },
     {
       key: 'link', label: tr('Collegato a'), sortValue: (m) => linkValue(m),
@@ -203,7 +204,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
           )}
           rowActions={(m) => (
             <span className="space-x-1 whitespace-nowrap">
-              <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima / Modifica')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+              <Button onClick={() => openPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima / Modifica')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               <Button onClick={() => setRenaming(m)} aria-label={tr('Rinomina {{originalName}}', { originalName: m.originalName })} title={tr('Rinomina / Riclassifica')} size="xs"><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               {isPendingSignatureMedia(m) && (
                 <Button onClick={() => setReplacing(m)} aria-label={tr('Importa firmato per {{originalName}}', { originalName: m.originalName })} title={tr('Importa firmato (sostituisce bozza)')} size="xs">

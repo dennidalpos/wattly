@@ -7,7 +7,7 @@ import { Button, cardClass, EmptyState, Notice, SearchInput, Select, useToast } 
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { tr } from '../../i18n';
-import { fmtDate } from '../../lib/format';
+import { countSelected, fmtDate } from '../../lib/format';
 
 type AutoUpdate = 'OFF' | 'WEEKLY' | 'MONTHLY';
 interface CatalogRun {
@@ -377,7 +377,7 @@ export function SupplierCatalogTab({
 
           {selected.size > 0 && (
             <div className="px-4 py-2 border-b border-line bg-sky-50 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-sky-900">{tr('{{n}} selezionati', { n: selected.size })}</span>
+              <span className="font-semibold text-sky-900">{countSelected(selected.size)}</span>
               <div className="flex flex-wrap items-center gap-2">
                 <Button size="xs" variant="primary" loading={busy === 'bulk-active'} disabled={busy !== ''} onClick={() => void importVats([...selected], true, 'bulk-active')}>
                   <Plus className="w-3.5 h-3.5" /> {tr('Aggiungi come attivi')}

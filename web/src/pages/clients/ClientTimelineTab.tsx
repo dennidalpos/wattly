@@ -58,8 +58,9 @@ export function ClientTimelineTab({ clientId, timeline, callbacks, supplyPoints,
 
   const fill = (id: number | null, note: ReturnType<typeof emptyNote>) => { setEditingId(id); setTlNote(note); noteSnap.markSaved(note); setErr(null); };
   const resetForm = () => fill(null, emptyNote());
+  const canDrop = async () => !noteSnap.dirty || confirm({ title: tr('Modifiche non salvate'), message: tr('La nota che stai scrivendo va persa.'), confirmLabel: tr('Continua'), danger: true });
   const startEdit = async (ev: Row) => {
-    if (noteSnap.dirty && !(await confirm({ title: tr('Modifiche non salvate'), message: tr('La nota che stai scrivendo va persa.'), confirmLabel: tr('Continua'), danger: true }))) return;
+    if (!(await canDrop())) return;
     fill(ev.id, { title: ev.title || '', description: ev.description || '', eventDate: ev.eventDate || '', supplierName: ev.supplierName || '', offerCte: ev.offerCte || '' });
     formRef.current?.scrollIntoView({ block: 'nearest' });
     formRef.current?.querySelector<HTMLInputElement>('input:not([type=date])')?.focus();
@@ -170,7 +171,7 @@ export function ClientTimelineTab({ clientId, timeline, callbacks, supplyPoints,
           <Field label={tr('Fornitore / CTE')}><Input value={tlNote.supplierName} onChange={(e) => setTlNote({ ...tlNote, supplierName: e.target.value })}  /></Field>
           <Field label={tr('Descrizione')}><Textarea rows={3} value={tlNote.description} onChange={(e) => setTlNote({ ...tlNote, description: e.target.value })}  /></Field>
           <Button type="submit" disabled={saving} variant="primary" className="w-full">{editingId ? tr('Salva') : tr('Aggiungi alla cronologia')}</Button>
-          {editingId && <Button onClick={resetForm} disabled={saving} className="w-full">{tr('Annulla')}</Button>}
+          {editingId && <Button onClick={() => void canDrop().then((ok) => { if (ok) resetForm(); })} disabled={saving} className="w-full">{tr('Annulla')}</Button>}
         </div>
       </form>
     </div>

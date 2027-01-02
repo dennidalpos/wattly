@@ -186,7 +186,7 @@ export function ModulePortals({ moduleId, data, onSaved }: { moduleId: string; d
                   : <div><span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">{tr('Indirizzo da inserire')}</span></div>}
                 <div className={users.length || !p.active ? 'text-slate-700' : 'text-amber-800 font-medium'}>
                   {users.length ? tr('Agenzie: {{names}}', { names: users.map((a) => a.name).join(', ') }) : tr('Non ancora abbinato a un\'agenzia: apri Modifica e scegli chi lo usa.')}
-                  {` · ${tr('{{accounts}} agenti collegati', { accounts: p.accounts })}`}
+                  {` · ${p.accounts === 1 ? tr('1 agente collegato') : tr('{{accounts}} agenti collegati', { accounts: p.accounts })}`}
                 </div>
                 <div className="text-slate-700">{p.schedule.enabled ? tr('Si aggiorna ogni giorno dalle {{hour}}:00', { hour: String(p.schedule.hour).padStart(2, '0') }) : tr('Aggiornamento automatico spento: solo con il pulsante')}</div>
               </div>

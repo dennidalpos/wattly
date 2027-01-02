@@ -129,6 +129,8 @@ try {
   await drawDrag(0.5, 0.2, 0.85, 0.6);
   await p.click('button', 'Oscura dati');
   await drawDrag(0.1, 0.7, 0.45, 0.9);
+  const covered = await p.eval(`(() => { const c = document.querySelector('dialog[open] canvas'); const d = c.getContext('2d').getImageData(c.width * 0.15, c.height * 0.74, c.width * 0.25, c.height * 0.12).data; const s = new Set(); for (let i = 0; i < d.length; i += 4) s.add([d[i], d[i + 1], d[i + 2], d[i + 3]].join()); return [...s].slice(0, 5).join(' | '); })()`);
+  check(covered === '15,23,42,255', 'oscura dati: un solo colore pieno, sotto non si legge nulla', covered);
   await p.click('button', 'Commento');
   const pt = await p.eval("(() => { const r = document.querySelector('dialog[open] canvas').getBoundingClientRect(); return { x: r.x + r.width * 0.65, y: r.y + r.height * 0.35 }; })()");
   await p.cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
@@ -197,6 +199,12 @@ try {
   await p.click('button', 'Utente: ');
   await p.until("!!document.querySelector('.app-topbar [popover]:popover-open')", 'menu utente aperto');
   check(await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => b.textContent.includes('Segnala problema'))?.querySelector('strong')?.textContent === '2'"), 'menu utente: numero degli screenshot in bozza');
+  await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => b.textContent.includes('Segnala problema')).click(); true");
+  await p.click('button', 'Svuota bozza');
+  const asked = await p.until("!!document.querySelector('dialog[role=alertdialog]')", 'domanda', 3000).catch(() => false);
+  check(asked, 'svuota bozza: chiede prima');
+  if (asked) await p.eval("[...document.querySelectorAll('dialog[role=alertdialog] button')].find((b) => b.textContent.trim() === 'Svuota bozza').click(); true");
+  check(await p.until("!!__t.button('Scarica testo')", 'solo testo', 3000).catch(() => false), 'bozza senza screenshot: si scarica il testo');
   check(p.errors.length === 0, 'nessun errore JavaScript nella pagina', p.errors.join(' | '));
 } catch (e) {
   check(false, 'prova interrotta', e.message);

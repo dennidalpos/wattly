@@ -25,9 +25,10 @@ import { isWebAddress } from '@shared/validators';
 import { api, saveAs } from '../../api/client';
 import { copyText } from '../../lib/clipboard';
 import { useLatest } from '../../lib/useLatest';
+import { useMedia } from '../../lib/useMedia';
 import { tr } from '../../i18n';
 import { useSupportCapture } from '../support/SupportCaptureContext';
-import { Button, buttonClass, Dialog, IconButton, useToast } from '../ui';
+import { Button, buttonClass, Dialog, IconButton, useConfirmLeave, useToast, useUnsavedChanges } from '../ui';
 import { ImageView, type OcrWordBox } from './ImageView';
 import { PdfInteractiveViewer, type PdfEditsPayload } from './PdfInteractiveViewer';
 import { useDownload } from './useDownload';
@@ -44,6 +45,9 @@ interface OcrResult {
   chips: OcrChip[];
   engine: 'windows-ocr' | 'pdf-text' | 'tesseract';
 }
+
+/** Chiave delle modifiche non salvate di un PDF aperto: chi apre un altro file accanto chiede prima con `useConfirmLeave`. */
+export const pdfEditsKey = (downloadUrl: string) => `pdf-edits:${downloadUrl}`;
 
 const SIZE_KEY = 'wattly.docViewerSize';
 const DOCK_KEY = 'wattly.docViewerDocked';
@@ -161,10 +165,10 @@ export function FilePreview({
   allowCopySave = false,
   allowDownloadEdits = false,
   onSaveEdits,
-  onPrev,
-  onNext,
+  onPrev: prev,
+  onNext: next,
   positionLabel,
-  onClose
+  onClose: close
 }: {
   name: string;
   viewUrl: string;
@@ -189,7 +193,11 @@ export function FilePreview({
   const image = useRef<HTMLImageElement>(null);
   const [size, setSize] = useState(savedSize);
   const [maximized, setMaximized] = useState(false);
-  const [docked, setDocked] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const [wantsDock, setDocked] = useState(false);
+  // Sul telefono non resta spazio per la pagina accanto; girandolo, un PDF con modifiche resta dov'è per non perderle
+  const wide = useMedia('(min-width: 768px)');
+  const docked = wantsDock && (wide || edited);
   const [dockWidth, setDockWidth] = useState(savedDockWidth);
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
@@ -200,6 +208,13 @@ export function FilePreview({
   const [ocrData, setOcrData] = useState<OcrResult | null>(null);
   const heic = useConverted(heicPreviewUrl);
   const startOcr = useLatest();
+  const confirmLeave = useConfirmLeave();
+  useUnsavedChanges(pdfEditsKey(downloadUrl), edited, undefined, name);
+  /** Chiudere, cambiare file o spostare l'anteprima ricarica il PDF: con modifiche non salvate prima si chiede. */
+  const guarded = (go: () => void) => () => { void confirmLeave(pdfEditsKey(downloadUrl)).then((ok) => { if (ok) go(); }); };
+  const onClose = guarded(close);
+  const onPrev = prev && guarded(prev);
+  const onNext = next && guarded(next);
 
   useEffect(() => {
     startOcr(); // la lettura del documento di prima non finisce su questo
@@ -229,6 +244,8 @@ export function FilePreview({
       if (target?.getAttribute('aria-label')?.startsWith('Ridimensiona')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (docked && e.key === 'Escape') {
+        // Esc chiude solo ciò che sta in primo piano: una finestra o un elenco aperti sopra la pagina vengono prima
+        if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
         e.preventDefault();
         onClose();
         return;
@@ -251,7 +268,7 @@ export function FilePreview({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onPrev, onNext, isImage, imageReady, docked, onClose]);
+  });
 
   // Affiancata, la pagina si restringe: «Salva» e i campi di destra non restano coperti
   useLayoutEffect(() => {
@@ -356,8 +373,8 @@ export function FilePreview({
     }
   };
 
-  const toggleMaximized = () => { setDocked(false); setMaximized((m) => !m); };
-  const toggleDocked = () => { setMaximized(false); setDocked((d) => !d); };
+  const toggleMaximized = () => { if (docked) guarded(() => { setDocked(false); setMaximized(true); })(); else setMaximized((m) => !m); };
+  const toggleDocked = guarded(() => { setMaximized(false); setDocked((d) => !d); });
   const message = (role: 'alert' | 'status', text: string) => <div role={role} className="m-auto p-3 text-sm text-slate-600">{text}</div>;
   const ext = extOf(name);
   const NonPreviewIcon = /^(XLS|CSV)/i.test(ext) ? FileSpreadsheet : FileText;
@@ -416,7 +433,7 @@ export function FilePreview({
           >
             {tr('Screenshot')}
           </Button>
-          <Button
+          {(wide || docked) && <Button
             size="xs"
             variant={docked ? 'primary' : 'secondary'}
             onClick={toggleDocked}
@@ -424,7 +441,7 @@ export function FilePreview({
             title={tr('Affianca alla scheda senza chiudere: permette di cliccare e incollare i dati nei campi sotto')}
           >
             {docked ? tr('Centra') : tr('Affianca')}
-          </Button>
+          </Button>}
           {hasLink && (
             <Button onClick={() => void copy()} size="xs" title={isImage ? undefined : tr('Copia il collegamento al documento')} icon={<Copy className="w-3.5 h-3.5" aria-hidden="true" />}>{tr('Copia')}</Button>
           )}
@@ -453,6 +470,7 @@ export function FilePreview({
             allowDownloadEdits={allowDownloadEdits}
             ocrPageWords={ocrData ? { page: ocrData.page, words: ocrData.words } : null}
             onPageChange={setPdfPage}
+            onDirtyChange={setEdited}
             onSaveEdits={onSaveEdits}
           />
         ) : heic.error ? message('alert', heic.error)

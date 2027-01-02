@@ -180,7 +180,7 @@ export async function cropDataUrl(
 }
 
 /** Disegna una singola annotazione su un canvas 2D in coordinate immagine reali. */
-export function drawShape(g: CanvasRenderingContext2D, shape: AnnotationShape, baseImg?: HTMLImageElement): void {
+export function drawShape(g: CanvasRenderingContext2D, shape: AnnotationShape): void {
   const pts = shape.points;
   if (!pts.length) return;
   const start = pts[0];
@@ -194,27 +194,9 @@ export function drawShape(g: CanvasRenderingContext2D, shape: AnnotationShape, b
     const y = Math.min(start.y, end.y);
     const w = Math.max(4, Math.abs(end.x - start.x));
     const h = Math.max(4, Math.abs(end.y - start.y));
-    // Pixelatura vera (campiona e ridisegna a blocchi) + velo opaco per impedire la lettura dei dati oscurati
-    if (baseImg) {
-      const block = Math.max(10, Math.round(14 * scaleFactor));
-      const tmpW = Math.max(1, Math.ceil(w / block));
-      const tmpH = Math.max(1, Math.ceil(h / block));
-      const tmp = document.createElement('canvas');
-      tmp.width = tmpW;
-      tmp.height = tmpH;
-      const tg = tmp.getContext('2d');
-      if (tg) {
-        tg.drawImage(baseImg, x, y, w, h, 0, 0, tmpW, tmpH);
-        g.imageSmoothingEnabled = false;
-        g.drawImage(tmp, 0, 0, tmpW, tmpH, x, y, w, h);
-        g.imageSmoothingEnabled = true;
-      }
-      g.fillStyle = 'rgba(15, 23, 42, 0.45)';
-      g.fillRect(x, y, w, h);
-    } else {
-      g.fillStyle = '#0f172a';
-      g.fillRect(x, y, w, h);
-    }
+    // Rettangolo pieno: da una sgranatura un testo corto e regolare (codice fiscale, IBAN) si può ricostruire
+    g.fillStyle = '#0f172a';
+    g.fillRect(x, y, w, h);
     g.strokeStyle = 'rgba(255, 255, 255, 0.65)';
     g.setLineDash([6 * scaleFactor, 4 * scaleFactor]);
     g.lineWidth = Math.max(1, scaleFactor);
@@ -336,7 +318,7 @@ export async function renderAnnotatedPng(
   canvas.height = height || img.naturalHeight;
   const g = canvas.getContext('2d')!;
   g.drawImage(img, 0, 0, canvas.width, canvas.height);
-  for (const s of shapes) drawShape(g, s, img);
+  for (const s of shapes) drawShape(g, s);
   return canvas.toDataURL('image/png');
 }
 

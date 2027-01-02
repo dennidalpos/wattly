@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { tr } from '../../i18n';
 import { Button } from './Button';
@@ -22,14 +22,17 @@ const ConfirmContext = createContext<ConfirmFn | null>(null);
  * pulsanti chiari; Invio conferma, Esc annulla.
  */
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null);
+  const [state, setState] = useState<ConfirmOptions | null>(null);
+  const answer = useRef<((v: boolean) => void) | null>(null);
 
   const confirm = useCallback<ConfirmFn>((opts) => {
     const o = typeof opts === 'string' ? { title: opts } : opts;
-    return new Promise<boolean>((resolve) => setState({ ...o, resolve }));
+    // Una domanda nuova prende il posto di quella aperta, che vale come annullata: chi la aspetta non resta fermo
+    answer.current?.(false);
+    return new Promise<boolean>((resolve) => { answer.current = resolve; setState(o); });
   }, []);
 
-  const close = (v: boolean) => { state?.resolve(v); setState(null); };
+  const close = (v: boolean) => { answer.current?.(v); answer.current = null; setState(null); };
 
   return (
     <ConfirmContext.Provider value={confirm}>

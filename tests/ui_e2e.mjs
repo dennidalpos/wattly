@@ -1180,7 +1180,7 @@ try {
       for (const end = Date.now() + 10000; Date.now() < end && stored.length < codes.length; await new Promise((r) => setTimeout(r, 100))) stored = await hidden();
       check(codes.includes('PROFILE_INCOMPLETE') && [...stored].sort((a, b) => a.localeCompare(b)).join() === [...codes].sort((a, b) => a.localeCompare(b)).join(), 'Nascondi: la scelta è salvata sul server', `${codes} | ${stored}`);
       await p.goto(`${srv.base}/impostazioni/profilo`);
-      await p.see('avvisi nascosti nel gestionale');
+      await p.see(codes.length === 1 ? 'Hai 1 avviso nascosto nel gestionale.' : `Hai ${codes.length} avvisi nascosti nel gestionale.`);
       check(await p.eval(notices) === 0, 'avvisi nascosti anche in un\'altra pagina');
       await p.goto(`${srv.base}/`);
       await p.reload();
@@ -3279,7 +3279,7 @@ try {
       await p.see('aggiunto ai fornitori');
       await p.settled();
       check(await p.eval("__t.text().includes('VENDITORE 3') && !__t.text().includes('VENDITORE 1')"), 'elenco ufficiale: dopo un\'aggiunta resta la pagina scelta');
-      check(await p.eval("__t.text().includes('1 selezionati')"), 'elenco ufficiale: aggiungerne uno lascia spuntati gli altri');
+      check(await p.eval("__t.text().includes('1 selezionato')"), 'elenco ufficiale: aggiungerne uno lascia spuntati gli altri');
 
       // Compensi: l'anno scelto per ultimo; un estratto conto salvato non cambia mandato o trimestre
       for (const [y, amount] of [[2024, 24], [2025, 25]]) await made('/api/earnings', { principalName: 'SCELTE', docType: 'FATTURA', status: 'INCASSATA', collectionDate: `${y}-05-10`, taxableAmount: amount, netAmount: amount });
@@ -3457,7 +3457,10 @@ try {
       await p.press('Enter');
       await p.until("__t.field('Prov. di nascita').value === 'RM'", 'comune scelto');
       await p.eval(`__t.choose(document.querySelector('main select[aria-label="Cliente"]'), '${one.id}')`);
-      await p.until("__t.field('Comune di nascita').value === 'MANTOVA'", 'cliente caricato');
+      // Il comune scritto a mano va perso: lo chiede
+      await p.until("!!document.querySelector('dialog[role=alertdialog]')", 'domanda');
+      await p.click('css', 'dialog[role=alertdialog] button:last-of-type');
+      await p.until("__t.field('Comune di nascita')?.value === 'MANTOVA'", 'cliente caricato');
       await p.click('button', 'Calcola');
       await p.see('Codice fiscale calcolato');
       check(await p.eval("__t.field('Codice fiscale').value.slice(11, 15) === 'E897'"), 'scheda raccolta dati: il codice fiscale usa il comune in vista', await p.eval("__t.field('Codice fiscale').value"));
@@ -3476,11 +3479,237 @@ try {
       await p.goto(`${srv.base}/pratiche/moduli?modulo=scheda`);
       await p.until("!!document.querySelector('input[type=file]')", 'scheda');
       const broken = path.join(DATA, 'rotto.pdf');
-      fs.writeFileSync(broken, 'non è un PDF');
+      fs.writeFileSync(broken, await fakeBillPdf({ name: 'PROVA' }));
       await p.upload('main input[type=file]', [broken]);
       await p.see('Sostituisci (rotto.pdf)');
       check(await p.eval("document.querySelector('main input[type=file]').value === ''"), 'scheda raccolta dati: si può scegliere di nuovo lo stesso file');
       check(p.errors.length === 0, 'moduli: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Modifiche da non perdere', async () => {
+      const { p, T, made } = await fakedPage('perdere');
+      const { client } = await made('/api/clients', { clientType: 'PRIVATE', cognome: 'PERDERE', nome: 'MARIO' });
+      for (const name of ['primo.pdf', 'secondo.pdf']) {
+        const form = new FormData();
+        form.append('clientId', String(client.id));
+        form.append('category', 'ALTRO');
+        form.append('files', new Blob([await fakeBillPdf({ name: 'PROVA' })], { type: 'application/pdf' }), name);
+        check((await T.call('POST', '/api/media/upload', form)).status < 300, `da non perdere: allegato ${name}`);
+      }
+      const asked = "!!document.querySelector('dialog[role=alertdialog]')";
+      const annotate = async (where) => {
+        await p.until(`!!document.querySelector('${where} canvas')`, 'PDF disegnato', 30000);
+        await p.settled();
+        await p.click('button', 'Spunta');
+        const spot = await p.eval(`(() => { const r = document.querySelector('${where} canvas').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 120 }; })()`);
+        for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, ...spot, button: 'left', clickCount: 1 });
+        await p.until("!!__t.button('Salva modifiche*')", 'PDF modificato');
+      };
+      /** Fa una cosa che perderebbe le modifiche: deve comparire la domanda, e «Annulla» lascia tutto com'era. */
+      const asks = async (what, act, kept) => {
+        await act();
+        const seen = await p.until(asked, 'domanda', 3000).catch(() => false);
+        check(seen, `${what}: chiede prima di perdere le modifiche`);
+        if (!seen) return;
+        await p.eval("[...document.querySelectorAll('dialog[role=alertdialog] button')].find((b) => b.textContent.trim() === 'Annulla').click(); true");
+        await p.until(`!(${asked})`, 'domanda chiusa');
+        check(await p.eval(kept), `${what}: con «Annulla» le modifiche restano`);
+      };
+      const files = `${srv.base}/clienti/${client.id}/allegati`;
+      const edited = "!!__t.button('Salva modifiche*')";
+
+      // PDF aperto al centro: chiudere, cambiare allegato, affiancare
+      await p.size(1440, 900);
+      const open = async () => { await p.goto(files); await p.click('button', 'Anteprima primo.pdf'); await annotate('dialog[open]'); };
+      await open();
+      await asks('PDF, Esc', () => p.press('Escape'), edited);
+      await open();
+      const go = await p.eval("!__t.button('Allegato successivo').disabled") ? 'Allegato successivo' : 'Allegato precedente';
+      await asks('PDF, altro allegato', () => p.click('button', go), edited);
+      await open();
+      await asks('PDF, Affianca', () => p.click('button', 'Affianca'), edited);
+      await open();
+      await p.press('Escape');
+      if (await p.until(asked, 'domanda', 3000).catch(() => false)) await p.click('css', 'dialog[role=alertdialog] button:last-of-type');
+      await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
+      await p.click('button', 'Anteprima secondo.pdf');
+      await p.until("!!document.querySelector('dialog[open] canvas')", 'secondo PDF');
+      await p.press('Escape');
+      check(await p.until("!document.querySelector('dialog[open]')", 'chiusa', 3000).catch(() => false), 'PDF non modificato: si chiude senza domande');
+
+      // Affiancata: un altro allegato dall'elenco; Esc chiude prima la finestra aperta sopra la pagina
+      await p.goto(files);
+      await p.click('button', 'Anteprima primo.pdf');
+      await p.until("!!document.querySelector('dialog[open] canvas')", 'PDF');
+      await p.click('button', 'Affianca');
+      const docked = "!!document.querySelector('[role=complementary] canvas')";
+      await p.until(docked, 'PDF affiancato');
+      await p.click('button', 'Elimina secondo.pdf');
+      await p.until(asked, 'domanda di eliminazione');
+      await p.press('Escape');
+      await p.until(`!(${asked})`, 'domanda chiusa');
+      await p.settled();
+      check(await p.eval(docked), 'Esc su una finestra aperta sopra la pagina non chiude l\'anteprima affiancata');
+      if (!(await p.eval(docked))) { await p.click('button', 'Anteprima primo.pdf'); await p.click('button', 'Affianca'); }
+      await annotate('[role=complementary]');
+      await asks('PDF affiancato, altro allegato dall\'elenco', () => p.click('button', 'Anteprima secondo.pdf'), edited);
+
+      // Telefono: accanto non c'è posto
+      await p.size(390, 780, 1, true);
+      await p.goto(files);
+      await p.click('button', 'Anteprima primo.pdf');
+      await p.until("!!document.querySelector('dialog[open] canvas')", 'PDF sul telefono', 30000);
+      check(await p.eval("!__t.button('Affianca')"), 'telefono: niente «Affianca»');
+      await p.size(1440, 900);
+
+      // Cronologia
+      const { event } = await made(`/api/clients/${client.id}/timeline`, { title: 'NOTA SALVATA', eventDate: localDay() });
+      check(Boolean(event), 'cronologia: nota di prova');
+      await p.goto(`${srv.base}/clienti/${client.id}/cronologia`);
+      await p.click('button', 'Modifica NOTA SALVATA');
+      await p.fill('Descrizione', 'Testo lungo');
+      await asks('nota, Annulla', () => p.eval("[...document.querySelectorAll('main form button')].find((b) => b.textContent.trim() === 'Annulla').click(); true"), "__t.field('Descrizione').value === 'Testo lungo'");
+
+      // Cliente nuovo da un documento: un altro file
+      const bill = path.join(DATA, 'perdere.pdf');
+      fs.writeFileSync(bill, await fakeBillPdf({ name: 'PROVA' }));
+      await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.upload('main input[type=file]', [bill]);
+      await p.until("!!__t.field('Cognome')", 'dati letti', 60000);
+      await p.settled();
+      await p.fill('Cognome', 'CORRETTO');
+      await asks('cliente da documento, altro file', () => p.upload('main input[type=file]', [bill]), "__t.field('Cognome').value === 'CORRETTO'");
+
+      // Scheda raccolta dati: un cliente sopra i dati scritti a mano; un file che non è un PDF
+      await p.goto(`${srv.base}/pratiche/moduli?modulo=scheda`);
+      const who = "document.querySelector('main select[aria-label=\"Cliente\"]')";
+      await p.until(`${who}?.options.length > 1`, 'clienti');
+      await p.fill('Cognome', 'SCRITTO');
+      await asks('scheda raccolta dati, cliente', () => p.eval(`__t.choose(${who}, '${client.id}'); true`), `__t.field('Cognome').value === 'SCRITTO' && ${who}.value === ''`);
+      const broken = path.join(DATA, 'non-pdf.pdf');
+      fs.writeFileSync(broken, 'non è un PDF');
+      await p.upload('main input[type=file]', [broken]);
+      check(await p.until("__t.text().includes('è rovinato o non è un PDF')", 'errore', 5000).catch(() => false), 'scheda raccolta dati: un file che non è un PDF lo dice');
+
+      // PDF unico: salvato ma non scaricato
+      await p.goto(files);
+      await p.click('button', 'Crea PDF unico');
+      await p.click('field', 'primo.pdf');
+      await p.until(`!!document.querySelector('dialog[open] [aria-label="Ruota pagina 90°"]')`, 'pagine da unire', 30000);
+      await p.settled();
+      await p.eval('window.__fail = /media.\\d+.download/; true');
+      await p.click('button', 'Salva ed esporta');
+      await p.see('PDF unico salvato');
+      await p.settled();
+      check(await p.eval("document.body.innerText.includes('Errore di prova')"), 'PDF unico: se non si scarica lo dice');
+      check(p.errors.length === 0, 'da non perdere: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Salvataggi, attese e parole', async () => {
+      const { p, T, made } = await fakedPage('silenzio');
+      const { supplier } = await made('/api/suppliers', { name: 'SILENZIO UNO' });
+      const { mandate } = await made('/api/mandates', { kind: 'DIRETTO', supplierId: supplier.id, status: 'ATTIVO' });
+      const year = Number(localDay().slice(0, 4));
+
+      // Estratto conto: il secondo per lo stesso trimestre chiede prima di sostituire
+      const statement = async () => (await T.call('GET', `/api/earnings/statements?year=${year}`)).body.rows.find((r) => r.mandateId === mandate.id && r.quarter === 1)?.statement?.statementAmount;
+      await made('/api/earnings', { principalName: 'SILENZIO', docType: 'FATTURA', status: 'INCASSATA', collectionDate: localDay(), taxableAmount: 10, netAmount: 10 });
+      check((await T.call('PUT', '/api/earnings/statements', { mandateId: mandate.id, year, quarter: 1, statementAmount: '100' })).status < 300, 'estratto conto di prova');
+      await p.goto(`${srv.base}/provvigioni/compensi`);
+      check(await p.eval("/1 voce(?!\\w)/.test(document.querySelector('main').innerText)"), 'compensi: una voce sola al singolare');
+      await p.click('button', 'Inserisci estratto conto');
+      await p.until("!!__t.field('Importo estratto conto (€)')", 'pannello');
+      await p.eval(`__t.choose(__t.field('Mandato'), '${mandate.id}'); __t.choose(__t.field('Trimestre'), '1'); true`);
+      await p.fill('Importo estratto conto (€)', '55');
+      await p.click('button', 'Salva');
+      const replaces = await p.until("!!__t.button('Sostituisci')", 'domanda', 3000).catch(() => false);
+      check(replaces && await statement() === 100, 'estratto conto: chiede prima di sostituire quello registrato', await statement());
+      if (replaces) { await p.click('button', 'Sostituisci'); await p.settled(); check(await statement() === 55, 'estratto conto: con la conferma si sostituisce', await statement()); }
+
+      // Agenzia: il fornitore scritto senza «Aggiungi»
+      await p.goto(`${srv.base}/fornitori/agenzie`);
+      await p.click('button', 'Nuova agenzia');
+      await p.fill("Ragione sociale dell'agenzia", 'AGENZIA SILENZIO');
+      await p.fill('Altro fornitore…', 'SILENZIO SCRITTO');
+      await p.click('button', 'Salva agenzia');
+      await p.see('Agenzia salvata.');
+      const written = (await T.call('GET', '/api/suppliers')).body.suppliers.find((x) => x.name === 'SILENZIO SCRITTO');
+      const agency = JSON.stringify((await T.call('GET', '/api/mandates/agencies')).body.agencies.find((x) => x.name === 'AGENZIA SILENZIO'));
+      check(Boolean(written) && agency.includes('SILENZIO SCRITTO'), 'agenzia: il fornitore scritto e non aggiunto si salva con lei', agency);
+
+      // Documento del mandato: una scadenza scritta a metà non toglie quella salvata
+      const doc = new FormData();
+      doc.append('category', 'ALTRO');
+      doc.append('expiryDate', '2030-05-20');
+      doc.append('files', new Blob([await fakeBillPdf({ name: 'PROVA' })], { type: 'application/pdf' }), 'lettera.pdf');
+      check((await T.call('POST', `/api/record-files?owner=mandate&ownerId=${mandate.id}`, doc)).status < 300, 'documento del mandato di prova');
+      const expiry = async () => JSON.stringify((await T.call('GET', `/api/record-files?owner=mandate&ownerId=${mandate.id}`)).body).match(/"expiryDate":("[^"]*"|null)/)?.[1];
+      await p.goto(`${srv.base}/fornitori/mandati`);
+      const docs = "[...document.querySelectorAll('main [aria-label^=\"Documenti di\"]')].find((b) => b.getAttribute('aria-label').includes('SILENZIO UNO'))";
+      await p.until(`!!${docs}`, 'mandato');
+      await p.eval(`${docs}.click(); true`);
+      await p.until("__t.field('Scade il')?.value === '2030-05-20'", 'scadenza salvata');
+      await p.eval("__t.field('Scade il').focus(); true");
+      await p.press('Delete');
+      check(await p.eval("__t.field('Scade il').validity.badInput"), 'scadenza scritta a metà (preparazione)');
+      await p.eval("__t.field('Scade il').blur(); true");
+      await p.settled();
+      check(await expiry() === '"2030-05-20"' && await p.eval("__t.field('Scade il').value === '2030-05-20'"), 'scadenza scritta a metà: resta quella salvata', await expiry());
+
+      // Cartelle: vale l'ultima aperta. Si finge un altro PC, o si aprirebbe la finestra di Windows
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const now = window.fetch; window.fetch = async (url, o) => {
+        const json = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+        if (String(url?.url || url).endsWith('/folders/capabilities')) return json({ nativePicker: false, platform: '' });
+        const at = String(url?.url || url).split('/folders/browse?path=')[1];
+        if (at === undefined) return now(url, o);
+        const where = decodeURIComponent(at);
+        if (where === 'X:/LENTA') await new Promise((go) => { window.__slow = go; });
+        return json({ path: where || 'X:/', parent: null, drives: ['X:/LENTA', 'X:/VELOCE'], dirs: [] });
+      }; })()` });
+      await p.goto(`${srv.base}/impostazioni/dati#copie`);
+      await p.settled();
+      await p.click('button', 'Sfoglia…');
+      await p.click('button', 'X:/LENTA');
+      await p.until('!!window.__slow', 'cartella lenta in attesa');
+      await p.click('button', 'X:/VELOCE');
+      const path1 = "document.querySelector('dialog[open] .font-mono')?.textContent";
+      await p.until(`${path1} === 'X:/VELOCE'`, 'cartella veloce');
+      await p.eval('window.__slow(); true');
+      await p.settled();
+      check(await p.eval(`${path1} === 'X:/VELOCE'`), 'scelta della cartella: la risposta di prima non copre l\'ultima', await p.eval(path1));
+
+      // Mappa: un aggiornamento non riuscito la lascia in vista
+      check((await A.call('GET', '/api/settings')).body.settings?.mapsEnabled !== false, 'mappa accesa');
+      await p.goto(`${srv.base}/clienti/mappa`);
+      const head = "document.querySelector('main')?.innerText.includes('Civico esatto')";
+      await p.until(head, 'mappa');
+      await p.eval("window.__fail = /map.supplies/; window.dispatchEvent(new CustomEvent('wattly:jobs', { detail: { id: 'finto', kind: 'map', status: 'running' } })); true");
+      await p.until("window.__asked.filter((x) => x.includes('/map/supplies')).length > 1", 'mappa riletta');
+      await p.settled();
+      check(await p.eval(head) && await p.eval("__t.text().includes('Mappa non aggiornata')"), 'mappa: se non si aggiorna resta in vista e lo dice');
+      await p.eval('window.__fail = null; true');
+      if (await p.eval("!!__t.button('Riprova')")) await p.click('button', 'Riprova');
+      await p.settled();
+      check(await p.eval("!__t.text().includes('Mappa non aggiornata')"), 'mappa: «Riprova» toglie l\'avviso');
+
+      // Consumo con il punto delle migliaia
+      const { client } = await made('/api/clients', { clientType: 'PRIVATE', cognome: 'SILENZIO', nome: 'MARIO' });
+      await made('/api/supply-points', { clientId: client.id, commodity: 'LUCE', code: 'IT001E55443322', consumoAnnuo: 12400 });
+      await p.goto(`${srv.base}/clienti/${client.id}/utenze`);
+      await p.until("/Consumo:/.test(document.querySelector('main').innerText)", 'fornitura');
+      const use = await p.eval("document.querySelector('main').innerText.match(/Consumo:.*/)[0]");
+      check(use.includes('12.400'), 'fornitura: consumo con il punto delle migliaia', use);
+
+      // Una scelta fatta un attimo prima di uscire si salva
+      await p.goto(`${srv.base}/impostazioni/profilo#preferenze`);
+      await p.until("!!__t.button('Ripristina aspetto')", 'aspetto');
+      await p.eval("[...document.querySelectorAll('.app-topbar button')].find((b) => (b.getAttribute('aria-label') || '').startsWith('Utente: ')).click(); true");
+      await p.until("[...document.querySelectorAll('[popover]:popover-open button')].some((b) => b.textContent.trim() === 'Esci')", 'menu utente');
+      await p.eval("[...document.querySelectorAll('main section:first-of-type button')].find((b) => (b.getAttribute('aria-label') || b.textContent.trim()) === 'Compatta').click(); [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Esci').click(); true");
+      await p.until("!!document.querySelector('input[type=password]')", 'accesso');
+      const density = (await T.call('GET', '/api/preferences')).body.preferences['ui.density'];
+      check(density === 'compact', 'preferenze: la scelta fatta prima di uscire si salva', density);
+      check(p.errors.length === 0, 'silenzio: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Recapiti, cronologia, utenti', async () => {

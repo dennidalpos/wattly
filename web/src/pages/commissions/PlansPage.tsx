@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -11,6 +11,7 @@ import { FilePreview } from '../../components/files/FilePreview';
 import { Button, CardHeader, cardClass, DataTable, TableExport, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { tr } from '../../i18n';
+import { useLatest } from '../../lib/useLatest';
 import { PLAN_COLUMNS } from './columns';
 import { useCommissions, type CommissionsData } from './data';
 
@@ -20,13 +21,15 @@ export function PlansPage() {
   const { hash } = useLocation();
   const [manual, setManual] = useState<ManualPlansData | null>(null);
   const [error, setError] = useState('');
-  const load = async () => {
+  const start = useLatest();
+  const load = useCallback(async () => {
+    const isLast = start();
     try {
-      setManual(await api<ManualPlansData>('/api/commission-plans'));
-      setError('');
-    } catch (e) { setError((e as Error).message); }
-  };
-  useEffect(() => { void load(); }, []);
+      const r = await api<ManualPlansData>('/api/commission-plans');
+      if (isLast()) { setManual(r); setError(''); }
+    } catch (e) { if (isLast()) setError((e as Error).message); }
+  }, [start]);
+  useEffect(() => { void load(); }, [load]);
   const portal = useCommissions();
   const [params] = useSearchParams();
   const [savedAgency, setAgency] = useRememberedFilter('commissions.plansAgency', params.get('mandato') ? '' : null);

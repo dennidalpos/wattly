@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { useLatest } from '../../lib/useLatest';
 import { usePortal } from '../../context/PortalContext';
 
 export interface CommissionsData {
@@ -27,9 +28,13 @@ export function useCommissions(origin?: string) {
   const { lastFinishedAt } = usePortal();
   const [data, setData] = useState<CommissionsData | null>(null);
   const [error, setError] = useState('');
-  const load = () => {
-    api<CommissionsData>('/api/portal/commissions', origin ? { headers: { 'X-Wattly-Scope': origin } } : {}).then((d) => { setData(d); setError(''); }).catch((e) => setError((e as Error).message));
-  };
-  useEffect(load, [lastFinishedAt, origin]);
+  const start = useLatest();
+  const load = useCallback(() => {
+    const isLast = start();
+    api<CommissionsData>('/api/portal/commissions', origin ? { headers: { 'X-Wattly-Scope': origin } } : {})
+      .then((d) => { if (isLast()) { setData(d); setError(''); } })
+      .catch((e) => { if (isLast()) setError((e as Error).message); });
+  }, [origin, start]);
+  useEffect(load, [load, lastFinishedAt]);
   return { data, error, load };
 }

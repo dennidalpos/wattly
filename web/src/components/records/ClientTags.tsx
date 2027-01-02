@@ -3,6 +3,7 @@ import { Tag, X } from 'lucide-react';
 import { addTags, formatTags, parseTags, removeTag, tagsError } from '@shared/client-tags';
 import { api } from '../../api/client';
 import { tr } from '../../i18n';
+import { countClients } from '../../lib/format';
 import { Button, Field, Input, useToast } from '../ui';
 
 /** Etichette già usate sui clienti che si vedono. Senza risposta restano solo quelle scritte a mano. */
@@ -84,8 +85,8 @@ export function BulkTags({ ids, onDone, clear }: { ids: number[]; onDone: () => 
     setBusy(true);
     try {
       const r = await api<{ updated: number; unchanged: number }>('/api/clients/bulk-tags', { method: 'POST', body: JSON.stringify({ clientIds: ids, tag, action }) });
-      const done = action === 'add' ? tr('Etichetta aggiunta a {{n}} clienti.', { n: r.updated }) : tr('Etichetta tolta a {{n}} clienti.', { n: r.updated });
-      const same = !r.unchanged ? '' : ` ${action === 'add' ? tr('{{n}} l\'avevano già.', { n: r.unchanged }) : tr('{{n}} non l\'avevano.', { n: r.unchanged })}`;
+      const done = action === 'add' ? tr('Etichetta aggiunta a {{clients}}.', { clients: countClients(r.updated) }) : tr('Etichetta tolta a {{clients}}.', { clients: countClients(r.updated) });
+      const same = !r.unchanged ? '' : ` ${action === 'add' ? (r.unchanged === 1 ? tr('1 l\'aveva già.') : tr('{{n}} l\'avevano già.', { n: r.unchanged })) : r.unchanged === 1 ? tr('1 non l\'aveva.') : tr('{{n}} non l\'avevano.', { n: r.unchanged })}`;
       toast.success(done + same);
       clear();
       await onDone();

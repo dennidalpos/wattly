@@ -61,8 +61,8 @@ export function ScreenshotAnnotator({
     if (!g) return;
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(img, 0, 0, canvas.width, canvas.height);
-    for (const s of shapes) drawShape(g, s, img);
-    if (draftShape) drawShape(g, draftShape, img);
+    for (const s of shapes) drawShape(g, s);
+    if (draftShape) drawShape(g, draftShape);
   }, [shapes, draftShape]);
 
   useEffect(() => {

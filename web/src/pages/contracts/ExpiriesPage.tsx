@@ -17,6 +17,7 @@ import { daysUntil } from '../../lib/format';
 import { contractColumns, ContractEditPanel, type ContractRow } from './shared';
 import { BulkMandate } from './BulkMandate';
 import { tr } from '../../i18n';
+import { useLatest } from '../../lib/useLatest';
 import { isPutOff } from '@shared/callbacks';
 import { localDay } from '@shared/local-day';
 
@@ -70,20 +71,23 @@ export function ExpiriesPage() {
   const [savedAgent, setAgent] = useRememberedFilter('expiries.agent', fromLink);
   const agent = narrowed ? '' : savedAgent;
 
-  const load = async () => {
+  const start = useLatest();
+  const load = useCallback(async () => {
+    const isLast = start();
     try {
       const r = await api<{ contracts: ContractRow[]; expiryWarningDays: number } & EndingRecordsData>('/api/contracts?onlySchedule=1');
+      if (!isLast()) return;
       setContracts(r.contracts);
       setWarnDays(r.expiryWarningDays);
       setEnding({ mandates: r.mandates, recordFiles: r.recordFiles });
       setLoadError('');
     } catch (e) {
-      setLoadError((e as Error).message);
+      if (isLast()) setLoadError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (isLast()) setLoading(false);
     }
-  };
-  useEffect(() => { void load(); }, []);
+  }, [start]);
+  useEffect(() => { void load(); }, [load]);
 
   const names = (pick: (c: ContractRow) => string | null) =>
     [...new Set(contracts.map(pick).filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b, 'it')).map((v) => ({ value: v, label: v }));

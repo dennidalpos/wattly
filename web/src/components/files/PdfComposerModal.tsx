@@ -24,6 +24,7 @@ import { useSupportCapture } from '../support/SupportCaptureContext';
 import { categoryLabel, MEDIA_CATEGORIES } from './Attachments';
 import { isImageName, isPdfName } from './FilePreview';
 import { tr } from '../../i18n';
+import { useDownload } from './useDownload';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -261,6 +262,7 @@ export function PdfComposerModal({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const download = useDownload();
   const { startCapture } = useSupportCapture();
   const mergeable = media.filter(isMergeable);
   const [onlyPractice, setOnlyPractice] = useState(Boolean(defaultContractId));
@@ -426,13 +428,7 @@ export function PdfComposerModal({
       toast.success(tr('PDF unico salvato nella scheda cliente ({{n}} pagine).', { n: created.pageCount }));
       await onSaved();
       if (action === 'both') {
-        const res = await request(`/api/media/${created.file.id}/download`, { credentials: 'include' });
-        if (res.ok) {
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          saveAs(url, String(created.file.originalName));
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        }
+        await download(`/api/media/${created.file.id}/download`, String(created.file.originalName));
       }
       onClose();
     } catch (e) {

@@ -13,10 +13,11 @@ import { AddressSearch } from '../../components/address/AddressSearch';
 import { DistributorSelect } from '../../components/records/DistributorSelect';
 import { ComuneAutocomplete, type ComuneHit } from '../../components/address/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
-import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useConfirmLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { useDownload } from '../../components/files/useDownload';
 import { tr } from '../../i18n';
+import { countSupplies } from '../../lib/format';
 
 
 interface ParsedMatch {
@@ -150,6 +151,7 @@ export function PdfUniversalPage() {
   // D14: dati del modulo diversi dall'ultimo caricamento/salvataggio (scheda cliente, import PDF o PDF generato).
   const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes }, { scope: '/pratiche/moduli?modulo=scheda' });
   const allowLeave = useAllowLeave();
+  const confirmLeave = useConfirmLeave();
 
   const loadClientsList = async () => {
     try {
@@ -259,6 +261,11 @@ export function PdfUniversalPage() {
 
   const handleParseUploadedPdf = async (file: File | null) => {
     if (!file) return;
+    // Un file che non è un PDF risulterebbe letto, con zero campi
+    if (!(await file.slice(0, 1024).text().catch(() => '')).includes('%PDF-')) {
+      toast.error(tr('PDF non letto: {{message}}', { message: tr('«{{name}}» è rovinato o non è un PDF.', { name: file.name }) }));
+      return;
+    }
     const seq = ++loadSeq.current;
     setLoading(true);
     setImported(null);
@@ -321,8 +328,8 @@ export function PdfUniversalPage() {
       setImported({
         clientId: res.client.id,
         text: res.created
-          ? tr('Cliente "{{displayName}}" creato con {{n}} forniture e il PDF allegato.', { displayName: res.client.displayName, n: res.supplyPoints.length })
-          : tr('Scheda di "{{displayName}}" e {{n}} forniture aggiornate dal PDF.', { displayName: res.client.displayName, n: res.supplyPoints.length })
+          ? tr('Cliente "{{displayName}}" creato con {{supplies}} e il PDF allegato.', { displayName: res.client.displayName, supplies: countSupplies(res.supplyPoints.length) })
+          : tr('Scheda di "{{displayName}}" e {{supplies}} aggiornate dal PDF.', { displayName: res.client.displayName, supplies: countSupplies(res.supplyPoints.length) })
       });
     } catch (e) {
       retry = await handleSaveError(e);
@@ -636,8 +643,10 @@ export function PdfUniversalPage() {
           <Select
             aria-label={tr('Cliente')}
             value={selectedClientId}
-            onChange={(e) => {
+            onChange={async (e) => {
               const cid = e.target.value;
+              // I dati della scheda prendono il posto di quelli scritti nel modulo
+              if (cid && !parsedSummary && !(await confirmLeave('scheda-raccolta-dati'))) return;
               setSelectedClientId(cid);
               // Senza cliente non valgono più la pratica di prima e i dati ancora in arrivo
               if (!cid) { loadSeq.current++; setContractId(null); } else if (!parsedSummary) void loadFromClient(cid);

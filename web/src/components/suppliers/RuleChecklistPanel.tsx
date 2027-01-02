@@ -26,7 +26,7 @@ export function RuleChecklistPanel({ report, supplierName, rulesOf, sources }: {
     report.status === 'BLOCKED'
       ? tr('BLOCCO REGOLE {{supplierName}} ({{n}} criticità)', { supplierName: supplierName || '', n: report.blockers.length })
       : report.status === 'WARNING'
-        ? tr('ATTENZIONE {{supplierName}} ({{n}} avvisi)', { supplierName: supplierName || '', n: report.warnings.length })
+        ? tr(report.warnings.length === 1 ? 'ATTENZIONE {{supplierName}} (1 avviso)' : 'ATTENZIONE {{supplierName}} ({{n}} avvisi)', { supplierName: supplierName || '', n: report.warnings.length })
         : tr('CONFORME ALLE REGOLE {{supplierName}}', { supplierName: supplierName || '' });
 
   return (

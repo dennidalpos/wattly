@@ -385,7 +385,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             <div className="text-slate-600 grid grid-cols-2 gap-1">
               <div>{tr('Fornitore attuale:')} <span className="font-medium text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
               <div>{tr('Mercato:')} <span className="font-medium text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
-              <div>{tr('Consumo:')} <span className="font-medium">{sp.consumoAnnuo || '—'}</span></div>
+              <div>{tr('Consumo:')} <span className="font-medium">{sp.consumoAnnuo ? fmtNumber(Number(sp.consumoAnnuo), 2) : '—'}</span></div>
               <div>{tr('Indirizzo:')} <span className="font-medium">{addressOf(sp, client) || '—'}</span> <MapButton address={mapAddressOf(sp, client)} /></div>
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}

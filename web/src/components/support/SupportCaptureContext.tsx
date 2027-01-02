@@ -4,6 +4,7 @@ import { Camera, FileEdit } from 'lucide-react';
 import { tr } from '../../i18n';
 import { labelForPath } from '../../context/NavigationTrailContext';
 import { useTopDialog, useToast } from '../ui';
+import { useConfirm } from '../ui/ConfirmDialog';
 import { captureViewport, cropDataUrl, fileToImage, inspectArea, type ViewportCapture } from './capture';
 import { ScreenshotAnnotator } from './ScreenshotAnnotator';
 import { ScreenshotCropOverlay } from './ScreenshotCropOverlay';
@@ -47,6 +48,7 @@ const defaultSubject = (kind: SupportKind) => {
 /** Provider persistente in `Frame`: mantiene la bozza e gli screenshot anche cambiando pagina tra uno screen e l'altro. */
 export function SupportCaptureProvider({ children }: { children: React.ReactNode }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const topDialog = useTopDialog();
   const [shots, setShots] = useState<CapturedShot[]>([]);
   const [kind, setKind] = useState<SupportKind>('bug');
@@ -134,7 +136,7 @@ export function SupportCaptureProvider({ children }: { children: React.ReactNode
       }
       if (added.length) {
         setShots((prev) => [...prev, ...added]);
-        toast.success(tr('{{n}} immagini aggiunte alla bozza. Clicca su una miniatura per annotarla.', { n: added.length }));
+        toast.success(added.length === 1 ? tr('1 immagine aggiunta alla bozza. Clicca sulla miniatura per annotarla.') : tr('{{n}} immagini aggiunte alla bozza. Clicca su una miniatura per annotarla.', { n: added.length }));
       }
     })();
   }, [addImageBlob, toast]);
@@ -197,12 +199,13 @@ export function SupportCaptureProvider({ children }: { children: React.ReactNode
     setDraftOpen(true);
   }, [annotating]);
 
-  const handleClearAll = useCallback(() => {
+  const handleClearAll = useCallback(async () => {
+    if (!(await confirm({ title: tr('Svuotare la bozza?'), message: tr('Schermate, descrizione e passi scritti vanno persi.'), confirmLabel: tr('Svuota bozza'), danger: true }))) return;
     setShots([]);
     setDescription('');
     setSteps('');
     setSubject(defaultSubject(kind));
-  }, [kind]);
+  }, [kind, confirm]);
 
   const value = useMemo<SupportContextValue>(() => ({
     shotCount: shots.length,
@@ -293,7 +296,7 @@ export function SupportCaptureProvider({ children }: { children: React.ReactNode
           }}
           onStartCapture={startCapture}
           onUploadFiles={onUploadFiles}
-          onClearAll={handleClearAll}
+          onClearAll={() => void handleClearAll()}
           onClose={() => setDraftOpen(false)}
         />
       )}

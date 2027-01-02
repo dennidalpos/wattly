@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { useLatest } from '../../lib/useLatest';
 import { usePortal } from '../../context/PortalContext';
 import type { ScopeChoice } from '../../context/ScopeContext';
 import type { Agency } from '../mandates/data';
@@ -31,9 +32,13 @@ export function useLoaded<T>(url: string, origin?: string) {
   const { lastFinishedAt } = usePortal();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  const start = useLatest();
   const load = useCallback(() => {
-    api<T>(url, origin ? { headers: { 'X-Wattly-Scope': origin } } : {}).then((d) => { setData(d); setError(''); }).catch((e) => setError((e as Error).message));
-  }, [url, origin]);
+    const isLast = start();
+    api<T>(url, origin ? { headers: { 'X-Wattly-Scope': origin } } : {})
+      .then((d) => { if (isLast()) { setData(d); setError(''); } })
+      .catch((e) => { if (isLast()) setError((e as Error).message); });
+  }, [url, origin, start]);
   useEffect(load, [load, lastFinishedAt]);
   return { data, error, load };
 }

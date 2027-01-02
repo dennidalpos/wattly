@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api, dataRestored, LOCK_EVENT, PASSWORD_CHANGE_EVENT, sessionLocked, setSessionLocked, type UserInfo } from '../api/client';
+import { finishBeforeLogout } from '../lib/before-logout';
 import { tr } from '../i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
@@ -133,6 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    await finishBeforeLogout();
     await api('/api/auth/logout', { method: 'POST' });
     try { sessionStorage.removeItem(START_DONE_KEY); } catch { /* non disponibile */ }
     forgetAgentView();
